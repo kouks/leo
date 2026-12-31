@@ -3,9 +3,17 @@ import type { Executors, StepContext, StepEvent } from './executor';
 import type { Job } from './job';
 import type { JobEvent } from './jobEvent';
 import { nextTransition } from './jobState';
+import type { Scheduler } from './scheduler';
 
 /** Writes an event to the log and returns the job after it. */
 export type RecordEvent = (job: Job | undefined, event: JobEvent) => Job;
+
+export type JobRunner = {
+  readonly executors: Executors;
+  readonly record: RecordEvent;
+  /** Agent steps share its slots. */
+  readonly scheduler: Scheduler;
+};
 
 const contextOf = (job: Job): StepContext & { readonly key: string } => {
   const key = must(job.currentStep, `Job ${job.id} is in no step`);
@@ -37,7 +45,7 @@ const failure = (jobId: string, error: unknown): JobEvent => ({
   reason: error instanceof Error ? error.message : String(error),
 });
 
-const runStep = async (started: Job, executors: Executors, record: RecordEvent): Promise<Job> => {
+const runExecutor = async (started: Job, { executors, record }: JobRunner): Promise<Job> => {
   const { key, ...context } = contextOf(started);
   let job = started;
   try {
@@ -51,15 +59,33 @@ const runStep = async (started: Job, executors: Executors, record: RecordEvent):
   }
 };
 
+/** Takes a slot, after a wait in the queue if none is free. */
+const takeSlot = async (job: Job, step: string, runner: JobRunner): Promise<Job> => {
+  const { record, scheduler } = runner;
+  const free = scheduler.tryTake();
+  if (free && !job.queued) return job;
+  // A job that was in the queue when Leo stopped is in the log as queued already.
+  const queued = job.queued ? job : record(job, { jobId: job.id, type: 'step_queued', step });
+  if (!free) await scheduler.wait(job.id);
+  return record(queued, { jobId: job.id, type: 'slot_taken', step });
+};
+
+const runStep = async (job: Job, runner: JobRunner): Promise<Job> => {
+  const { key, step } = contextOf(job);
+  if (step.definition.type !== 'agent') return runExecutor(job, runner);
+  const ready = await takeSlot(job, key, runner);
+  try {
+    return await runExecutor(ready, runner);
+  } finally {
+    runner.scheduler.release();
+  }
+};
+
 /** Runs a job until it is over or halted. What comes next is `nextTransition`'s decision. */
-export const runJob = async (
-  started: Job,
-  executors: Executors,
-  record: RecordEvent,
-): Promise<void> => {
+export const runJob = async (started: Job, runner: JobRunner): Promise<void> => {
   let job = started;
   while (job.status === 'running') {
     const next = nextTransition(job);
-    job = next === null ? await runStep(job, executors, record) : record(job, next);
+    job = next === null ? await runStep(job, runner) : runner.record(job, next);
   }
 };
