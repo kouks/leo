@@ -135,9 +135,9 @@ it('lets go of a client that does not read, and serves the others', async () => 
   const text = 'x'.repeat(200_000);
   const event = { type: 'step_event', step: 'spec', event: { type: 'output', text } } as const;
   // Lets the other client keep up: it reads each message before the next is sent.
-  for (let count = 0; count < 60; count += 1) {
-    const { seq } = api.log.append({ jobId: id, ...event });
-    await other.readUntil((read) => read.includes(`id: ${seq}\n`) && read.endsWith('\n\n'));
+  for (let count = 1; count <= 60; count += 1) {
+    api.log.append({ jobId: id, ...event });
+    await other.readUntil((read) => read.length > count * text.length);
   }
   stuck.on('error', () => undefined).resume();
   await once(stuck, 'close');
