@@ -8,12 +8,14 @@ export type BarProps = {
   readonly title: string;
   /** The page one level up. */
   readonly back?: { readonly href: string; readonly label: string };
+  /** What is worth a word or two beside the title, such as a status. */
+  readonly children?: ReactNode;
   /** The screen's actions. */
   readonly end?: ReactNode;
 };
 
 /** The top of a screen. Its title names the browser's tab too. */
-export const Bar = ({ title, back, end }: BarProps) => (
+export const Bar = ({ title, back, children, end }: BarProps) => (
   <header className={css.root}>
     <title>{`${title} · Leo`}</title>
     {back !== undefined && (
@@ -22,6 +24,7 @@ export const Bar = ({ title, back, end }: BarProps) => (
       </div>
     )}
     <h1 className={css.title}>{title}</h1>
+    {children}
     {end !== undefined && <div className={css.end}>{end}</div>}
   </header>
 );

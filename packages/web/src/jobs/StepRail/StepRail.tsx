@@ -15,12 +15,12 @@ export type StepRailProps = {
 export const StepRail = (props: StepRailProps) => {
   const { stops } = useStepRail(props);
   return (
-    <div className={css.scroller}>
+    <div className={css.frame}>
       <ol className={css.rail}>
         {stops.map(({ key, name, state, words, isCurrent }) => (
           <li key={key} className={css.stops[state]} aria-current={isCurrent ? 'step' : undefined}>
             <span className={css.dots[state]} />
-            <span>
+            <span className={css.name}>
               {name}
               {words !== null && <VisuallyHidden>, {words}</VisuallyHidden>}
             </span>

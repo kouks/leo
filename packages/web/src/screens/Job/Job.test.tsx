@@ -1,0 +1,136 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { JobSummary } from '@leo/core/api';
+
+import { detailOf, fixtureStore, jobOf, messageOf, SPEC } from '@/data/leoFixture';
+import { stubLeo } from '@/data/leoServerFixture';
+import type { LeoState } from '@/data/leoState';
+import { createLeoStore, type LeoStore } from '@/data/leoStore';
+import { LeoContext } from '@/data/useLeo';
+
+import { Job } from './Job';
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: Date.parse('2026-01-07T12:40:00.000Z') });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const inLeo = (store: LeoStore) =>
+  render(
+    <LeoContext value={store}>
+      <Job id="14" />
+    </LeoContext>,
+  );
+const open = (detail: LeoState['details'][string]) =>
+  inLeo(fixtureStore({ details: { '14': detail } }));
+const header = () => screen.getByRole('heading', { level: 1 }).parentElement?.textContent;
+const lines = () => within(screen.getByRole('tabpanel')).getAllByRole('listitem');
+const choose = (name: string) => {
+  fireEvent.click(screen.getByRole('tab', { name }));
+  return screen.getByRole('tabpanel', { name }).textContent;
+};
+
+describe('the header', () => {
+  it.each<[Partial<JobSummary>, string]>([
+    [{}, 'Working'],
+    [{ status: 'paused' }, 'Paused'],
+    [{ status: 'stopped' }, 'Stopped'],
+    [{ status: 'done' }, 'Done'],
+    [{ status: 'failed' }, 'Failed'],
+    [{ status: 'waiting', waitingOn: { kind: 'question', ask: 'All rows?' } }, 'Question'],
+    [{ status: 'waiting', waitingOn: { kind: 'plan', ask: 'This order?' } }, 'Plan'],
+  ])('says how the job is doing: %o', (summary, status) => {
+    open(detailOf({ summary: jobOf(summary) }));
+    expect(header()).toBe(`CSV export${status}14 · LIN-482 · acme/web`);
+  });
+
+  it('has the round once the job was sent back', () => {
+    open(detailOf({ summary: jobOf({ round: 2 }) }));
+    expect(header()).toContain('14 · LIN-482 · acme/web · round 2 of 3');
+  });
+
+  it('leaves out what the job was not given', () => {
+    open(detailOf({ summary: jobOf({ source: null }), inputs: [] }));
+    expect(header()).toBe('CSV exportWorking14');
+    expect(screen.queryByRole('heading', { name: 'Inputs' })).toBeNull();
+  });
+
+  it('goes back to the dashboard', () => {
+    open(detailOf());
+    expect(screen.getByRole('link', { name: 'Dashboard' }).getAttribute('href')).toBe('/');
+  });
+});
+
+it('marks the step the job is in', () => {
+  open(detailOf());
+  const current = screen.getAllByRole('listitem').filter((item) => item.ariaCurrent === 'step');
+  expect(current.map(({ textContent }) => textContent)).toEqual(['Build, working']);
+});
+
+it('has the activity open, newest on top, and its code apart', () => {
+  open(detailOf());
+  const [newest, ...others] = lines();
+  expect(newest?.textContent).toMatch(/^\d\d:38Edited src\/export\/csv\.ts$/);
+  expect(newest?.querySelector('code')?.textContent).toBe('src/export/csv.ts');
+  expect(others).toHaveLength(2);
+});
+
+it('shows the spec, and says what is not there yet', () => {
+  open(detailOf({ spec: SPEC }));
+  expect(choose('Spec')).toBe([SPEC.lead, ...SPEC.points].join(''));
+  expect(choose('Diff')).toBe('No changes yet');
+  expect(choose('Checks')).toBe('Not run yet');
+});
+
+it('says when there is no spec yet', () => {
+  open(detailOf());
+  expect(choose('Spec')).toBe('Not written yet');
+});
+
+it('lists what the job was given beside it', () => {
+  open(detailOf());
+  const aside = within(screen.getByRole('complementary', { name: 'About the job' }));
+  const facts = aside.getAllByRole('definition').map(({ textContent }) => textContent);
+  expect(facts).toEqual(['Implement a feature', expect.stringMatching(/^5 Jan, \d\d:31$/)]);
+  const inputs = aside.getAllByRole('listitem').map(({ textContent }) => textContent);
+  expect(inputs).toEqual(['LIN-482 CSV export', 'acme/web']);
+});
+
+it('says when there is no such job, with a way home', () => {
+  open('missing');
+  screen.getByRole('heading', { name: 'Job not found' });
+  screen.getByRole('link', { name: 'Go to the dashboard' });
+});
+
+it('follows the job while it is open, and only new lines move in', async () => {
+  const leo = stubLeo({
+    '/api/templates': [],
+    '/api/jobs': [jobOf()],
+    '/api/jobs/14': detailOf(),
+  });
+  const store = createLeoStore();
+  inLeo(store);
+  screen.getByRole('heading', { name: 'Job 14' });
+  const disconnect = store.connect();
+  await act(async () => {
+    leo.open();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  const [before] = lines();
+
+  const activity = { seq: 11, at: '2026-01-07T12:40:00.000Z', text: 'Build done' };
+  act(() => {
+    leo.send(messageOf({ currentStep: 'checks', seq: 11 }, { activity, spec: SPEC }));
+  });
+  const [newest, second] = lines();
+  expect(newest?.textContent).toContain('Build done');
+  expect(second).toBe(before);
+  expect(newest?.className).toContain('newLine');
+  expect(second?.className).not.toContain('newLine');
+  expect(choose('Spec')).toContain(SPEC.lead);
+  disconnect();
+});
