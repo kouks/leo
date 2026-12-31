@@ -3,7 +3,6 @@ import { JobFacts } from '@/jobs/JobFacts/JobFacts';
 import { SpecText } from '@/jobs/SpecText/SpecText';
 import { StepRail } from '@/jobs/StepRail/StepRail';
 import { Bar } from '@/layout/Bar/Bar';
-import { href } from '@/routes';
 import { Chip } from '@/ui/Chip/Chip';
 import { Tabs } from '@/ui/Tabs/Tabs';
 
@@ -13,19 +12,17 @@ import { useJob } from './Job.hooks';
 
 export type JobProps = { readonly id: string };
 
-const BACK = { href: href('dashboard'), label: 'Dashboard' };
-
 const none = (words: string) => <p className={css.none}>{words}</p>;
 
 /** One job in full: where it is, what it did and what it was given. */
 export const Job = (props: JobProps) => {
-  const { isMissing, job } = useJob(props);
+  const { isMissing, back, job } = useJob(props);
   if (isMissing) return <NotFound title="Job not found" />;
-  if (job === null) return <Bar title={`Job ${props.id}`} back={BACK} />;
+  if (job === null) return <Bar title={`Job ${props.id}`} back={back} />;
   const { name, status, meta, position, steps, activity, spec, facts } = job;
   return (
     <>
-      <Bar title={name} back={BACK}>
+      <Bar title={name} back={back}>
         <Chip tone={status.tone}>{status.label}</Chip>
         <span className={css.meta}>{meta}</span>
       </Bar>

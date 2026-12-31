@@ -1,4 +1,10 @@
-import type { JobDetail, JobMessage, JobSummary, TemplateSummary } from '@leo/core/api';
+import type {
+  FinishedJobs,
+  JobDetail,
+  JobMessage,
+  JobSummary,
+  TemplateSummary,
+} from '@leo/core/api';
 import type { JobStatus } from '@leo/core/job';
 
 /** `lost` comes back by itself. `expired` needs the owner to open a new link. */
@@ -10,6 +16,8 @@ export type LeoState = {
   readonly templates: readonly TemplateSummary[] | null;
   /** The jobs that are not finished, newest first. */
   readonly jobs: readonly JobSummary[] | null;
+  /** The pages of History so far. Null until somebody looks at it. */
+  readonly finished: FinishedJobs | null;
   /** The jobs on screen, by id. */
   readonly details: Readonly<Record<string, JobDetail | 'missing'>>;
 };
@@ -18,6 +26,7 @@ export const EMPTY: LeoState = {
   connection: 'connecting',
   templates: null,
   jobs: null,
+  finished: null,
   details: {},
 };
 
@@ -29,6 +38,11 @@ const withSummary = (jobs: readonly JobSummary[], job: JobSummary): readonly Job
   if (!ACTIVE.has(job.status)) return jobs.filter(({ id }) => id !== job.id);
   return known === undefined ? [job, ...jobs] : jobs.map((each) => (each === known ? job : each));
 };
+
+const withFinished = (finished: FinishedJobs, job: JobSummary): FinishedJobs =>
+  ACTIVE.has(job.status) || finished.jobs.some(({ id }) => id === job.id)
+    ? finished
+    : { ...finished, jobs: [job, ...finished.jobs] };
 
 const withNews = (detail: JobDetail, { job, activity, spec }: JobMessage): JobDetail =>
   detail.summary.seq >= job.seq
@@ -42,11 +56,12 @@ const withNews = (detail: JobDetail, { job, activity, spec }: JobMessage): JobDe
 
 /** The state after a message. What the message is not about stays the same object. */
 export const applyMessage = (state: LeoState, message: JobMessage): LeoState => {
-  const { jobs, details } = state;
+  const { jobs, finished, details } = state;
   const detail = details[message.job.id];
   return {
     ...state,
     jobs: jobs && withSummary(jobs, message.job),
+    finished: finished && withFinished(finished, message.job),
     details:
       detail === undefined || detail === 'missing'
         ? details

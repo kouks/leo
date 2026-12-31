@@ -67,5 +67,11 @@ export const messageOf = (
 export const fixtureStore = (state: Partial<LeoState> = {}): LeoStore => {
   const whole = { ...EMPTY, connection: 'live', ...state } as const;
   const stop = () => undefined;
-  return { get: () => whole, subscribe: () => stop, watchJob: () => stop };
+  return {
+    get: () => whole,
+    subscribe: () => stop,
+    watchJob: () => stop,
+    openHistory: stop,
+    loadOlder: stop,
+  };
 };

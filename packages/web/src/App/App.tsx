@@ -4,6 +4,7 @@ import { Shell } from '@/layout/Shell/Shell';
 import type { Route } from '@/routes';
 import { Dashboard } from '@/screens/Dashboard/Dashboard';
 import { Expired } from '@/screens/Expired/Expired';
+import { History } from '@/screens/History/History';
 import { Job } from '@/screens/Job/Job';
 import { NotFound } from '@/screens/NotFound/NotFound';
 
@@ -12,6 +13,7 @@ import { useApp } from './App.hooks';
 
 const screenOf = (route: Route | null) => {
   if (route?.name === 'dashboard') return <Dashboard />;
+  if (route?.name === 'history') return <History />;
   if (route?.name === 'job' && route.id !== null) return <Job id={route.id} />;
   return <NotFound />;
 };

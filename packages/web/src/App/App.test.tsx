@@ -1,9 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it } from 'vitest';
 
 import { detailOf, fixtureStore, jobOf } from '@/data/leoFixture';
 import type { LeoState } from '@/data/leoState';
 import { LeoContext } from '@/data/useLeo';
+import { navigate } from '@/navigation';
 
 import { App } from './App';
 
@@ -80,4 +81,18 @@ it('counts what waits for the owner in the menu', () => {
   const waiting = { status: 'waiting', waitingOn } as const;
   open({ jobs: [jobOf(waiting), jobOf({ id: '12' }), jobOf({ id: '11', ...waiting })] });
   screen.getByRole('link', { name: /^Dashboard ?2 waiting for you$/ });
+});
+
+it('leads back from a job to the list it was opened from', () => {
+  open({ details: { '14': detailOf() }, finished: { jobs: [jobOf()], hasMore: false } });
+  const openFrom = (list: string) => {
+    fireEvent.click(screen.getByRole('link', { name: list }));
+    act(() => {
+      navigate('/jobs/14');
+    });
+    const main = within(screen.getByRole('main'));
+    return main.getAllByRole('link').map((link) => [link.ariaLabel, link.getAttribute('href')]);
+  };
+  expect(openFrom('History')).toEqual([['History', '/history']]);
+  expect(openFrom('Dashboard')).toEqual([['Dashboard', '/']]);
 });

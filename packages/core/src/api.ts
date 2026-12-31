@@ -36,6 +36,12 @@ export type JobSummary = Pick<Job, 'id' | 'status' | 'currentStep'> & {
   readonly seq: number;
 };
 
+/** Finished jobs, the last to finish first. Ask for those `before` the last one's `seq` for more. */
+export type FinishedJobs = {
+  readonly jobs: readonly JobSummary[];
+  readonly hasMore: boolean;
+};
+
 /** A line about something the job did. */
 export type Activity = {
   /** The event it tells of. */

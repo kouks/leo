@@ -3,7 +3,6 @@ import { Link, VisuallyHidden } from 'react-aria-components';
 import { href, type RouteName } from '@/routes';
 import { Chip } from '@/ui/Chip/Chip';
 import { Icon } from '@/ui/Icon/Icon';
-import type { IconName } from '@/ui/iconPaths';
 
 import { Mark } from '../Mark/Mark';
 import * as css from './Nav.css';
@@ -18,11 +17,10 @@ export type NavProps = {
 };
 
 /** The menu. A screen gets its link here when it is built. */
-const ITEMS: readonly {
-  readonly name: 'dashboard' | 'history';
-  readonly label: string;
-  readonly icon: IconName;
-}[] = [{ name: 'dashboard', label: 'Dashboard', icon: 'dashboard' }];
+const ITEMS = [
+  { name: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
+  { name: 'history', label: 'History', icon: 'history' },
+] as const;
 
 export const Nav = ({ current, waitingCount = 0, isReconnecting = false }: NavProps) => (
   <nav className={css.root} aria-label="Main">

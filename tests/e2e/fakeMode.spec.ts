@@ -8,15 +8,12 @@ import { test } from './leoTest';
 test('fake jobs move by themselves and leave nothing behind', async ({ home, page }) => {
   const leo = await serveLeo(home, '--fake', '--port', '0');
   await page.goto(leo.link);
-  const statusesAt = (target: string) =>
-    page.evaluate(async (url) => {
-      const jobs = (await (await fetch(url)).json()) as { readonly status: string }[];
-      return jobs.map(({ status }) => status);
-    }, target);
-  const statuses = [
-    ...(await statusesAt('/api/jobs')),
-    ...(await statusesAt('/api/jobs?finished=true')),
-  ];
+  const statuses = await page.evaluate(async () => {
+    type Job = { readonly status: string };
+    const active = (await (await fetch('/api/jobs')).json()) as Job[];
+    const { jobs } = (await (await fetch('/api/jobs?finished=true')).json()) as { jobs: Job[] };
+    return [...active, ...jobs].map(({ status }) => status);
+  });
   const all = ['done', 'failed', 'paused', 'running', 'stopped', 'waiting'];
   expect([...new Set(statuses)].sort()).toEqual(all);
 

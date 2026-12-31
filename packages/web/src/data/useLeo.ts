@@ -33,3 +33,10 @@ export const useJobDetail = (id: string) => {
   useEffect(() => watchJob(id), [watchJob, id]);
   return useLeo(({ details }) => details[id] ?? null);
 };
+
+/** The finished jobs, newest first. Null until they are loaded. */
+export const useFinishedJobs = () => {
+  const { openHistory, loadOlder } = useStore();
+  useEffect(openHistory, [openHistory]);
+  return { finished: useLeo(({ finished }) => finished), loadOlder };
+};
