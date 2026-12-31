@@ -27,7 +27,9 @@ The React app in `packages/web`. The root `CLAUDE.md` has what every task needs,
 - **Styling:** vanilla-extract. Raw colours (`#hex`, `rgb()`, `hsl()`) are banned outside `src/theme/` (lint). The theme holds:
   - `Theme.css.ts`: the tokens as CSS variables, named by role (`ink`, `wait`), never by hue. Their values are in `tokens.ts`.
   - `text.ts`: the type scale, to spread into a style: `style({ ...text.label, marginTop: 4 })`.
-  - `motion.ts`: `REDUCED_MOTION`. The base styles already stop transitions that move things. A component stops its own keyframes and transforms.
+  - `motion.ts`: `REDUCED_MOTION`. The base styles already stop transitions that move things. A component stops its own keyframes and transforms, and may fade instead (`Fade.css.ts`).
+  - `ring.ts`: the focus ring, for a control that draws it somewhere else than on the focused element.
   - `global.ts`: the fonts and base styles, which the app and Storybook load once.
+- **Form controls** take `FieldProps` (`src/ui/field.ts`) and put their control in `Field`, which draws the label, the error and the note. They are controlled: a `value` and an `onChange`.
 - **Accessibility:** everything keyboard-operable with a visible focus ring; colour never the only signal, so a job waiting for the owner says so in more than orange; a control can't be disabled without saying why (`disabledReason`, which shows as its tooltip). The a11y addon shows axe's violations on every story.
 - **Copy:** minimal labels, sentence case, no exclamation marks. No helper sentences or captions unless a control is unusable without one. Buttons start with a verb and say exactly what happens.

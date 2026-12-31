@@ -40,6 +40,8 @@ export const TOKENS = {
   ease: { out: 'cubic-bezier(.16, 1, .3, 1)', in: 'cubic-bezier(.4, 0, 1, 1)' },
   radius: { control: '8px', card: '12px' },
   shadow: {
+    /** What slides in its track: a switch's thumb. */
+    thumb: '0 1px 2px rgba(21, 25, 26, .3)',
     card: '0 1px 2px rgba(21, 25, 26, .04)',
     /** What floats over the page: a menu, a toast. */
     lift: '0 12px 32px -12px rgba(21, 25, 26, .24), 0 2px 6px rgba(21, 25, 26, .06)',

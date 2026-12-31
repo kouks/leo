@@ -10,6 +10,7 @@ export const ICON_PATHS = {
   close: 'M4 4l8 8M12 4l-8 8',
   arrow: 'M3 8h10M9 4l4 4-4 4',
   chevron: 'M4 6l4 4 4-4',
+  check: 'M3.5 8.5l3 3 6-7',
   agent:
     'M4 6.5h8a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM8 6.5V3.5M6.25 9.25v.5M9.75 9.25v.5',
   script: 'M3 4.5L6.5 8 3 11.5M8.5 11.5H13',
