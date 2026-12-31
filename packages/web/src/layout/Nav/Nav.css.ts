@@ -14,6 +14,7 @@ export const root = style({
 export const brand = style({
   display: 'flex',
   alignItems: 'center',
+  gap: 8,
   minHeight: 36,
   marginBottom: 10,
   paddingLeft: 8,

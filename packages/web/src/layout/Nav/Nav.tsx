@@ -3,6 +3,7 @@ import { Link } from 'react-aria-components';
 import { href, type RouteName } from '@/routes';
 import { Icon } from '@/ui/Icon/Icon';
 
+import { Mark } from '../Mark/Mark';
 import * as css from './Nav.css';
 
 export type NavProps = {
@@ -15,7 +16,10 @@ const ITEMS = [{ name: 'dashboard', label: 'Dashboard', icon: 'dashboard' }] as 
 
 export const Nav = ({ current }: NavProps) => (
   <nav className={css.root} aria-label="Main">
-    <div className={css.brand}>Leo</div>
+    <div className={css.brand}>
+      <Mark />
+      Leo
+    </div>
     {ITEMS.map(({ name, label, icon }) => (
       <Link
         key={name}
