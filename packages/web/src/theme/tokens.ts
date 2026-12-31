@@ -1,4 +1,4 @@
-/** The design's values, named by role. Styles take them from `theme.css.ts`. */
+/** The design's values, named by role. Styles take them from `Theme.css.ts`. */
 export const TOKENS = {
   colour: {
     ground: '#FFFFFF',

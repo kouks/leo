@@ -2,7 +2,7 @@ import { globalStyle } from '@vanilla-extract/css';
 
 import { REDUCED_MOTION } from './motion';
 import { text } from './text';
-import { theme } from './theme.css';
+import { theme } from './Theme.css';
 
 const { colour, duration } = theme;
 

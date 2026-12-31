@@ -1,6 +1,6 @@
 import type { StyleRule } from '@vanilla-extract/css';
 
-import { theme } from './theme.css';
+import { theme } from './Theme.css';
 
 const { colour, font } = theme;
 

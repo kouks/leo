@@ -14,9 +14,7 @@ export const naming = defineConfig({
       'error',
       {
         '**/*.tsx': 'PASCAL_CASE',
-        '**/*.hooks.ts': 'PASCAL_CASE',
-        '**/[A-Z]*/*.css.ts': 'PASCAL_CASE',
-        '**/[a-z]*/*.css.ts': 'CAMEL_CASE',
+        '**/*.{hooks,css}.ts': 'PASCAL_CASE',
         '**/!(*.hooks|*.css).ts': 'CAMEL_CASE',
       },
       { ignoreMiddleExtensions: true },

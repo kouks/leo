@@ -1,7 +1,7 @@
 import { style } from '@vanilla-extract/css';
 
 import { text } from '@/theme/text';
-import { theme } from '@/theme/theme.css';
+import { theme } from '@/theme/Theme.css';
 
 const { colour, radius } = theme;
 

@@ -3,4 +3,4 @@ import '@fontsource/geist/400.css';
 import '@fontsource/geist/500.css';
 import '@fontsource/geist-mono/400.css';
 import '@fontsource/hedvig-letters-serif/400.css';
-import './base.css';
+import './Base.css';
