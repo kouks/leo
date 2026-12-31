@@ -73,7 +73,7 @@ Agent step fields:
 - `access.commands`: allowed shell commands.
 - `outcomes`: the named results the step can end with, for example `ok`, `changes`. A question is not an outcome: it goes to the inbox while the step runs. Enforced with the SDK's structured output (`outputFormat` with a JSON schema).
 
-**Tags.** Every saved edit of a step creates a new revision. Tags are named pointers to revisions. A template refers to a step as `name@tag`, and the tag defaults to `latest`, which always points at the newest revision. So today every template picks up step edits automatically, and pinning can be added later without a data migration.
+**Tags.** Every saved edit of a step creates a new revision. Tags are named pointers to revisions. A template refers to a step as `name@tag`, and the tag defaults to `latest`, which always points at the newest revision. So by default every template picks up step edits automatically. `name@r7` pins a step to one revision.
 
 ### Template
 
@@ -124,7 +124,7 @@ interface StepExecutor {
 
 - A scheduler caps how many agent steps run at once (default 3). Extra jobs queue.
 - Hitting the plan's usage limit pauses jobs; it is not a failure. Resume when the limit resets.
-- Finished branches are fetched and merged one at a time, because two green jobs can still conflict.
+- Finished branches are fetched and turned into pull requests one at a time, because two green jobs can still conflict.
 
 ## Running agents
 
@@ -132,6 +132,7 @@ Use the Agent SDK's `query()` with streaming input, one session per step.
 
 - `settingSources: []` so a repository cannot inject hooks or settings. Loosen later if wanted.
 - `canUseTool` is the bridge to the inbox. It receives both permission requests and Claude's clarifying questions (`AskUserQuestion`). Resolve it when the owner answers in the UI.
+- "Always allow" applies to the step: for the rest of the job, and saved to the step's `access.commands` as a new revision.
 - A wait can be long. Keep the session id and be ready to stop the process and `resume` later. Check the SDK docs for deferring a request.
 - Messages sent while the agent works are read after its current tool calls finish. Offer `interrupt()` as a separate button.
 - Subagents cannot ask the owner questions, so each step is its own top-level session.
@@ -178,20 +179,30 @@ CI: `gh pr checks <pr> --watch` waits without using Claude tokens (exit code 8 m
 
 ## UI
 
-Eight screens. Wireframes exist as a private canvas; the descriptions below are enough to build from.
+Seven screens. Storybook (`packages/web`) is the source of truth for how things look. The first sketches are a private design canvas that stays out of this public repository. It is a guide: where it differs from Storybook or from this file, they win.
 
-| Screen          | Contents                                                                                                                                                                                                |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Overview        | One row per template: its steps in order, with job chips sitting on the step they are in. Orange marks a job waiting for the owner. Below: a table of jobs (job, source, step, status, round, updated). |
-| Needs you       | One inbox. Four kinds of item: question (answer buttons plus free text), review (opens Review), permission (allow once, always allow, deny), plan (open, approve, send back).                           |
-| Job             | Step strip with the current step highlighted. Tabs: activity, spec, diff, checks, inputs. Side: message box with Send and Interrupt, round count, usage, inputs.                                        |
-| Review          | Why it stopped (rule hits, second opinion), what passed, changed files with flagged ones marked, diff. Actions: approve and open PR, send back with a note, stop job.                                   |
-| New job         | Template choice, a form generated from the template's inputs, max rounds, notes, "approve spec first", "draft PR". Side: the template's steps.                                                          |
-| Template editor | Inputs, the loop as a graph (dashed edges are send-backs), limits. Side: the selected step's outcome wiring and a link to edit the step; a palette to add steps.                                        |
-| Steps           | Library list with type. Editor: name, type, model, instructions (system prompt or skill), access (integrations, MCP servers, commands), outcomes, where it is used.                                     |
-| Integrations    | A card per integration: on/off switch, the inputs, tools and actions it provides, configure.                                                                                                            |
+| Screen          | Contents                                                                                                                                                                                                                                                                                                   |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard       | On top "Needs you": every question, permission, review and plan that waits for the owner, oldest first, each opening its job. Below, one table per template: a column per step, a row per active job (job, source, status, updated), a dot on the step it is in. Orange marks a job waiting for the owner. |
+| Job             | Step strip with the current step highlighted. Header: Pause or Resume, and Stop, which asks first. When the job waits for the owner, a panel on top asks and takes the answer. Tabs: activity, spec, diff, checks. Side: message box with Send and Interrupt, template, start, usage, inputs.              |
+| New job         | Template choice, a form generated from the template's inputs, base branch, max rounds, notes, "approve spec first", "draft PR". Side: the template's steps.                                                                                                                                                |
+| Template editor | Inputs and the loop as a graph (dashed edges are send-backs), or the same as YAML. Saving makes a new version (`v4`). Side: the selected step's outcome wiring, its revision (`latest`, `r7`), a link to edit the step, and the template's limits. A menu adds steps.                                      |
+| Steps           | Library list with type. Editor: name, type, model, instructions (system prompt or skill), access (integrations, MCP servers, commands), outcomes, where it is used.                                                                                                                                        |
+| Integrations    | A row per integration: on/off switch, the inputs, tools and actions it provides, configure.                                                                                                                                                                                                                |
+| History         | Finished jobs (done, stopped, failed), newest first: job, source, template, how it ended, rounds, when. They leave the Dashboard as soon as they finish. Not in the design.                                                                                                                                |
 
-Navigation: New job, Overview, Needs you, then Templates, Steps, Integrations. A small plan-usage meter sits at the bottom.
+The panel on the Job screen depends on what the job waits for:
+
+- **Question:** a button per answer, plus free text.
+- **Permission:** the command, then allow once, always allow, deny.
+- **Review:** why it stopped (rule hits, second opinion), with the Diff tab open and the flagged files first. Approve and open PR, or send back with a note. There is no separate Review screen.
+- **Plan:** the ordered list. Approve, or send back with a note.
+
+Navigation: the brand with a `+` for New job, Dashboard with the count of waiting items, then Templates, Steps, Integrations and History. A small plan-usage meter sits at the bottom.
+
+The `human` step type is shown as "you".
+
+In the design but not being built: the "Fix a bug" template, the Slack integration, and the "Add" button that loads an integration from a path. The design's YAML view shows a terser format than the file format, which is the one under "Template" above.
 
 Build the UI from shared components in the same layering: a step chip, a step strip, an inbox item, a job row. The graph on the template editor is display-only at first; editing happens in the side panel.
 
@@ -218,19 +229,17 @@ steps/            built-in steps as YAML
 Each one ends with something runnable.
 
 1. **Core with fake steps.** Types, YAML loading and validation, step tags resolving `latest`, the engine with fake executors, SQLite event log. Tests cover: happy path, each send-back, round limit reached, sensitive change, CI failure, restart mid-job, queueing over the concurrency cap.
-2. **Server and read-only UI.** API, event stream, Overview and Job screens driven by fake jobs.
+2. **Server and read-only UI.** API, event stream, Dashboard, Job and History screens driven by fake jobs.
 3. **Real steps on the host.** Agent step through the SDK with structured outcomes, script step, clone per job. No Docker yet; use a throwaway repository.
 4. **Inbox.** Questions and permissions through `canUseTool`, human steps, message and interrupt, pause on usage limit and resume.
 5. **Docker.** Agent image, launcher via `spawnClaudeCodeProcess`, allowlist proxy, session volumes, script container.
 6. **Integrations.** The module interface, then GitHub, Linear and Notion. Input snapshots. New job screen with the generated form. Integrations screen.
-7. **Editors.** Steps screen, Template editor, tags.
-8. **Evaluate, PR and CI.** Rules, second opinion, Review screen, open PR, watch CI, send failures back.
+7. **Editors.** Steps screen, Template editor with versions, tags.
+8. **Evaluate, PR and CI.** Rules, second opinion, review panel, open PR, watch CI, send failures back.
 9. **Plan a project.** A second template that orders a Linear project's tickets, asks for approval, and starts one job per ticket.
 
 ## Open questions
 
-- Should "always allow" for a permission apply to the step, the template, or everything?
-- Is a diff viewer inside Leo worth it, or is a file summary plus "open in editor" enough at first?
 - Tests that start their own containers need a design, because agents and scripts get no Docker socket.
 - Notion's hosted MCP server offers token sign-in only on Business and Enterprise plans. Until the owner's plan is known, use the CLI.
 
