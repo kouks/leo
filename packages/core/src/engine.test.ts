@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { all, INPUTS, setup, TEMPLATE } from './engineFixture';
 import type { StepContext } from './executor';
 import { fakeExecutors, type FakeScript } from './fakeExecutors';
+import { FAKE_SCENARIOS } from './fakeScenarios';
 
 const runScript = async (script: FakeScript) => {
   const leo = setup();
@@ -22,27 +23,31 @@ const AGAIN = [...TO_EVALUATE.slice(1), ...SHIP, 'done'];
 describe('a job', () => {
   it.each<[string, FakeScript, string[]]>([
     ['runs to done', {}, [...TO_EVALUATE, ...SHIP, 'done']],
-    ['goes back to build when checks fail', { checks: ['fail'] }, [...TO_CHECKS, ...AGAIN]],
-    ['goes back when review asks for changes', { review: ['changes'] }, [...TO_REVIEW, ...AGAIN]],
+    [
+      'goes back to build when checks fail',
+      FAKE_SCENARIOS['checks-fail'],
+      [...TO_CHECKS, ...AGAIN],
+    ],
+    ['goes back on review changes', FAKE_SCENARIOS['review-changes'], [...TO_REVIEW, ...AGAIN]],
     [
       'goes back when the owner asks for changes',
       { evaluate: ['sensitive'], your_review: ['changes'] },
       [...TO_EVALUATE, 'your_review', ...AGAIN],
     ],
-    ['goes back when CI fails', { watch_ci: ['fail'] }, [...TO_EVALUATE, ...SHIP, ...AGAIN]],
+    ['goes back when CI fails', FAKE_SCENARIOS['ci-fail'], [...TO_EVALUATE, ...SHIP, ...AGAIN]],
     [
       'opens the pull request when the owner approves',
-      { evaluate: ['sensitive'] },
+      FAKE_SCENARIOS.happy,
       [...TO_EVALUATE, 'your_review', ...SHIP, 'done'],
     ],
     [
       'waits for the owner on a sensitive change',
-      { evaluate: ['sensitive'], your_review: [null] },
+      FAKE_SCENARIOS.sensitive,
       [...TO_EVALUATE, 'your_review', 'waiting'],
     ],
     [
       'waits when the third send-back leaves build no rounds',
-      { checks: ['fail', 'fail', 'fail'] },
+      FAKE_SCENARIOS['round-limit'],
       ['spec', 'build', 'checks', 'build', 'checks', 'build', 'checks', 'waiting'],
     ],
     [
@@ -56,9 +61,9 @@ describe('a job', () => {
   });
 
   it('says why it waits', async () => {
-    const waiting = await runScript({ evaluate: ['sensitive'], your_review: [null] });
+    const waiting = await runScript(FAKE_SCENARIOS.sensitive);
     expect(waiting.job()).toMatchObject({ currentStep: 'your_review', reason: 'human' });
-    const spent = await runScript({ checks: ['fail', 'fail', 'fail'] });
+    const spent = await runScript(FAKE_SCENARIOS['round-limit']);
     expect(spent.job()).toMatchObject({ reason: 'round_limit', rounds: { build: 3 } });
   });
 
