@@ -146,6 +146,7 @@ describe('jobState', () => {
       reason: null,
       currentStep: null,
       outcome: null,
+      note: null,
       rounds: {},
     });
   });
@@ -168,6 +169,13 @@ describe('jobState', () => {
       currentStep: 'checks',
       outcome: null,
     });
+  });
+
+  it('keeps a note until the next step ends', () => {
+    const noted = on({ type: 'step_ended', step: 'build', outcome: 'ok', note: 'mind the gap' });
+    const events = [...IN_STEP, noted, enter('checks')];
+    expect(jobState(events).note).toBe('mind the gap');
+    expect(jobState([...events, end('checks', 'pass')]).note).toBeNull();
   });
 
   it.each([

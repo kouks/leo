@@ -29,6 +29,8 @@ export type Job = {
   readonly currentStep: string | null;
   /** What the current step ended with, or null while it has not ended. */
   readonly outcome: string | null;
+  /** What the last step to end had to say to the next one. */
+  readonly note: string | null;
   /** How many times the job has entered each step, by key. */
   readonly rounds: Readonly<Record<string, number>>;
 };
