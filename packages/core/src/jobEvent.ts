@@ -4,7 +4,11 @@ import type { Job, PauseReason, WaitReason } from './job';
 /** Something that happened to a job. A step is named by its key in the template. */
 export type JobEvent = { readonly jobId: string } & (
   | ({ readonly type: 'started' } & Pick<Job, 'template' | 'inputs'>)
+  /** The job entered the step. */
   | { readonly type: 'step_started'; readonly step: string }
+  /** The step has to wait for one of the slots that agents share. */
+  | { readonly type: 'step_queued'; readonly step: string }
+  | { readonly type: 'slot_taken'; readonly step: string }
   | {
       readonly type: 'step_event';
       readonly step: string;

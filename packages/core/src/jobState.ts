@@ -7,6 +7,8 @@ type EventType = JobEvent['type'];
 const STATUS_AFTER: Readonly<Record<EventType, JobStatus>> = {
   started: 'running',
   step_started: 'running',
+  step_queued: 'running',
+  slot_taken: 'running',
   step_event: 'running',
   step_ended: 'running',
   waiting: 'waiting',
@@ -17,13 +19,15 @@ const STATUS_AFTER: Readonly<Record<EventType, JobStatus>> = {
   done: 'done',
 };
 
-/** Where a job is. A running job is before its first step, in a step, or between two. */
-type Place = Exclude<JobStatus, 'running'> | 'before_steps' | 'in_step' | 'between_steps';
+/** Where a job is. A running job is before its first step, queued for or in a step, or between two. */
+type Place =
+  Exclude<JobStatus, 'running'> | 'before_steps' | 'queued' | 'in_step' | 'between_steps';
 
 /** The events a job takes in each place. The two kinds of waiting go by their reason. */
 const TAKES: Readonly<Record<Place, readonly (Exclude<EventType, 'waiting'> | WaitReason)[]>> = {
   before_steps: ['step_started', 'paused', 'stopped', 'failed'],
-  in_step: ['step_event', 'step_ended', 'human', 'paused', 'stopped', 'failed'],
+  queued: ['slot_taken', 'paused', 'stopped', 'failed'],
+  in_step: ['step_queued', 'step_event', 'step_ended', 'human', 'paused', 'stopped', 'failed'],
   between_steps: ['step_started', 'round_limit', 'paused', 'stopped', 'failed', 'done'],
   waiting: ['resumed', 'stopped'],
   paused: ['resumed', 'stopped'],
@@ -35,12 +39,14 @@ const TAKES: Readonly<Record<Place, readonly (Exclude<EventType, 'waiting'> | Wa
 const placeOf = (job: Job): Place => {
   if (job.status !== 'running') return job.status;
   if (job.currentStep === null) return 'before_steps';
+  if (job.queued) return 'queued';
   return job.outcome === null ? 'in_step' : 'between_steps';
 };
 
 const fits = (job: Job, event: JobEvent): boolean => {
   const place = placeOf(job);
-  if (place === 'in_step' && 'step' in event && event.step !== job.currentStep) return false;
+  const inStep = place === 'queued' || place === 'in_step';
+  if (inStep && 'step' in event && event.step !== job.currentStep) return false;
   return TAKES[place].includes(event.type === 'waiting' ? event.reason : event.type);
 };
 
@@ -66,7 +72,7 @@ export const applyEvent = (job: Job | undefined, event: JobEvent): Job => {
     const { jobId: id, type } = event;
     invariant(type === 'started', `Job ${id} has not started, so it cannot take ${type}`);
     const { template, inputs } = event;
-    const position = { currentStep: null, outcome: null, note: null, rounds: {} };
+    const position = { currentStep: null, queued: false, outcome: null, note: null, rounds: {} };
     return { id, template, inputs, status: 'running', reason: null, ...position };
   }
   invariant(
@@ -74,7 +80,8 @@ export const applyEvent = (job: Job | undefined, event: JobEvent): Job => {
     `Job ${job.id} is ${job.status} and cannot take ${JSON.stringify(event)}`,
   );
   const reason = 'reason' in event ? event.reason : null;
-  return { ...job, status: STATUS_AFTER[event.type], reason, ...stepAfter(job, event) };
+  const queued = event.type === 'step_queued';
+  return { ...job, status: STATUS_AFTER[event.type], reason, queued, ...stepAfter(job, event) };
 };
 
 /** A job as its events left it. */

@@ -27,6 +27,8 @@ export type Job = {
   readonly reason: string | null;
   /** The step the job is in, as a key of `template.steps`. Null until the first one starts. */
   readonly currentStep: string | null;
+  /** Whether the current step is waiting for a free slot. The job still counts as running. */
+  readonly queued: boolean;
   /** What the current step ended with, or null while it has not ended. */
   readonly outcome: string | null;
   /** What the last step to end had to say to the next one. */

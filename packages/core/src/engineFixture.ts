@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { openDatabase } from './database';
-import { createEngine } from './engine';
+import { createEngine, type EngineOptions } from './engine';
 import { createEventLog } from './eventLog';
 import type { Executors, StepExecutor } from './executor';
 import { jobState } from './jobState';
@@ -27,8 +27,14 @@ export const setup = () => {
   return {
     log,
     library,
-    engine: (executors: Executors) =>
-      createEngine({ log, steps: library, executors, newId: () => `job-${++jobs}` }),
+    engine: (executors: Executors, options: Pick<EngineOptions, 'agentSlots'> = {}) =>
+      createEngine({
+        log,
+        steps: library,
+        executors,
+        newId: () => `job-${++jobs}`,
+        ...options,
+      }),
     job: (id = 'job-1') => jobState(log.eventsOf(id)),
     /** The steps the job entered, in order, and what it came to. */
     path: (id = 'job-1') => [

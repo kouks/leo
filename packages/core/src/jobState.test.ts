@@ -41,6 +41,7 @@ const OUT_OF_ROUNDS = [...FRESH, ...ONE_ROUND, ...ONE_ROUND];
 const STATES = {
   fresh: FRESH,
   'in a step': IN_STEP,
+  queued: [...IN_STEP, on({ type: 'step_queued', step: 'build' })],
   'between steps': BETWEEN,
   'waiting in a step': [...IN_STEP, waits('build', 'human')],
   'waiting for a round': [...OUT_OF_ROUNDS, waits('build', 'round_limit')],
@@ -53,6 +54,8 @@ const STATES = {
 const EVENTS = {
   started: started(),
   step_started: enter('build'),
+  step_queued: on({ type: 'step_queued', step: 'build' }),
+  slot_taken: on({ type: 'slot_taken', step: 'build' }),
   step_event: on({ type: 'step_event', step: 'build', event: { type: 'output', text: 'hm' } }),
   step_ended: end('build', 'ok'),
   'waiting: human': waits('build', 'human'),
@@ -67,7 +70,9 @@ const EVENTS = {
 /** The status after each event that is legal in a state. Every other pair must be refused. */
 const LEGAL: Readonly<Record<keyof typeof STATES, Partial<Record<keyof typeof EVENTS, string>>>> = {
   fresh: { step_started: 'running', paused: 'paused', stopped: 'stopped', failed: 'failed' },
+  queued: { slot_taken: 'running', paused: 'paused', stopped: 'stopped', failed: 'failed' },
   'in a step': {
+    step_queued: 'running',
     step_event: 'running',
     step_ended: 'running',
     'waiting: human': 'waiting',
@@ -145,6 +150,7 @@ describe('jobState', () => {
       status: 'running',
       reason: null,
       currentStep: null,
+      queued: false,
       outcome: null,
       note: null,
       rounds: {},
@@ -186,6 +192,14 @@ describe('jobState', () => {
     ['stopped', null],
   ] as const)('says why when %s', (state, reason) => {
     expect(jobState(STATES[state]).reason).toBe(reason);
+  });
+
+  it.each([
+    ['takes a slot', [on({ type: 'slot_taken', step: 'build' })]],
+    ['is paused', [on({ type: 'paused', reason: 'owner' }), on({ type: 'resumed' })]],
+  ])('is no longer queued once it %s', (_name, events) => {
+    expect(jobState(STATES.queued).queued).toBe(true);
+    expect(jobState([...STATES.queued, ...events])).toEqual(jobState(IN_STEP));
   });
 
   it('carries on in the same step and round after a pause', () => {
