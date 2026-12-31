@@ -9,6 +9,7 @@
     { "path": "packages/integrations/notion" },
     { "path": "packages/server" },
     { "path": "packages/web" },
+    { "path": "tests/e2e" },
     { "path": "tools" }
   ]
 }

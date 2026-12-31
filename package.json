@@ -24,6 +24,7 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:coverage": "vitest run --project core --coverage",
+    "test:e2e": "pnpm --filter @leo/web build && playwright test",
     "storybook": "pnpm --filter @leo/web storybook",
     "storybook:build": "pnpm --filter @leo/web storybook:build",
     "deps:audit": "pnpm audit --audit-level high",
@@ -31,7 +32,9 @@
     "branch:check": "node tools/git/branchCheck.ts"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.5",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
