@@ -84,9 +84,11 @@ export type StepRef = { readonly id: string; readonly tag: string };
 /** A named pointer to a revision. */
 export type StepTag = StepRef & { readonly revision: number };
 
+export const STEP_REF = /^([^@\s]+)(?:@([^@\s]+))?$/;
+
 /** Reads `build@r7`. Without a tag it means `latest`. */
 export const parseStepRef = (text: string): StepRef => {
-  const [, id, tag = 'latest'] = /^([^@\s]+)(?:@([^@\s]+))?$/.exec(text) ?? [];
+  const [, id, tag = 'latest'] = STEP_REF.exec(text) ?? [];
   if (id === undefined) throw new Error(`Not a step reference: ${JSON.stringify(text)}`);
   return { id, tag };
 };

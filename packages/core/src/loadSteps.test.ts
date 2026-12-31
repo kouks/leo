@@ -193,12 +193,12 @@ describe('loadSteps', () => {
   it('reads the built-in steps', () => {
     const steps = loadSteps(path.join(import.meta.dirname, '../../../steps'));
     expect(steps.map(({ id, type, outcomes }) => [id, type, ...outcomes])).toEqual([
-      ['build', 'agent', 'ok', 'ask'],
+      ['build', 'agent', 'ok'],
       ['checks', 'script', 'pass', 'fail'],
       ['evaluate', 'gate', 'safe', 'sensitive'],
       ['open-pr', 'action', 'ok'],
       ['review', 'agent', 'ok', 'changes'],
-      ['spec', 'agent', 'ok', 'ask'],
+      ['spec', 'agent', 'ok'],
       ['watch-ci', 'action', 'pass', 'fail'],
       ['your-review', 'human', 'approve', 'changes'],
     ]);

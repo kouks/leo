@@ -1,0 +1,16 @@
+name: implement-feature
+title: Implement a feature
+inputs:
+  ticket: { type: linear.ticket, required: true }
+  docs: { type: notion.page, many: true }
+  repo: { type: github.repository, required: true }
+limits: { max_rounds: 3, step_timeout_min: 30 }
+steps:
+  spec: { use: spec@latest, next: { ok: build } }
+  build: { use: build@latest, next: { ok: checks } }
+  checks: { use: checks@latest, next: { pass: review, fail: build } }
+  review: { use: review@latest, next: { ok: evaluate, changes: build } }
+  evaluate: { use: evaluate@latest, next: { safe: open_pr, sensitive: your_review } }
+  your_review: { use: your-review@latest, next: { approve: open_pr, changes: build } }
+  open_pr: { use: open-pr@latest, next: { ok: watch_ci } }
+  watch_ci: { use: watch-ci@latest, next: { pass: done, fail: build } }
