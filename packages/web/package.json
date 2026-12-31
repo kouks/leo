@@ -10,6 +10,9 @@
     "storybook:build": "storybook build --quiet"
   },
   "dependencies": {
+    "@fontsource/geist": "^6.0.2",
+    "@fontsource/geist-mono": "^6.0.2",
+    "@fontsource/hedvig-letters-serif": "^6.0.1",
     "@leo/core": "workspace:*",
     "@vanilla-extract/css": "^1.21.3",
     "react": "^19.3.1",

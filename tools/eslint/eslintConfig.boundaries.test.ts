@@ -59,6 +59,8 @@ const BANNED: readonly Banned[] = [
   ['a PascalCase .ts', 'packages/core/src/Foo.ts', 'export const a = 1;', NAME],
   ['a kebab-case .ts', 'packages/core/src/foo-bar.ts', 'export const a = 1;', NAME],
   ['a camelCase hooks file', 'packages/web/src/Foo/foo.hooks.ts', 'export const a = 1;', NAME],
+  ['a camelCase style file', 'packages/web/src/Foo/foo.css.ts', 'export const a = 1;', NAME],
+  ['a PascalCase shared style', 'packages/web/src/theme/Base.css.ts', 'export const a = 1;', NAME],
   ['hooks outside a component', 'packages/web/src/lib/Foo.hooks.ts', 'export const a = 1;', FOLDER],
   [
     'a story outside a component',
@@ -87,6 +89,7 @@ describe('well-formed code', () => {
     ['a component', WEB_VIEW, 'export const Foo = () => <p>Foo</p>;'],
     ['its hook', 'packages/web/src/Foo/Foo.hooks.ts', 'export const useFoo = () => 1;'],
     ['its styles', 'packages/web/src/Foo/Foo.css.ts', 'export const root = 1;'],
+    ['shared styles', 'packages/web/src/theme/base.css.ts', 'export const root = 1;'],
     ['its test', 'packages/web/src/Foo/Foo.test.tsx', 'export const a = 1;'],
     ['a camelCase module', 'packages/core/src/engine/nextStep.ts', 'export const a = 1;'],
   ])('%s passes', async (_name, file, code) => {

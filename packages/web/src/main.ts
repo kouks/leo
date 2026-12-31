@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { must } from '@leo/core/assert';
 
 import { App } from '@/App/App';
+import '@/theme/global';
 
 const root = must(document.getElementById('root'), 'index.html has no #root element');
 

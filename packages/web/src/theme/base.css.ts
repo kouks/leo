@@ -1,0 +1,46 @@
+import { globalStyle } from '@vanilla-extract/css';
+
+import { REDUCED_MOTION } from './motion';
+import { text } from './text';
+import { theme } from './theme.css';
+
+const { colour, duration } = theme;
+
+globalStyle('*, *::before, *::after', {
+  boxSizing: 'border-box',
+  '@media': {
+    // Colours may still fade. Whatever moves or changes size gets there at once.
+    [REDUCED_MOTION]: {
+      transitionProperty:
+        'color, background-color, border-color, box-shadow, text-decoration-color, opacity !important',
+    },
+  },
+});
+
+globalStyle('body', {
+  ...text.body,
+  margin: 0,
+  background: colour.ground,
+  color: colour.ink,
+  caretColor: colour.go,
+  fontVariantNumeric: 'tabular-nums',
+  scrollbarColor: `${colour.line2} transparent`,
+  WebkitFontSmoothing: 'antialiased',
+});
+
+globalStyle('h1, h2, h3, p, ul, ol', { margin: 0, padding: 0 });
+globalStyle('h1, h2, h3', { font: 'inherit' });
+globalStyle('ul, ol', { listStyle: 'none' });
+globalStyle('code', text.mono);
+
+globalStyle('::selection', { background: colour.goSoft });
+globalStyle(':focus-visible', { outline: `2px solid ${colour.go}`, outlineOffset: 2 });
+
+/** A link in running text. A component that draws a link gives it a class. */
+globalStyle('a:not([class])', {
+  color: 'inherit',
+  textDecorationColor: colour.line2,
+  textUnderlineOffset: 4,
+  transition: `text-decoration-color ${duration.press}`,
+});
+globalStyle('a:not([class]):hover', { textDecorationColor: colour.ink });

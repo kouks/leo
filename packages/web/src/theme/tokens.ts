@@ -1,0 +1,32 @@
+/** The design's values, named by role. Styles take them from `theme.css.ts`. */
+export const TOKENS = {
+  colour: {
+    ground: '#FFFFFF',
+    canvas: '#FAFBFA',
+    shell: '#F1F4F1',
+    fill: '#F1F4F1',
+    ink: '#15191A',
+    ink2: '#47504C',
+    ink3: '#66706B',
+    line: '#E4E9E5',
+    line2: '#C7CEC9',
+    go: '#1D6A48',
+    goSoft: '#E3F0E8',
+    wait: '#874800',
+    waitLine: '#DB8600',
+    waitSoft: '#FFEFD6',
+    waitTint: '#FFFAF1',
+    bad: '#B0271F',
+    badSoft: '#FBE9E7',
+  },
+  font: {
+    serif: "'Hedvig Letters Serif', 'Iowan Old Style', Georgia, serif",
+    sans: "'Geist', system-ui, 'Segoe UI', sans-serif",
+    mono: "'Geist Mono', ui-monospace, Menlo, monospace",
+  },
+  duration: { press: '120ms', exit: '160ms', enter: '260ms', move: '360ms' },
+  /** Things arrive with `out` and leave with `in`. */
+  ease: { out: 'cubic-bezier(.16, 1, .3, 1)', in: 'cubic-bezier(.4, 0, 1, 1)' },
+  radius: { control: '8px', card: '12px' },
+  shadow: { lift: '0 12px 32px -12px rgba(21, 25, 26, .24), 0 2px 6px rgba(21, 25, 26, .06)' },
+} as const;

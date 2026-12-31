@@ -122,6 +122,15 @@ importers:
 
   packages/web:
     dependencies:
+      '@fontsource/geist':
+        specifier: ^6.0.2
+        version: 6.0.2
+      '@fontsource/geist-mono':
+        specifier: ^6.0.2
+        version: 6.0.2
+      '@fontsource/hedvig-letters-serif':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@leo/core':
         specifier: workspace:*
         version: link:../core
@@ -474,6 +483,15 @@ packages:
     peerDependenciesMeta:
       '@noble/hashes':
         optional: true
+
+  '@fontsource/geist-mono@6.0.2':
+    resolution: {integrity: sha512-SRbgnsTvplfbORqJQguWlQmSpMRq5Gobc/sGwUWimwuedLikJ78iJVXFI7D/2AO28TAm422kToaX4bGhTeHgFg==}
+
+  '@fontsource/geist@6.0.2':
+    resolution: {integrity: sha512-esgqRsa9lYty4S/TyIVQjZJApB3QKqEw76zMr5pbOyKKRynTCUnbGf6rzzLuw1f1L5NiZXH+PdGlAYrmlJN9Pg==}
+
+  '@fontsource/hedvig-letters-serif@6.0.1':
+    resolution: {integrity: sha512-yj5Q1QxA0LA5qAdgwPcnI4fO7gPTVd+helb5p4ijJivcpWBM4yWSXf7zUrGAD7Kf6FjLP5wdMbTUjpYV2QpwOQ==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -2644,6 +2662,12 @@ snapshots:
       levn: 0.4.1
 
   '@exodus/bytes@1.16.0': {}
+
+  '@fontsource/geist-mono@6.0.2': {}
+
+  '@fontsource/geist@6.0.2': {}
+
+  '@fontsource/hedvig-letters-serif@6.0.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:
