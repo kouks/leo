@@ -1,5 +1,6 @@
 import { keyframes, style } from '@vanilla-extract/css';
 
+import { fadeIn, fadeOut } from '@/theme/Fade.css';
 import { REDUCED_MOTION } from '@/theme/motion';
 import { theme } from '@/theme/Theme.css';
 
@@ -7,8 +8,6 @@ const { colour, duration, ease, shadow } = theme;
 
 const rise = keyframes({ from: { opacity: 0, transform: 'translateY(12px) scale(.98)' } });
 const sink = keyframes({ to: { opacity: 0, transform: 'translateY(6px)' } });
-const fadeIn = keyframes({ from: { opacity: 0 } });
-const fadeOut = keyframes({ to: { opacity: 0 } });
 
 const root = style({
   display: 'flex',

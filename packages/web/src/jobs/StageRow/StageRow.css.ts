@@ -1,6 +1,7 @@
 import { style, styleVariants } from '@vanilla-extract/css';
 
 import { pulsing } from '@/jobs/Pulse.css';
+import { ring } from '@/theme/ring';
 import { theme } from '@/theme/Theme.css';
 
 const { colour, duration, ease } = theme;
@@ -35,7 +36,7 @@ export const link = style({
   selectors: {
     '&::after': { content: '', position: 'absolute', inset: 0, zIndex: 2 },
     '&:focus-visible': { outline: 'none' },
-    '&:focus-visible::after': { outline: `2px solid ${colour.go}`, outlineOffset: -2 },
+    '&:focus-visible::after': { ...ring, outlineOffset: -2 },
   },
 });
 export const number = style({

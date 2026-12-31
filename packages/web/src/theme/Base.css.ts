@@ -1,6 +1,7 @@
 import { globalStyle } from '@vanilla-extract/css';
 
 import { REDUCED_MOTION } from './motion';
+import { ring } from './ring';
 import { text } from './text';
 import { theme } from './Theme.css';
 
@@ -34,7 +35,7 @@ globalStyle('ul, ol', { listStyle: 'none' });
 globalStyle('code', text.mono);
 
 globalStyle('::selection', { background: colour.goSoft });
-globalStyle(':focus-visible', { outline: `2px solid ${colour.go}`, outlineOffset: 2 });
+globalStyle(':focus-visible', ring);
 
 /** A link in running text. A component that draws a link gives it a class. */
 globalStyle('a:not([class])', {

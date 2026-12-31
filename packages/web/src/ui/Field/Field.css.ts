@@ -29,7 +29,10 @@ export const input = style({
       borderColor: colour.go,
       boxShadow: `0 0 0 3px ${colour.goSoft}`,
     },
-    '&[data-invalid]': { borderColor: colour.bad, boxShadow: `0 0 0 3px ${colour.badSoft}` },
+    [`${root}[data-invalid] &`]: {
+      borderColor: colour.bad,
+      boxShadow: `0 0 0 3px ${colour.badSoft}`,
+    },
     '&[data-disabled]': {
       borderColor: colour.line,
       background: colour.fill,
