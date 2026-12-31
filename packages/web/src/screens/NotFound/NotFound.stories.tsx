@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
-import { App } from './App';
+import { NotFound } from './NotFound';
 
 const meta = {
-  title: 'App',
-  component: App,
-} satisfies Meta<typeof App>;
+  title: 'Screens/NotFound',
+  component: NotFound,
+  parameters: { layout: 'fullscreen' },
+} satisfies Meta<typeof NotFound>;
 
 export default meta;
 
