@@ -18,14 +18,15 @@ The React app in `packages/web`. The root `CLAUDE.md` has what every task needs,
   - Event props are `onX`; handlers are `handleX`. Booleans start with `is`, `has` or `can`.
   - Display helpers are pure functions in camelCase modules beside the component folders.
 
+- **Where they go:** `src/ui/` has the controls any screen may use. Its look and copy come from Storybook, which is the source of truth: the design canvas is a guide.
 - **Shared pieces first.** Screens are built from shared components (a step chip, a step strip, an inbox item, a job row). Design each in Storybook before a screen uses it.
 - **Hooks orchestrate; they don't compute.** No React Compiler: don't add `useMemo`, `useCallback` or `memo` for performance; use them only for a stable identity, with a comment saying why.
 - **The web decides nothing about a job.** It sends commands to the server and draws what comes back.
-- **React Aria Components** for anything with behaviour, added with the first control that needs it. Style its states with its data attributes (`[data-pressed]`, `[data-focus-visible]`, `[data-hovered]`, `[data-disabled]`). Never pass `isInvalid={false}` (lint).
+- **React Aria Components** for anything with behaviour. Style its states with its data attributes (`[data-pressed]`, `[data-focus-visible]`, `[data-hovered]`, `[data-disabled]`). Never pass `isInvalid={false}` (lint).
 - **Styling:** vanilla-extract. Raw colours (`#hex`, `rgb()`, `hsl()`) are banned outside `src/theme/` (lint). The theme holds:
   - `Theme.css.ts`: the tokens as CSS variables, named by role (`ink`, `wait`), never by hue. Their values are in `tokens.ts`.
   - `text.ts`: the type scale, to spread into a style: `style({ ...text.label, marginTop: 4 })`.
   - `motion.ts`: `REDUCED_MOTION`. The base styles already stop transitions that move things. A component stops its own keyframes and transforms.
   - `global.ts`: the fonts and base styles, which the app and Storybook load once.
-- **Accessibility:** everything keyboard-operable with a visible focus ring; colour never the only signal, so a job waiting for the owner says so in more than orange; a control can't be disabled without saying why. The a11y addon shows axe's violations on every story.
+- **Accessibility:** everything keyboard-operable with a visible focus ring; colour never the only signal, so a job waiting for the owner says so in more than orange; a control can't be disabled without saying why (`disabledReason`, which shows as its tooltip). The a11y addon shows axe's violations on every story.
 - **Copy:** minimal labels, sentence case, no exclamation marks. No helper sentences or captions unless a control is unusable without one. Buttons start with a verb and say exactly what happens.
