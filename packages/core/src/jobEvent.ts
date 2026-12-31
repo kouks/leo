@@ -1,10 +1,5 @@
 import type { StepEvent } from './executor';
-import type { Job } from './job';
-
-/** `human`: a human step is up. `round_limit`: the step has no rounds left. */
-export type WaitReason = 'human' | 'round_limit';
-
-export type PauseReason = 'owner' | 'usage_limit';
+import type { Job, PauseReason, WaitReason } from './job';
 
 /** Something that happened to a job. A step is named by its key in the template. */
 export type JobEvent = { readonly jobId: string } & (
