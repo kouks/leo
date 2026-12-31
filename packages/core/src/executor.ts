@@ -13,7 +13,7 @@ export type StepContext = {
 
 /** A run is over at its first `ended` or `waiting`. */
 export type StepEvent =
-  | { readonly type: 'output'; readonly text: string }
+  | { readonly type: 'output'; readonly text: string; readonly code?: string }
   /** The step needs the owner. It is run again once the job carries on. */
   | { readonly type: 'waiting' }
   | { readonly type: 'ended'; readonly outcome: string; readonly note?: string };

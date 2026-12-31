@@ -5,8 +5,8 @@ import path from 'node:path';
 import { createEngine } from '@leo/core/engine';
 import type { Executors } from '@leo/core/executor';
 
-import { type HttpServer, type Routes, startHttpServer } from './http/httpServer';
-import { sendJson } from './http/reply';
+import { apiRoutes } from './api/apiRoutes';
+import { type HttpServer, startHttpServer } from './http/httpServer';
 import { openLeo, WEB_DIR } from './leo';
 import type { Output } from './output';
 import type { ServeArgs } from './serveArgs';
@@ -26,12 +26,6 @@ const EXECUTORS: Executors = {
   human: cannotRun,
 };
 
-const ROUTES: Routes = {
-  '/api/health': ({ response }) => {
-    sendJson(response, 200, { ok: true });
-  },
-};
-
 export type LeoOptions = ServeArgs & {
   /** The folder with everything Leo keeps. It is made if there is none. */
   readonly home: string;
@@ -46,7 +40,12 @@ export const startLeo = async (options: LeoOptions): Promise<HttpServer> => {
   // Keeps a second Leo out until this one is gone: both would run the same jobs.
   db.exec('pragma locking_mode = exclusive; begin exclusive; commit');
   try {
-    const server = await startHttpServer({ port, complain, webDir: WEB_DIR, routes: ROUTES });
+    const server = await startHttpServer({
+      port,
+      complain,
+      webDir: WEB_DIR,
+      routes: apiRoutes({ log, steps }),
+    });
     createEngine({ log, steps, executors: EXECUTORS }).resume();
     return {
       ...server,

@@ -107,7 +107,7 @@ describe('a job', () => {
     const engine = leo.engine(fakeExecutors({ checks: ['fail'] }));
     const ids = [engine.startJob(TEMPLATE, INPUTS), engine.startJob(TEMPLATE, INPUTS)];
     await engine.idle();
-    expect(ids).toEqual(['job-1', 'job-2']);
+    expect(ids).toEqual(['1', '2']);
     expect(ids.map((id) => leo.path(id))).toEqual([
       [...TO_CHECKS, ...AGAIN],
       [...TO_CHECKS, ...AGAIN],
@@ -135,10 +135,10 @@ describe('an executor', () => {
     const [, first, , second, third] = contexts;
     expect(first).toMatchObject({ step: { id: 'build', revision: 1 }, round: 1, note: null });
     expect(second).toMatchObject({ step: { id: 'build' }, round: 2, note: '2 tests fail' });
-    expect(second?.job).toMatchObject({ id: 'job-1', inputs: INPUTS, currentStep: 'build' });
+    expect(second?.job).toMatchObject({ id: '1', inputs: INPUTS, currentStep: 'build' });
     expect(second?.signal.aborted).toBe(false);
     expect(third).toMatchObject({ step: { id: 'checks' }, note: null });
-    expect(leo.log.eventsOf('job-1')[2]).toMatchObject({
+    expect(leo.log.eventsOf('1')[2]).toMatchObject({
       type: 'step_event',
       step: 'spec',
       event: { type: 'output', text: 'hm' },

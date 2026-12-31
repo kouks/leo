@@ -26,5 +26,5 @@ export const transitionLine = (event: LoggedEvent, job: Job): string | null => {
   const text = columns(event, job)?.map((column, index) => column.padEnd(WIDTHS[index] ?? 0));
   if (text === undefined) return null;
   const time = new Date(event.at).toLocaleTimeString('en-GB');
-  return [event.jobId.slice(0, 8), time, ...text].join('  ').trimEnd();
+  return [event.jobId, time, ...text].join('  ').trimEnd();
 };

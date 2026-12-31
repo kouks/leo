@@ -1,5 +1,3 @@
-import { randomUUID } from 'node:crypto';
-
 import type { EventLog, LoggedEvent } from './eventLog';
 import type { Executors } from './executor';
 import type { Job, JobTemplate } from './job';
@@ -13,7 +11,6 @@ export type EngineOptions = {
   readonly log: EventLog;
   readonly steps: Pick<StepLibrary, 'resolveStep'>;
   readonly executors: Executors;
-  readonly newId?: () => string;
   /** How many agent steps may run at once. */
   readonly agentSlots?: number;
 };
@@ -54,7 +51,7 @@ const inLine = (events: readonly LoggedEvent[]): readonly Job[] =>
     .map(({ job }) => job);
 
 export const createEngine = (options: EngineOptions): Engine => {
-  const { log, steps, executors, newId = randomUUID, agentSlots = 3 } = options;
+  const { log, steps, executors, agentSlots = 3 } = options;
   const scheduler = createScheduler(agentSlots);
   const moving = new Map<string, Promise<void>>();
 
@@ -72,7 +69,7 @@ export const createEngine = (options: EngineOptions): Engine => {
 
   return {
     startJob: (template, inputs) => {
-      const jobId = newId();
+      const jobId = String(log.jobCount() + 1);
       const started = {
         jobId,
         type: 'started',

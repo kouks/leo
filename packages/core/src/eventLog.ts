@@ -14,6 +14,7 @@ export type EventLog = {
   readonly append: (event: JobEvent) => LoggedEvent;
   readonly eventsOf: (jobId: string) => readonly LoggedEvent[];
   readonly eventsSince: (seq: number) => readonly LoggedEvent[];
+  readonly jobCount: () => number;
   /**
    * Calls back with each event once it is stored, and returns the way to stop. The callback must
    * not throw: `append` would pass the error on although the event is in the log.
@@ -39,6 +40,7 @@ export const createEventLog = (db: DatabaseSync, now: () => Date): EventLog => {
   const insert = db.prepare('insert into events (job_id, type, payload, at) values (?, ?, ?, ?)');
   const ofJob = db.prepare('select * from events where job_id = ? order by seq');
   const since = db.prepare('select * from events where seq > ? order by seq');
+  const jobs = db.prepare('select count(distinct job_id) as count from events');
   const listeners = new Set<(event: LoggedEvent) => void>();
 
   return {
@@ -52,6 +54,7 @@ export const createEventLog = (db: DatabaseSync, now: () => Date): EventLog => {
     },
     eventsOf: (jobId) => (ofJob.all(jobId) as Row[]).map(eventOf),
     eventsSince: (seq) => (since.all(seq) as Row[]).map(eventOf),
+    jobCount: () => Number(jobs.get()?.['count']),
     subscribe: (listener) => {
       listeners.add(listener);
       return () => {

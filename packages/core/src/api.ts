@@ -1,0 +1,65 @@
+import type { Job, JobTemplate } from './job';
+import type { Step } from './step';
+
+/** What the server sends the web: what the screens show, and no prompts or step definitions. */
+
+export type StepSummary = {
+  /** The step's key in its template. */
+  readonly key: string;
+  readonly name: string;
+  readonly type: Step['type'];
+};
+
+export type TemplateSummary = Pick<JobTemplate, 'name' | 'title'> & {
+  /** In order. */
+  readonly steps: readonly StepSummary[];
+};
+
+export type AskKind = 'question' | 'permission' | 'review' | 'plan';
+
+/** What a job wants from the owner: `ask` is the question in a line. */
+export type Ask = { readonly kind: AskKind; readonly ask: string };
+
+export type JobSummary = Pick<Job, 'id' | 'status' | 'currentStep'> & {
+  readonly name: string;
+  /** Where the job came from: `LIN-482`. */
+  readonly source: string | null;
+  readonly template: Pick<JobTemplate, 'name' | 'title'>;
+  /** The most times the job has entered any one step. */
+  readonly round: number;
+  readonly maxRounds: number;
+  readonly waitingOn: Ask | null;
+  /** ISO times. */
+  readonly startedAt: string;
+  readonly updatedAt: string;
+  /** The last event the summary knows of. Of two summaries, the one with the higher is newer. */
+  readonly seq: number;
+};
+
+/** A line about something the job did. */
+export type Activity = {
+  /** The event it tells of. */
+  readonly seq: number;
+  readonly at: string;
+  readonly text: string;
+  /** A command or a path, to show after the text. */
+  readonly code?: string;
+};
+
+/** What the job sets out to build. */
+export type Spec = { readonly lead: string; readonly points: readonly string[] };
+
+export type JobDetail = {
+  readonly summary: JobSummary;
+  /** The steps of the job's own copy of its template. */
+  readonly steps: TemplateSummary['steps'];
+  /** Newest first. */
+  readonly activity: readonly Activity[];
+  readonly spec: Spec | null;
+  readonly inputs: readonly {
+    /** `github.repository` */
+    readonly type: string;
+    readonly ref: string;
+    readonly title: string;
+  }[];
+};

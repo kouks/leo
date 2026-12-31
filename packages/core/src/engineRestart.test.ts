@@ -38,7 +38,7 @@ describe('resume', () => {
     const engine = whole.engine(fakeExecutors(script));
     engine.startJob(TEMPLATE, INPUTS);
     await engine.idle();
-    const events = whole.log.eventsOf('job-1');
+    const events = whole.log.eventsOf('1');
     expect(whole.job().status).toBe('done');
 
     for (let stop = 1; stop <= events.length; stop++) {
@@ -70,7 +70,7 @@ describe('resume', () => {
     await next.idle();
     expect(leo.job()).toMatchObject({ status: 'waiting', currentStep: 'your_review' });
 
-    leo.log.append({ jobId: 'job-1', type: 'resumed' });
+    leo.log.append({ jobId: '1', type: 'resumed' });
     next.resume();
     await next.idle();
     expect(leo.job()).toMatchObject({ status: 'done', rounds: { your_review: 1 } });
