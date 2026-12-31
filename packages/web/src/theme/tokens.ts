@@ -4,6 +4,8 @@ export const TOKENS = {
     ground: '#FFFFFF',
     canvas: '#FAFBFA',
     shell: '#F1F4F1',
+    /** A link on the shell, under the pointer. */
+    shellHover: 'rgba(21, 25, 26, .05)',
     fill: '#F1F4F1',
     ink: '#15191A',
     /** A filled ink control under the pointer. */
@@ -34,5 +36,9 @@ export const TOKENS = {
   /** Things arrive with `out` and leave with `in`. */
   ease: { out: 'cubic-bezier(.16, 1, .3, 1)', in: 'cubic-bezier(.4, 0, 1, 1)' },
   radius: { control: '8px', card: '12px' },
-  shadow: { lift: '0 12px 32px -12px rgba(21, 25, 26, .24), 0 2px 6px rgba(21, 25, 26, .06)' },
+  shadow: {
+    card: '0 1px 2px rgba(21, 25, 26, .04)',
+    /** What floats over the page: a menu, a toast. */
+    lift: '0 12px 32px -12px rgba(21, 25, 26, .24), 0 2px 6px rgba(21, 25, 26, .06)',
+  },
 } as const;

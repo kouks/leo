@@ -18,7 +18,8 @@ The React app in `packages/web`. The root `CLAUDE.md` has what every task needs,
   - Event props are `onX`; handlers are `handleX`. Booleans start with `is`, `has` or `can`.
   - Display helpers are pure functions in camelCase modules beside the component folders.
 
-- **Where they go:** `src/ui/` has the controls any screen may use, and `src/jobs/` what shows a job. Its look and copy come from Storybook, which is the source of truth: the design canvas is a guide.
+- **Where they go:** `src/ui/` has the controls any screen may use, `src/jobs/` what shows a job, `src/layout/` the frame around a screen, and `src/screens/` one component per page. Its look and copy come from Storybook, which is the source of truth: the design canvas is a guide.
+- **Pages:** `src/routes.ts` has every path. Write addresses with `href('job', id)`, and use React Aria's `Link` or our `LinkButton`: `App` makes both change the page without a reload. A plain `<a>` reloads it. A new screen gets a line in `screenOf` (`App.tsx`) and its link in `Nav`.
 - **Shared pieces first.** Screens are built from shared components (a step chip, a step strip, an inbox item, a job row). Design each in Storybook before a screen uses it.
 - **Hooks orchestrate; they don't compute.** No React Compiler: don't add `useMemo`, `useCallback` or `memo` for performance; use them only for a stable identity, with a comment saying why.
 - **The web decides nothing about a job.** It sends commands to the server and draws what comes back.
