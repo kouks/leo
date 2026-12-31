@@ -4,7 +4,7 @@ A personal tool that runs software development loops with Claude Code agents and
 
 `docs/PLAN.md` is the brief: the domain model, the engine, isolation, the screens and the milestones. Read the parts your task touches before starting. This file has the conventions every task needs. When a convention changes, update the nearest `CLAUDE.md` in the same commit.
 
-**State:** the repository is set up and has no features. Every package but `core` (its `assert` module) and `web` (an empty page) is a shell. Milestone 1 of the plan is next.
+**State:** milestone 1 of the plan is under way, in `packages/core`. `web` is an empty page and every other package is a shell.
 
 ## Where the rest is
 
@@ -166,7 +166,8 @@ Split long files by concern, extract helpers, and use early returns and lookup t
   header  ^(feat|fix|perf|refactor|style|test|docs|build|ci|chore|revert)\(LEO-[1-9][0-9]*\)!?: [a-z].*$   (≤ 72 characters)
   ```
 
-- **Stacked pull requests** follow Linear's "blocked by": branch from the blocker's branch, open the PR against it, and retarget it to `main` once the first is merged.
+- **Finish a ticket by shipping it:** commit, push the branch and open its pull request without asking. Merging is the owner's.
+- **Stack pull requests** when starting a ticket while earlier ones are still open: branch from the newest open branch and open the PR against it. Once the one below is squash-merged, rebase onto `main` and retarget.
 - **Exempt from the ID rules:** Dependabot's branches and its `chore(deps)` pull requests. Nothing else.
 - **Don't commit to `main` directly.** lefthook: pre-commit runs Prettier and ESLint on staged files; commit-msg checks (and fills in) the message; pre-push checks the branch name, then runs typecheck and tests. Don't bypass hooks with `--no-verify`.
 
