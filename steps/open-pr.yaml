@@ -1,0 +1,7 @@
+id: open-pr
+name: Open PR
+type: action
+outcomes: [ok]
+integration: github
+action: open-pr
+parameters: {}

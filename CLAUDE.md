@@ -84,13 +84,14 @@ packages/
     github/  linear/  notion/
   server/         HTTP API, event stream, inbox; puts the engine, runner and integrations together
   web/            React UI
+steps/            the built-in steps as YAML, one file per step, named after its id
 tools/            architecture test, ESLint config test, git checks
 eslint/           ESLint config modules, composed by eslint.config.ts
 docs/PLAN.md      the build plan
 .github/          workflows, Dependabot, the shared setup action
 ```
 
-The plan also has `docker/`, `templates/` and `steps/`. Create each with the milestone that fills it.
+The plan also has `docker/` and `templates/`. Create each with the milestone that fills it.
 
 ### Layering
 
@@ -120,6 +121,7 @@ The plan also has `docker/`, `templates/` and `steps/`. Create each with the mil
 - Use `type`, not `interface`. Use `import type` for type-only imports. Exhaustive `switch`es end in `assertNever(x)`.
 - Arrow functions with named exports. No `index.*` files, no barrels, no default exports (except config files and story `meta`).
 - Prefer `readonly` arrays and fields for data that crosses module boundaries.
+- Check outside data (YAML, HTTP) where it comes in, with a strict Zod schema annotated `z.ZodType<T>`. The hand-written type `T` stays the source of truth. YAML goes through `readYaml`.
 - `exactOptionalPropertyTypes` clashes with some library props. Pass the type the library wants; don't cast.
 
 ## Size and complexity limits

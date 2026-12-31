@@ -1,0 +1,11 @@
+id: build
+name: Build
+type: agent
+outcomes: [ok, ask]
+model: sonnet
+instructions:
+  prompt: Implement the spec. Keep the change small.
+access:
+  integrations: { linear: off, notion: off, github: read }
+  mcpServers: {}
+  commands: [npm, git, rg]

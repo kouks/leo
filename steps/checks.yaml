@@ -1,0 +1,5 @@
+id: checks
+name: Checks
+type: script
+outcomes: [pass, fail]
+command: npm test && npm run lint && npm run typecheck

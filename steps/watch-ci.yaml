@@ -1,0 +1,7 @@
+id: watch-ci
+name: Watch CI
+type: action
+outcomes: [pass, fail]
+integration: github
+action: watch-ci
+parameters: {}
