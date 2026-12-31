@@ -6,6 +6,10 @@ export const TOKENS = {
     shell: '#F1F4F1',
     fill: '#F1F4F1',
     ink: '#15191A',
+    /** A filled ink control under the pointer. */
+    inkHover: '#2C3234',
+    /** Text on ink. */
+    onInk: '#FFFFFF',
     ink2: '#47504C',
     ink3: '#66706B',
     line: '#E4E9E5',
