@@ -61,6 +61,18 @@ export const variants = styleVariants({
       selectors: { [HOVERED]: { borderColor: colour.bad, background: colour.badSoft } },
     },
   ],
+  onInk: [
+    base,
+    {
+      borderColor: colour.onInkLine,
+      background: 'none',
+      color: colour.onInk,
+      selectors: {
+        [HOVERED]: { borderColor: colour.onInkLine, background: colour.onInkHover },
+        '&:focus-visible': { outlineColor: colour.onInk, outlineOffset: 0 },
+      },
+    },
+  ],
 });
 
 export const iconOnly = style({ width: 32, padding: 0 });

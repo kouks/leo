@@ -10,7 +10,8 @@ type Content =
 
 /** What a button and a link that looks like one share. */
 export type ButtonLook = Content & {
-  readonly variant?: 'primary' | 'default' | 'quiet' | 'danger';
+  /** `onInk` is for a toast, which is dark. */
+  readonly variant?: 'primary' | 'default' | 'quiet' | 'danger' | 'onInk';
 };
 
 export const buttonLook = ({ variant = 'default', label }: ButtonLook) =>
