@@ -113,6 +113,45 @@ describe('listSteps', () => {
   });
 });
 
+describe('seedStep', () => {
+  it('leaves an edited step alone while the built-in one is as it was', () => {
+    const { library, resolve } = setup();
+    library.seedStep(checks('built in'));
+    library.saveStep(checks('edited'));
+    library.seedStep(checks('built in'));
+    expect(resolve('checks').definition).toEqual(checks('edited'));
+    expect(library.revisionsOf('checks')).toHaveLength(2);
+  });
+
+  it('adds a revision when the built-in step changes, and keeps the edit', () => {
+    const { library } = setup();
+    library.seedStep(checks('built in'));
+    library.saveStep(checks('edited'));
+    library.seedStep(checks('built in, better'));
+    library.seedStep(checks('built in, better'));
+    expect(library.revisionsOf('checks').map(({ definition }) => definition)).toEqual([
+      checks('built in'),
+      checks('edited'),
+      checks('built in, better'),
+    ]);
+    expect(library.listSteps()[0]?.revision).toBe(3);
+  });
+
+  it('counts going back to an earlier built-in step as a change', () => {
+    const { library, resolve } = setup();
+    for (const command of ['one', 'two', 'one']) library.seedStep(checks(command));
+    expect(resolve('checks')).toMatchObject({ revision: 3, definition: checks('one') });
+  });
+
+  it('adds nothing when the edit already says the same', () => {
+    const { library } = setup();
+    library.seedStep(checks('one'));
+    library.saveStep(checks('two'));
+    library.seedStep(checks('two'));
+    expect(library.revisionsOf('checks')).toHaveLength(2);
+  });
+});
+
 describe('seedSteps', () => {
   it('stores the built-in steps once', () => {
     const { library } = setup();
