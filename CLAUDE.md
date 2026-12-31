@@ -4,7 +4,7 @@ A personal tool that runs software development loops with Claude Code agents and
 
 `docs/PLAN.md` is the brief: the domain model, the engine, isolation, the screens and the milestones. Read the parts your task touches before starting. This file has the conventions every task needs. When a convention changes, update the nearest `CLAUDE.md` in the same commit.
 
-**State:** milestone 1 of the plan is under way, in `packages/core`. `web` is an empty page and every other package is a shell.
+**State:** milestone 1 of the plan is done: `packages/core` runs a template with fake steps, and `pnpm leo run` shows it. `server` holds only that command, `web` is an empty page, and the other packages are shells.
 
 ## Where the rest is
 
@@ -41,6 +41,7 @@ Keep the list in step with `package.json`.
 ```bash
 pnpm install              # pnpm runs scripts on Node 24 (devEngines.runtime); `nvm use` for a bare shell
 pnpm dev                  # the web UI (Vite)
+pnpm leo run <template> --fake <scenario>  # a job with fake steps; `--db <path>` keeps it
 pnpm build                # every package, then the web into packages/web/dist
 pnpm storybook            # the components' workshop, on port 6006
 pnpm storybook:build      # Storybook into packages/web/storybook-static (CI builds it)
@@ -185,5 +186,5 @@ Split long files by concern, extract helpers, and use early returns and lookup t
 ## Gotchas
 
 - **TS 7:** `pnpm add -D typescript` installs 7.x. Keep the `~6.0` pin until typescript-eslint supports it.
-- **Plain Node can't run a package yet.** It doesn't resolve `@/…` or imports without an extension. The first script that imports one (milestone 1's CLI) needs a runner; Cephalon Abacus does it with Vite's `runnerImport` in `tools/run.ts`.
+- **Plain Node can't run a package.** It doesn't resolve `@/…` or imports without an extension. Run a script that imports one with `node tools/run.ts <script> [args]`, as `pnpm leo` does.
 - **A package's `tsconfig.json` keeps its `references`, even empty.** Without them `tsc -b` fails on a package that has no source files.

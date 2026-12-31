@@ -16,6 +16,7 @@
   "scripts": {
     "prepare": "lefthook install",
     "dev": "pnpm --filter @leo/web dev",
+    "leo": "node tools/run.ts packages/server/src/main.ts",
     "build": "tsc -b && pnpm --filter @leo/web build",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
