@@ -8,9 +8,14 @@ export type JobEvent = { readonly jobId: string } & (
   | {
       readonly type: 'step_event';
       readonly step: string;
-      readonly event: Exclude<StepEvent, { readonly type: 'ended' }>;
+      readonly event: Extract<StepEvent, { readonly type: 'output' }>;
     }
-  | { readonly type: 'step_ended'; readonly step: string; readonly outcome: string }
+  | {
+      readonly type: 'step_ended';
+      readonly step: string;
+      readonly outcome: string;
+      readonly note?: string;
+    }
   | { readonly type: 'waiting'; readonly step: string; readonly reason: WaitReason }
   | { readonly type: 'paused'; readonly reason: PauseReason }
   /** Carries on after a wait or a pause. */

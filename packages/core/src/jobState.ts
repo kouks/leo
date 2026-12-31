@@ -47,7 +47,9 @@ const fits = (job: Job, event: JobEvent): boolean => {
 const roundsOf = (job: Job, step: string): number => job.rounds[step] ?? 0;
 
 const stepAfter = (job: Job, event: JobEvent): Partial<Job> => {
-  if (event.type === 'step_ended') return { outcome: event.outcome };
+  if (event.type === 'step_ended') {
+    return { outcome: event.outcome, note: event.note ?? null };
+  }
   if (event.type !== 'step_started') return {};
   const { step } = event;
   invariant(job.template.steps[step], `Step "${step}" is not in the template`);
@@ -64,7 +66,7 @@ export const applyEvent = (job: Job | undefined, event: JobEvent): Job => {
     const { jobId: id, type } = event;
     invariant(type === 'started', `Job ${id} has not started, so it cannot take ${type}`);
     const { template, inputs } = event;
-    const position = { currentStep: null, outcome: null, rounds: {} };
+    const position = { currentStep: null, outcome: null, note: null, rounds: {} };
     return { id, template, inputs, status: 'running', reason: null, ...position };
   }
   invariant(
