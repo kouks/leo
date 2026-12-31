@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import type { RouteName } from '@/routes';
+import { Toaster } from '@/ui/Toaster/Toaster';
 
 import { Nav } from '../Nav/Nav';
 import * as css from './Shell.css';
@@ -16,7 +17,10 @@ export const Shell = ({ current, children }: ShellProps) => (
   <div className={css.root}>
     <Nav current={current} />
     <main className={css.main}>
-      <div className={css.card}>{children}</div>
+      <div className={css.card}>
+        {children}
+        <Toaster />
+      </div>
     </main>
   </div>
 );

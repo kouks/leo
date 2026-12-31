@@ -1,0 +1,24 @@
+import { Input, TextField as AriaTextField } from 'react-aria-components';
+
+import { type FieldProps, fieldState } from '../field';
+import { Field } from '../Field/Field';
+import * as css from '../Field/Field.css';
+
+export type TextFieldProps = FieldProps & {
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly placeholder?: string;
+  /** A password's characters are hidden: an integration's token. */
+  readonly type?: 'text' | 'password';
+};
+
+export const TextField = (props: TextFieldProps) => {
+  const { value, onChange, placeholder = '', type = 'text' } = props;
+  return (
+    <AriaTextField className={css.root} {...{ value, onChange, type }} {...fieldState(props)}>
+      <Field {...props}>
+        <Input className={css.input} placeholder={placeholder} />
+      </Field>
+    </AriaTextField>
+  );
+};

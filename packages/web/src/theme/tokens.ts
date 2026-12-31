@@ -12,6 +12,9 @@ export const TOKENS = {
     inkHover: '#2C3234',
     /** Text on ink. */
     onInk: '#FFFFFF',
+    /** A control on ink: its border, and its ground under the pointer. */
+    onInkLine: 'rgba(255, 255, 255, .28)',
+    onInkHover: 'rgba(255, 255, 255, .12)',
     ink2: '#47504C',
     ink3: '#66706B',
     line: '#E4E9E5',
