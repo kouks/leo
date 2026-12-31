@@ -32,9 +32,9 @@ export const streamEvents = (exchange: Exchange, board: JobBoard): void => {
   };
 
   response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
-  // Sent at once, so that the browser knows it is connected.
-  response.write('retry: 1000\n\n');
   const seen = lastSeen(exchange);
+  // Sent at once: the browser learns that it is connected, and what to ask for if it drops now.
+  response.write(`retry: 1000\nid: ${seen ?? board.lastSeq()}\n\n`);
   if (seen !== null) response.write(board.since(seen).map(eventOf).join(''));
 
   const unsubscribe = board.subscribe((message) => {

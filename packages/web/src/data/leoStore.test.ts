@@ -1,0 +1,188 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { detailOf, jobOf, messageOf, TEMPLATE } from './leoFixture';
+import { type Answers, stubLeo } from './leoServerFixture';
+import { createLeoStore } from './leoStore';
+
+const JOBS = [jobOf(), jobOf({ id: '12', name: 'Login rate limit', seq: 8 })];
+
+let answers: Answers;
+let leo: ReturnType<typeof stubLeo>;
+let store: ReturnType<typeof createLeoStore>;
+let disconnect: () => void;
+
+/** Lets every answer arrive. */
+const settle = () => vi.advanceTimersByTimeAsync(0);
+const connect = async () => {
+  disconnect = store.connect();
+  leo.open();
+  await settle();
+};
+const jobs = () => store.get().jobs?.map(({ id, status, seq }) => [id, status, seq]);
+const detail = (id = '14') => {
+  const found = store.get().details[id];
+  if (found === undefined || found === 'missing') throw new Error(`Job ${id} is not loaded`);
+  return found;
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  answers = {
+    '/api/templates': [TEMPLATE],
+    '/api/jobs': JOBS,
+    '/api/jobs/14': detailOf(),
+    '/api/health': { ok: true },
+  };
+  leo = stubLeo(answers);
+  store = createLeoStore();
+});
+afterEach(() => {
+  disconnect();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('loading', () => {
+  it('waits for the stream, so that nothing falls between the two', async () => {
+    disconnect = store.connect();
+    await settle();
+    expect(leo.asked).toEqual([]);
+    expect(store.get()).toMatchObject({ connection: 'connecting', templates: null, jobs: null });
+    leo.open();
+    await settle();
+    expect(store.get()).toEqual({
+      connection: 'live',
+      templates: [TEMPLATE],
+      jobs: JOBS,
+      details: {},
+    });
+  });
+
+  it('keeps what the stream says while an older answer is on its way', async () => {
+    store.watchJob('14');
+    disconnect = store.connect();
+    leo.open();
+    const activity = { seq: 11, at: '2026-01-05T12:39:00.000Z', text: 'Build done' };
+    leo.send(messageOf({ seq: 11 }, { activity }));
+    leo.send(messageOf({ id: '12', status: 'done', seq: 12 }));
+    leo.send(messageOf({ id: '15', seq: 13 }));
+    await settle();
+    expect(jobs()).toEqual([
+      ['15', 'running', 13],
+      ['14', 'running', 11],
+    ]);
+    expect(detail().activity[0]).toEqual(activity);
+  });
+});
+
+describe('a message', () => {
+  it('changes its job without a new request, and no other', async () => {
+    store.watchJob('14');
+    await connect();
+    const asked = leo.asked.length;
+    const before = { job: store.get().jobs?.[1], activity: detail().activity };
+    const spec = { lead: 'Export it.', points: [] };
+    leo.send(messageOf({ currentStep: 'checks', seq: 20 }, { spec }));
+
+    expect(store.get().jobs?.[0]?.currentStep).toBe('checks');
+    expect(store.get().jobs?.[1]).toBe(before.job);
+    expect(detail()).toMatchObject({ summary: { currentStep: 'checks' }, spec });
+    expect(detail().activity).toBe(before.activity);
+    const own = detail();
+    leo.send(messageOf({ id: '12', seq: 21 }));
+    expect(detail()).toBe(own);
+    expect(leo.asked).toHaveLength(asked);
+  });
+
+  it('counts once, however often it comes', async () => {
+    store.watchJob('14');
+    await connect();
+    const activity = { seq: 11, at: '2026-01-05T12:39:00.000Z', text: 'Build done' };
+    const running = messageOf({ seq: 11 }, { activity });
+    leo.send(running);
+    leo.send(running);
+    expect(detail().activity.filter(({ seq }) => seq === 11)).toHaveLength(1);
+
+    leo.send(messageOf({ status: 'stopped', seq: 12 }));
+    leo.send(running);
+    expect(jobs()).toEqual([['12', 'running', 8]]);
+  });
+
+  it('puts a new job first and drops a finished one', async () => {
+    await connect();
+    leo.send(messageOf({ id: '15', seq: 20 }));
+    leo.send(messageOf({ id: '12', status: 'failed', seq: 21 }));
+    expect(jobs()?.map(([id]) => id)).toEqual(['15', '14']);
+  });
+});
+
+describe('one job', () => {
+  it('is loaded while it is watched', async () => {
+    await connect();
+    const stop = store.watchJob('14');
+    await settle();
+    expect(detail()).toEqual(detailOf());
+    stop();
+    expect(store.get().details).toEqual({});
+  });
+
+  it('is missing when Leo has none', async () => {
+    await connect();
+    store.watchJob('99');
+    await settle();
+    expect(store.get().details).toEqual({ '99': 'missing' });
+    expect(store.get().connection).toBe('live');
+  });
+});
+
+describe('the connection', () => {
+  it('leaves a drop to the browser, and loads nothing again', async () => {
+    await connect();
+    const asked = leo.asked.length;
+    leo.drop();
+    expect(store.get().connection).toBe('lost');
+    leo.open();
+    await settle();
+    expect(store.get().connection).toBe('live');
+    expect(leo.asked).toHaveLength(asked);
+    expect(leo.streams).toHaveLength(1);
+  });
+
+  it('starts over when the stream cannot go on, and loads everything again', async () => {
+    store.watchJob('14');
+    await connect();
+    leo.refuse();
+    expect(store.get().connection).toBe('lost');
+    answers['/api/jobs'] = [];
+    await vi.advanceTimersByTimeAsync(2000);
+    leo.open();
+    await settle();
+    expect(store.get()).toMatchObject({ connection: 'live', jobs: [] });
+    expect(leo.asked.filter((path) => path === '/api/jobs/14')).toHaveLength(2);
+  });
+
+  it('starts over once when several answers fail', async () => {
+    Object.assign(answers, { '/api/jobs': 500, '/api/templates': 500 });
+    await connect();
+    expect(store.get()).toMatchObject({ connection: 'lost', jobs: null });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(leo.streams).toHaveLength(2);
+  });
+
+  it('stops trying when the session has expired', async () => {
+    await connect();
+    answers['/api/health'] = 401;
+    leo.refuse();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(store.get().connection).toBe('expired');
+    expect(leo.streams).toHaveLength(1);
+  });
+
+  it('ends when it is told to', async () => {
+    await connect();
+    leo.refuse();
+    disconnect();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(leo.streams).toHaveLength(1);
+  });
+});

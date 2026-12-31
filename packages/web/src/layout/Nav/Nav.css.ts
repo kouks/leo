@@ -1,5 +1,7 @@
 import { style } from '@vanilla-extract/css';
 
+import { fadeIn } from '@/theme/Fade.css';
+import { text } from '@/theme/text';
 import { theme } from '@/theme/Theme.css';
 
 const { colour, duration, font, radius } = theme;
@@ -41,3 +43,15 @@ export const link = style({
     },
   },
 });
+
+/** At the bottom of the window, however long the page is. */
+export const status = style({
+  ...text.meta,
+  position: 'sticky',
+  bottom: 12,
+  marginTop: 'auto',
+  padding: '0 8px',
+});
+
+/** Most drops are over within a second, and not worth a word. */
+export const late = style({ animation: `${fadeIn} ${duration.enter} 1s both` });

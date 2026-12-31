@@ -43,9 +43,12 @@ const listen = async (lastId?: number) => {
       id: Number(id),
       message: JSON.parse(data ?? '') as StreamMessage,
     }));
-  await readUntil((start) => start.includes('retry: '));
+  await readUntil((start) => start.includes('\n\n'));
+  const [, first] = /^id: (\d+)$/m.exec(text) ?? [];
   return {
     response,
+    /** Where the stream begins. */
+    first: Number(first),
     readUntil,
     /** Every message up to the one with this id. */
     upTo: async (id: number) => {
@@ -95,6 +98,7 @@ it('misses nothing and repeats nothing when it drops halfway', async () => {
   api.log.append({ jobId: '1', type: 'stopped' });
   await api.run({});
   const second = await listen(20);
+  expect(second.first).toBe(20);
   api.log.append({ jobId: await api.run({ spec: [null] }), type: 'stopped' });
 
   const after = await second.upTo(lastSeq());
@@ -110,7 +114,10 @@ it('misses nothing and repeats nothing when it drops halfway', async () => {
 
 it('sends nothing old to a client that never was connected', async () => {
   await api.run({});
-  const { upTo, close } = await listen();
+  const last = lastSeq();
+  const { first, upTo, close } = await listen();
+  // The browser asks for what comes after this if it drops before the first message.
+  expect(first).toBe(last);
   const { seq } = api.log.append({ jobId: await api.run({ spec: [null] }), type: 'stopped' });
   expect((await upTo(seq)).every(({ message }) => message.job.id === '2')).toBe(true);
   await close();
