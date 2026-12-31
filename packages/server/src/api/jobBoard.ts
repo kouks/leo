@@ -1,7 +1,8 @@
-import type { JobSummary } from '@leo/core/api';
+import type { JobMessage, JobSummary } from '@leo/core/api';
 import type { EventLog, LoggedEvent } from '@leo/core/eventLog';
 import type { JobStatus } from '@leo/core/job';
 
+import { messageOf, messagesOf } from './jobMessages';
 import { summaryOf } from './jobSummary';
 import { advance, type Progress } from './progress';
 
@@ -11,14 +12,30 @@ export type JobBoard = {
   readonly active: () => readonly JobSummary[];
   /** The one that finished last first. */
   readonly finished: () => readonly JobSummary[];
+  /** Calls back with a message for each event from now on, and returns the way to stop. */
+  readonly subscribe: (listener: (message: JobMessage) => void) => () => void;
+  /** The messages for the events after `seq`, in order. */
+  readonly since: (seq: number) => readonly JobMessage[];
 };
 
 const FINISHED: ReadonlySet<JobStatus> = new Set(['done', 'stopped', 'failed']);
 
+const messagesSince = (log: EventLog, seq: number): readonly JobMessage[] =>
+  [...new Set(log.eventsSince(seq).map(({ jobId }) => jobId))]
+    .flatMap((jobId) => messagesOf(log.eventsOf(jobId)))
+    .filter(({ job }) => job.seq > seq)
+    .sort((a, b) => a.job.seq - b.job.seq);
+
 export const createJobBoard = (log: EventLog): JobBoard => {
   const jobs = new Map<string, Progress>();
+  const listeners = new Set<(message: JobMessage) => void>();
   const follow = (event: LoggedEvent): void => {
-    jobs.set(event.jobId, advance(jobs.get(event.jobId), event));
+    const before = jobs.get(event.jobId);
+    const after = advance(before, event);
+    jobs.set(event.jobId, after);
+    if (listeners.size === 0) return;
+    const message = messageOf(before, after, event);
+    for (const listener of listeners) listener(message);
   };
   // shortcut: reads the whole log. Keep a table of jobs once that slows the start.
   log.eventsSince(0).forEach(follow);
@@ -32,5 +49,12 @@ export const createJobBoard = (log: EventLog): JobBoard => {
       list(true)
         .sort((a, b) => b.last.seq - a.last.seq)
         .map(summaryOf),
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    since: (seq) => messagesSince(log, seq),
   };
 };

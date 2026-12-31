@@ -63,3 +63,14 @@ export type JobDetail = {
     readonly title: string;
   }[];
 };
+
+/** Something happened to a job: what it is now, and what the event adds to its screen. */
+export type JobMessage = {
+  readonly type: 'job';
+  readonly job: JobSummary;
+  readonly activity: Activity | null;
+  readonly spec: Spec | null;
+};
+
+/** What `/api/events` sends. Each message's id is the `seq` of the event it tells of. */
+export type StreamMessage = JobMessage;

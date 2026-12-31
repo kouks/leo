@@ -5,6 +5,7 @@ import type { StepLibrary } from '@leo/core/stepLibrary';
 import type { Routes } from '../http/httpServer';
 import { sendJson } from '../http/reply';
 import { readTemplate, templateNames } from '../leo';
+import { streamEvents } from './eventStream';
 import { createJobBoard } from './jobBoard';
 import { detailOf } from './jobDetail';
 
@@ -29,6 +30,9 @@ export const apiRoutes = ({ log, steps }: ApiOptions): Routes => {
   return {
     '/api/health': ({ response }) => {
       sendJson(response, 200, { ok: true });
+    },
+    '/api/events': (exchange) => {
+      streamEvents(exchange, board);
     },
     '/api/templates': ({ response }) => {
       sendJson(response, 200, templatesWith(steps));

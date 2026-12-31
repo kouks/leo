@@ -15,7 +15,7 @@ export const nameOf = ({ template }: Job, step: string): string =>
   template.steps[step]?.use.definition.name ?? step;
 
 /** What the job was given, in the order of its template's inputs. */
-export const inputsOf = ({ template, inputs }: Job) =>
+export const inputsOf = ({ template, inputs }: Pick<Job, 'template' | 'inputs'>) =>
   Object.entries(template.inputs).flatMap(([name, { type }]) =>
     (inputs[name] ?? []).map(({ ref, title }) => ({ type, ref, title })),
   );
