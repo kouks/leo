@@ -4,6 +4,11 @@ import type { Template, TemplateStep } from './template';
 
 export type JobStatus = 'running' | 'waiting' | 'paused' | 'done' | 'failed' | 'stopped';
 
+/** `human`: the step needs the owner's answer. `round_limit`: the next step has no rounds left. */
+export type WaitReason = 'human' | 'round_limit';
+
+export type PauseReason = 'owner' | 'usage_limit';
+
 /** A copy of the template with every step tag resolved, so later edits don't reach the job. */
 export type JobTemplate = Omit<Template, 'steps'> & {
   readonly steps: Readonly<
@@ -18,8 +23,12 @@ export type Job = {
   /** By input name. A list, because an input may take many. */
   readonly inputs: Readonly<Record<string, readonly ResolvedInput[]>>;
   readonly status: JobStatus;
-  /** A key of `template.steps`, or null when the job is in none of them. */
+  /** Why the job is waiting or paused, or why it failed. */
+  readonly reason: string | null;
+  /** The step the job is in, as a key of `template.steps`. Null until the first one starts. */
   readonly currentStep: string | null;
+  /** What the current step ended with, or null while it has not ended. */
+  readonly outcome: string | null;
   /** How many times the job has entered each step, by key. */
   readonly rounds: Readonly<Record<string, number>>;
 };
