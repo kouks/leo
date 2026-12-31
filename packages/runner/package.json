@@ -1,0 +1,12 @@
+{
+  "name": "@leo/runner",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@leo/core": "workspace:*"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "@leo/server",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "dependencies": {
+    "@leo/core": "workspace:*",
+    "@leo/integrations-github": "workspace:*",
+    "@leo/integrations-linear": "workspace:*",
+    "@leo/integrations-notion": "workspace:*",
+    "@leo/integrations-sdk": "workspace:*",
+    "@leo/runner": "workspace:*"
+  }
+}

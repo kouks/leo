@@ -1,0 +1,14 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/core" },
+    { "path": "packages/runner" },
+    { "path": "packages/integrations/sdk" },
+    { "path": "packages/integrations/github" },
+    { "path": "packages/integrations/linear" },
+    { "path": "packages/integrations/notion" },
+    { "path": "packages/server" },
+    { "path": "packages/web" },
+    { "path": "tools" }
+  ]
+}

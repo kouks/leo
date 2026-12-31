@@ -1,0 +1,27 @@
+# The web UI
+
+The React app in `packages/web`. The root `CLAUDE.md` has what every task needs, and the UI section of `docs/PLAN.md` the eight screens.
+
+- **Components:** each in its own PascalCase folder, holding only:
+
+  ```
+  Foo/
+    Foo.tsx            view only: calls useFoo() once, renders JSX
+    Foo.hooks.ts       exports exactly one hook: useFoo()   (only if Foo has logic)
+    Foo.css.ts         vanilla-extract styles
+    Foo.test.tsx       component tests (if needed)
+    Foo.stories.tsx    Storybook stories
+  ```
+
+  - `Foo.tsx` exports `Foo` (and optionally `type FooProps`) and nothing else, and calls no hook but `useFoo()`.
+  - All logic goes in `useFoo()`: state, effects, handlers, derived values. It returns a view-model object with named fields, not a tuple.
+  - Event props are `onX`; handlers are `handleX`. Booleans start with `is`, `has` or `can`.
+  - Display helpers are pure functions in camelCase modules beside the component folders.
+
+- **Shared pieces first.** Screens are built from shared components (a step chip, a step strip, an inbox item, a job row). Design each in Storybook before a screen uses it.
+- **Hooks orchestrate; they don't compute.** No React Compiler: don't add `useMemo`, `useCallback` or `memo` for performance; use them only for a stable identity, with a comment saying why.
+- **The web decides nothing about a job.** It sends commands to the server and draws what comes back.
+- **React Aria Components** for anything with behaviour, added with the first control that needs it. Style its states with its data attributes (`[data-pressed]`, `[data-focus-visible]`, `[data-hovered]`, `[data-disabled]`). Never pass `isInvalid={false}` (lint).
+- **Styling:** vanilla-extract. Colours live in `src/theme/`; raw ones (`#hex`, `rgb()`, `hsl()`) are banned everywhere else (lint). The theme arrives with the first screen.
+- **Accessibility:** everything keyboard-operable with a visible focus ring; colour never the only signal, so a job waiting for the owner says so in more than orange; a control can't be disabled without saying why. The a11y addon shows axe's violations on every story.
+- **Copy:** minimal labels, sentence case, no exclamation marks. No helper sentences or captions unless a control is unusable without one. Buttons start with a verb and say exactly what happens.

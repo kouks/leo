@@ -1,0 +1,50 @@
+{
+  "name": "leo",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.26.0",
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "24.21.0",
+      "onFail": "download"
+    }
+  },
+  "imports": {
+    "#eslint/*": "./eslint/*"
+  },
+  "scripts": {
+    "prepare": "lefthook install",
+    "dev": "pnpm --filter @leo/web dev",
+    "build": "tsc -b && pnpm --filter @leo/web build",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "test:coverage": "vitest run --project core --coverage",
+    "storybook": "pnpm --filter @leo/web storybook",
+    "storybook:build": "pnpm --filter @leo/web storybook:build",
+    "deps:audit": "pnpm audit --audit-level high",
+    "commit:check": "node tools/git/commitCheck.ts",
+    "branch:check": "node tools/git/branchCheck.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.5",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-import-resolver-typescript": "^4.4.6",
+    "eslint-plugin-check-file": "^3.3.2",
+    "eslint-plugin-import-x": "^4.20.2",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "jiti": "^2.7.0",
+    "lefthook": "^2.3.3",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vite": "^8.4.3",
+    "vitest": "^5.1.2"
+  }
+}

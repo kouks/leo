@@ -1,0 +1,30 @@
+{
+  "name": "@leo/web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "storybook": "storybook dev --port 6006 --host 127.0.0.1",
+    "storybook:build": "storybook build --quiet"
+  },
+  "dependencies": {
+    "@leo/core": "workspace:*",
+    "@vanilla-extract/css": "^1.21.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@storybook/addon-a11y": "^11.0.6",
+    "@storybook/react-vite": "^11.0.6",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vanilla-extract/vite-plugin": "^5.2.6",
+    "@vitejs/plugin-react": "^6.3.1",
+    "jsdom": "^31.3.0",
+    "storybook": "^11.0.6"
+  }
+}

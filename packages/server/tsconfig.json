@@ -1,0 +1,23 @@
+{
+  "extends": "../../tsconfig.package.json",
+  "references": [
+    {
+      "path": "../core"
+    },
+    {
+      "path": "../runner"
+    },
+    {
+      "path": "../integrations/sdk"
+    },
+    {
+      "path": "../integrations/github"
+    },
+    {
+      "path": "../integrations/linear"
+    },
+    {
+      "path": "../integrations/notion"
+    }
+  ]
+}
