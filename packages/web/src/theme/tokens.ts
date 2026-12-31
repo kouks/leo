@@ -16,6 +16,8 @@ export const TOKENS = {
     line2: '#C7CEC9',
     go: '#1D6A48',
     goSoft: '#E3F0E8',
+    /** The ring that spreads from a pulsing dot. */
+    goGlow: 'rgba(29, 106, 72, .4)',
     wait: '#874800',
     waitLine: '#DB8600',
     waitSoft: '#FFEFD6',
