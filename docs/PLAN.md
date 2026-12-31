@@ -71,7 +71,7 @@ Agent step fields:
 - `access.integrations`: per integration `off`, `read` or `read-write`. Read-write still means the agent requests and the engine performs.
 - `access.mcpServers`: extra MCP servers. Prefer wrapping them in the engine; a server configured directly on an agent puts its token in the agent's container.
 - `access.commands`: allowed shell commands.
-- `outcomes`: the named results the step can end with, for example `ok`, `ask`, `changes`. Enforced with the SDK's structured output (`outputFormat` with a JSON schema).
+- `outcomes`: the named results the step can end with, for example `ok`, `changes`. A question is not an outcome: it goes to the inbox while the step runs. Enforced with the SDK's structured output (`outputFormat` with a JSON schema).
 
 **Tags.** Every saved edit of a step creates a new revision. Tags are named pointers to revisions. A template refers to a step as `name@tag`, and the tag defaults to `latest`, which always points at the newest revision. So today every template picks up step edits automatically, and pinning can be added later without a data migration.
 
@@ -79,6 +79,7 @@ Agent step fields:
 
 ```yaml
 name: implement-feature
+title: Implement a feature
 inputs:
   ticket: { type: linear.ticket, required: true }
   docs: { type: notion.page, many: true }
@@ -89,8 +90,8 @@ steps:
   build: { use: build@latest, next: { ok: checks } }
   checks: { use: checks@latest, next: { pass: review, fail: build } }
   review: { use: review@latest, next: { ok: evaluate, changes: build } }
-  evaluate: { use: evaluate@latest, next: { safe: open_pr, sensitive: my_review } }
-  my_review: { use: your-review@latest, next: { approve: open_pr, changes: build } }
+  evaluate: { use: evaluate@latest, next: { safe: open_pr, sensitive: your_review } }
+  your_review: { use: your-review@latest, next: { approve: open_pr, changes: build } }
   open_pr: { use: open-pr@latest, next: { ok: watch_ci } }
   watch_ci: { use: watch-ci@latest, next: { pass: done, fail: build } }
 ```

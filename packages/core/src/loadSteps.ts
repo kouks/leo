@@ -5,12 +5,10 @@ import { z } from 'zod';
 
 import { invariant } from './assert';
 import type { Step } from './step';
-import { readYaml } from './yaml';
-
-const TEXT = z.string().min(1);
+import { readYaml, SLUG, TEXT } from './yaml';
 
 const BASE = {
-  id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Expected a slug, like `your-review`'),
+  id: SLUG,
   name: TEXT,
   outcomes: z
     .array(TEXT)

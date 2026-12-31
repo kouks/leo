@@ -85,13 +85,14 @@ packages/
   server/         HTTP API, event stream, inbox; puts the engine, runner and integrations together
   web/            React UI
 steps/            the built-in steps as YAML, one file per step, named after its id
+templates/        the built-in templates as YAML
 tools/            architecture test, ESLint config test, git checks
 eslint/           ESLint config modules, composed by eslint.config.ts
 docs/PLAN.md      the build plan
 .github/          workflows, Dependabot, the shared setup action
 ```
 
-The plan also has `docker/` and `templates/`. Create each with the milestone that fills it.
+The plan also has `docker/`. Create it with the milestone that fills it.
 
 ### Layering
 

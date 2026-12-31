@@ -1,7 +1,7 @@
 id: spec
 name: Spec
 type: agent
-outcomes: [ok, ask]
+outcomes: [ok]
 model: opus
 instructions:
   prompt: Turn the ticket and pages into a short spec. Ask when something is unclear.
