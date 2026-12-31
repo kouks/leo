@@ -14,10 +14,14 @@ const screenOf = (route: Route | null) =>
 
 /** The screen for the address in the browser. */
 export const App = () => {
-  const { connection, path, route, isFirst, navigate, focus } = useApp();
+  const { connection, waitingCount, path, route, isFirst, navigate, focus } = useApp();
   return (
     <RouterProvider navigate={navigate}>
-      <Shell current={route?.name ?? null} isReconnecting={connection === 'lost'}>
+      <Shell
+        current={route?.name ?? null}
+        waitingCount={waitingCount}
+        isReconnecting={connection === 'lost'}
+      >
         <div
           key={path}
           className={isFirst ? css.screen : css.entering}

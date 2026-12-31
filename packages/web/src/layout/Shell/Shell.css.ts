@@ -1,10 +1,9 @@
 import { style } from '@vanilla-extract/css';
 
+import { NARROW } from '@/theme/narrow';
 import { theme } from '@/theme/Theme.css';
 
 const { colour, radius, shadow } = theme;
-
-const NARROW = '(max-width: 720px)';
 
 export const root = style({
   display: 'grid',

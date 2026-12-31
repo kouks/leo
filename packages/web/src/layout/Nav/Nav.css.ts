@@ -44,6 +44,8 @@ export const link = style({
   },
 });
 
+export const count = style({ display: 'flex', marginLeft: 'auto' });
+
 /** At the bottom of the window, however long the page is. */
 export const status = style({
   ...text.meta,

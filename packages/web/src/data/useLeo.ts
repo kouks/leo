@@ -23,6 +23,10 @@ export const useTemplates = () => useLeo(({ templates }) => templates);
 /** The jobs that are not finished, newest first. Null until they are loaded. */
 export const useActiveJobs = () => useLeo(({ jobs }) => jobs);
 
+/** How many jobs wait for the owner. */
+export const useWaitingCount = () =>
+  useLeo(({ jobs }) => jobs?.filter(({ waitingOn }) => waitingOn !== null).length ?? 0);
+
 /** All about one job. Null until it is loaded. */
 export const useJob = (id: string) => {
   const { watchJob } = useStore();
