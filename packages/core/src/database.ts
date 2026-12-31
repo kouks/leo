@@ -12,12 +12,37 @@ const MIGRATIONS: readonly string[] = [
     at text not null
   ) strict;
   create index events_by_job on events (job_id);`,
+
+  `create table step_revisions (
+    id text not null,
+    revision integer not null,
+    definition text not null,
+    primary key (id, revision)
+  ) strict;
+  create table step_tags (
+    id text not null,
+    tag text not null,
+    revision integer not null,
+    primary key (id, tag),
+    foreign key (id, revision) references step_revisions (id, revision)
+  ) strict;`,
 ];
+
+/** Runs all of the writes or, if one throws, none of them. */
+export const inTransaction = (db: DatabaseSync, write: () => void): void => {
+  db.exec('begin');
+  try {
+    write();
+    db.exec('commit');
+  } catch (error) {
+    if (db.isTransaction) db.exec('rollback');
+    throw error;
+  }
+};
 
 /** Applies the migrations the database has not had yet: all of them, or none if one fails. */
 export const migrate = (db: DatabaseSync, migrations: readonly string[]): void => {
-  db.exec('begin');
-  try {
+  inTransaction(db, () => {
     const version = Number(db.prepare('pragma user_version').get()?.['user_version']);
     invariant(
       version <= migrations.length,
@@ -25,11 +50,7 @@ export const migrate = (db: DatabaseSync, migrations: readonly string[]): void =
     );
     for (const sql of migrations.slice(version)) db.exec(sql);
     db.exec(`pragma user_version = ${migrations.length}`);
-    db.exec('commit');
-  } catch (error) {
-    if (db.isTransaction) db.exec('rollback');
-    throw error;
-  }
+  });
 };
 
 /** Opens the database at a file path, or in memory for `:memory:`, and brings it up to date. */
