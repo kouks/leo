@@ -1,0 +1,5 @@
+id: your-review
+name: Your review
+type: human
+outcomes: [approve, changes]
+prompt: Approve this change?

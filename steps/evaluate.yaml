@@ -1,0 +1,12 @@
+id: evaluate
+name: Evaluate
+type: gate
+outcomes: [safe, sensitive]
+rules:
+  sensitivePaths: { enabled: true, globs: ['**/auth/**', '**/payments/**'] }
+  migrations: { enabled: true, globs: ['**/migrations/**'] }
+  ciWorkflows: { enabled: true, globs: ['.github/workflows/**'] }
+  dependencies: { enabled: true }
+  removedTests: { enabled: true }
+  diffSize: { enabled: true, maxLines: 400 }
+secondOpinion: true

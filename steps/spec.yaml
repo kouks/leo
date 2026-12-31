@@ -1,0 +1,11 @@
+id: spec
+name: Spec
+type: agent
+outcomes: [ok, ask]
+model: opus
+instructions:
+  prompt: Turn the ticket and pages into a short spec. Ask when something is unclear.
+access:
+  integrations: { linear: read, notion: read, github: off }
+  mcpServers: {}
+  commands: [git log, rg]

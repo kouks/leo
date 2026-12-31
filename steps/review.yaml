@@ -1,0 +1,11 @@
+id: review
+name: Review
+type: agent
+outcomes: [ok, changes]
+model: opus
+instructions:
+  prompt: Review the diff against the spec with fresh eyes.
+access:
+  integrations: { linear: off, notion: off, github: read }
+  mcpServers: {}
+  commands: [git diff, rg]
