@@ -20,9 +20,9 @@ export const readTemplate = (name: string): Template =>
   loadTemplate(readFileSync(path.join(TEMPLATES, `${name}.yaml`), 'utf8'));
 
 /** A database file, or `:memory:`, with the event log and the built-in steps in it. */
-export const openLeo = (file: string) => {
+export const openLeo = (file: string, now = () => new Date()) => {
   const db = openDatabase(file);
   const steps = createStepLibrary(db);
   seedSteps(steps, path.join(ROOT, 'steps'));
-  return { db, log: createEventLog(db, () => new Date()), steps };
+  return { db, log: createEventLog(db, now), steps };
 };

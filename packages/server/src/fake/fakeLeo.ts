@@ -1,0 +1,57 @@
+import { createEngine } from '@leo/core/engine';
+
+import { openLeo, readTemplate } from '../leo';
+import { CAST, type FakeJob } from './cast';
+import { fakeActors } from './fakeActors';
+
+const MINUTE_MS = 60_000;
+
+/** How long after one thing the next one happens. */
+const PACE_MS = 2000;
+
+const forever = () => new Promise<never>(() => undefined);
+
+/**
+ * A Leo in memory, as if it had been stopped in the middle of its work. The engine carries on with
+ * the jobs that were running, as after any restart.
+ */
+export const openFakeLeo = async (paceMs = PACE_MS) => {
+  let past: number | null = null;
+  const now = (): Date => {
+    if (past === null) return new Date();
+    past += MINUTE_MS;
+    return new Date(Math.min(past, Date.now()));
+  };
+  const leo = openLeo(':memory:', now);
+
+  /** Runs a job up to where the cast has it. */
+  const play = async ({ source, name, minutesAgo, at, then }: FakeJob): Promise<void> => {
+    past = Date.now() - minutesAgo * MINUTE_MS;
+    const { promise: isThere, resolve: arrive } = Promise.withResolvers<undefined>();
+    const executors = fakeActors(async ({ job, round }) => {
+      if (job.currentStep !== at?.step || round !== at.round) return;
+      arrive(undefined);
+      await forever();
+    });
+    const engine = createEngine({ ...leo, executors });
+    const jobId = engine.startJob(readTemplate('implement-feature'), {
+      ticket: [{ ref: source, title: name }],
+      repo: [{ ref: 'acme/web', title: 'acme/web' }],
+    });
+    await Promise.race([isThere, engine.idle()]);
+    if (then !== undefined) leo.log.append({ jobId, ...then });
+  };
+  for (const job of CAST) await play(job);
+  past = null;
+
+  const executors = fakeActors(
+    () =>
+      new Promise((resolve) => {
+        setTimeout(() => {
+          // Once Leo is closed, its jobs stand still.
+          if (leo.db.isOpen) resolve();
+        }, paceMs);
+      }),
+  );
+  return { ...leo, executors };
+};

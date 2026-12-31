@@ -14,7 +14,7 @@ let folder = '';
 let home = '';
 const started: HttpServer[] = [];
 const start = async (port = 0) => {
-  const leo = await startLeo({ home, port, complain: () => undefined });
+  const leo = await startLeo({ home, port, isFake: false, complain: () => undefined });
   started.push(leo);
   return leo;
 };
@@ -34,7 +34,10 @@ afterEach(async () => {
 const complaintOf = async (port: number) => {
   const complaints: string[] = [];
   const print = () => undefined;
-  const code = await serve({ port }, { print, complain: (line) => complaints.push(line) });
+  const code = await serve(
+    { port, isFake: false },
+    { print, complain: (line) => complaints.push(line) },
+  );
   return { code, complaints };
 };
 
