@@ -4,7 +4,7 @@ A personal tool that runs software development loops with Claude Code agents and
 
 Named after a border collie who makes sure everything is in its place and behaves.
 
-Nothing works yet: the repository is set up, and [docs/PLAN.md](docs/PLAN.md) says what comes next.
+It is being built. [docs/PLAN.md](docs/PLAN.md) says what works and what comes next.
 
 ## Getting started
 
@@ -12,8 +12,8 @@ You need [pnpm](https://pnpm.io) 11. It downloads the right Node version itself.
 
 ```bash
 pnpm install
-pnpm test
-pnpm dev      # the web UI
+pnpm build
+pnpm leo serve   # prints the link that opens Leo
 ```
 
 ## Layout

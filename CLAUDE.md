@@ -4,7 +4,7 @@ A personal tool that runs software development loops with Claude Code agents and
 
 `docs/PLAN.md` is the brief: the domain model, the engine, isolation, the screens and the milestones. Read the parts your task touches before starting. This file has the conventions every task needs. When a convention changes, update the nearest `CLAUDE.md` in the same commit.
 
-**State:** milestone 1 of the plan is done: `packages/core` runs a template with fake steps, and `pnpm leo run` shows it. `server` holds only that command, `web` has the theme, the first components in Storybook and an empty dashboard, and the other packages are shells.
+**State:** milestone 1 of the plan is done and milestone 2 is under way: `packages/core` runs a template with fake steps, `pnpm leo run` shows it, and `pnpm leo serve` serves the web UI. `web` has the theme, the first components in Storybook and an empty dashboard. The other packages are shells.
 
 ## Where the rest is
 
@@ -13,6 +13,8 @@ A personal tool that runs software development loops with Claude Code agents and
 | `docs/PLAN.md`           | What Leo is and how it gets built, milestone by milestone        |
 | `packages/web/CLAUDE.md` | Components, styling, accessibility and copy                      |
 | `packages/*/CLAUDE.md`   | A package's own conventions, added once it has some worth a file |
+
+What Leo keeps is outside the repository, in `~/.leo` or the folder `LEO_HOME` names: its database, and later job workspaces and settings. One Leo uses it at a time.
 
 ## Rules
 
@@ -40,7 +42,8 @@ Keep the list in step with `package.json`.
 
 ```bash
 pnpm install              # pnpm runs scripts on Node 24 (devEngines.runtime); `nvm use` for a bare shell
-pnpm dev                  # the web UI (Vite)
+pnpm leo serve            # Leo on port 5360 (`--port <n>`); open the link it prints. Needs `pnpm build` once
+pnpm dev                  # the web UI with live reload, on a running `leo serve`: open its link first
 pnpm leo run <template> --fake <scenario>  # a job with fake steps; `--db <path>` keeps it
 pnpm build                # every package, then the web into packages/web/dist
 pnpm storybook            # the components' workshop, on port 6006

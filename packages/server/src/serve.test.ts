@@ -1,0 +1,103 @@
+import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { networkInterfaces, tmpdir } from 'node:os';
+import path from 'node:path';
+
+import { createEventLog } from '@leo/core/eventLog';
+import { jobState } from '@leo/core/jobState';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import type { HttpServer } from './http/httpServer';
+import { openLeo } from './leo';
+import { serve, startLeo } from './serve';
+
+let folder = '';
+let home = '';
+const started: HttpServer[] = [];
+const start = async (port = 0) => {
+  const leo = await startLeo({ home, port, complain: () => undefined });
+  started.push(leo);
+  return leo;
+};
+
+beforeEach(() => {
+  folder = mkdtempSync(path.join(tmpdir(), 'leo-'));
+  home = path.join(folder, 'home');
+  process.env['LEO_HOME'] = home;
+});
+afterEach(async () => {
+  for (const leo of started.splice(0)) await leo.close();
+  delete process.env['LEO_HOME'];
+  rmSync(folder, { recursive: true });
+});
+
+/** What `leo serve` says when it cannot start. */
+const complaintOf = async (port: number) => {
+  const complaints: string[] = [];
+  const print = () => undefined;
+  const code = await serve({ port }, { print, complain: (line) => complaints.push(line) });
+  return { code, complaints };
+};
+
+describe('leo serve', () => {
+  it('makes a data folder that only its owner can open', async () => {
+    await start();
+    expect(statSync(home).mode & 0o777).toBe(0o700);
+  });
+
+  it('listens on this computer alone', async () => {
+    const { port } = new URL((await start()).link);
+    const outside = Object.values(networkInterfaces())
+      .flatMap((addresses) => addresses ?? [])
+      .find(({ family, internal }) => family === 'IPv4' && !internal);
+    expect((await fetch(`http://127.0.0.1:${port}/`)).status).toBe(401);
+    if (outside === undefined) return;
+    await expect(fetch(`http://${outside.address}:${port}/`)).rejects.toThrow();
+  });
+
+  it('carries on with the jobs that were running', async () => {
+    await (await start()).close();
+    started.length = 0;
+    const file = path.join(home, 'leo.db');
+    const before = openLeo(file);
+    const step = before.steps.resolveStep({ id: 'spec', tag: 'latest' });
+    before.log.append({
+      jobId: '1',
+      type: 'started',
+      inputs: {},
+      template: {
+        name: 'one-step',
+        title: 'One step',
+        inputs: {},
+        limits: { max_rounds: 1, step_timeout_min: 1 },
+        steps: { spec: { use: step, next: { ok: 'done' } } },
+      },
+    });
+    before.db.close();
+
+    await start();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await started.pop()?.close();
+    const { db } = openLeo(file);
+    const job = jobState(createEventLog(db, () => new Date()).eventsOf('1'));
+    db.close();
+    expect(job).toMatchObject({ status: 'failed', reason: 'Leo cannot run real steps yet' });
+  });
+
+  it('says when another Leo has the data folder', async () => {
+    await start();
+    expect(await complaintOf(0)).toEqual({
+      code: 1,
+      complaints: [`Another Leo is using ${home}.`],
+    });
+  });
+
+  it('says when the port is taken, and lets go of the data folder', async () => {
+    const port = Number(new URL((await start()).link).port);
+    home = process.env['LEO_HOME'] = path.join(folder, 'other');
+    expect(await complaintOf(port)).toEqual({
+      code: 1,
+      complaints: [`Port ${port} is taken. Pass another one with --port.`],
+    });
+    await start();
+  });
+});
