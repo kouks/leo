@@ -113,7 +113,7 @@ A job is a template plus inputs. At start it:
 
 1. Copies the template and resolves every step tag to a concrete revision. A running job never changes underneath you.
 2. Snapshots every input to Markdown files in the job's workspace, so all steps read the same version.
-3. Clones the repository into its own volume and creates a branch.
+3. Clones the repository into its own volume, on a branch `leo/<job id>-<slug>`. The commit it starts from stays in the mirror as `refs/leo/base/<job id>`.
 
 Job state is rebuilt from its event log, so a restart loses nothing.
 
@@ -152,7 +152,9 @@ Use the Agent SDK's `query()` with streaming input, one session per step.
 ## Isolation
 
 - **One clone per job, in its own Docker volume.** Do not use git worktrees on a shared volume: a worktree needs the main repository's `.git`, and a hook written there from one worktree runs when the engine commits in the main repository. Tested with git 2.43.
-- The engine pulls results with `git fetch <clone> <branch>`. Hooks planted in the clone did not run on fetch in testing. Never run other git commands inside a job's clone from the engine.
+- The engine pulls results with `git fetch <clone> <branch>` into a mirror of its own, one per repository, after every step that can commit. The commit goes on the step's ended event. A test plants hooks, a file system monitor, an ssh command and a pack hook in a clone, and none of them run. Never run other git commands on a job's clone from the engine: lint lets one file of the server start processes, and every command in it runs on the mirror.
+- A clone is made with `--no-local`. A plain local clone copies every object of the mirror, those of other jobs included.
+- Git in the engine reads none of the owner's git settings. Agents commit as "Leo", and a clone cannot push.
 - Agents launch through the SDK's `spawnClaudeCodeProcess` option, which hands over `command`, `args`, `cwd`, `env` and an abort signal. Replace the command with `claude` inside the image and wrap it in `docker run -i`. All traffic with the agent goes over stdin and stdout, so the container needs no ports.
 
 ```

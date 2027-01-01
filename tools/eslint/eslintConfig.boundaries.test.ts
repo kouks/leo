@@ -43,6 +43,10 @@ const BANNED: readonly Banned[] = [
   ['a package importing itself by name', CORE, valueFrom('@leo/core/a'), LAYERS],
   ['an integration importing itself', GITHUB, valueFrom('@leo/integrations-github/a'), LAYERS],
 
+  ['a process in the server', SERVER, valueFrom('node:child_process', 'spawn'), IMPORTS],
+  ['a process without node:', SERVER, valueFrom('child_process', 'spawn'), IMPORTS],
+  ['two levels up in the server', SERVER, valueFrom('../../a'), IMPORTS],
+
   ['the web running core', WEB, valueFrom('@leo/core/engine'), IMPORTS],
   ['two levels up in the web', WEB, valueFrom('../../a'), IMPORTS],
   ['an enum in the web', WEB, 'export enum A { B }', SYNTAX],
