@@ -1,6 +1,6 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { get, post } from './api';
+import { command, get, post } from './api';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -17,9 +17,15 @@ it('gives the answer as a value', async () => {
   expect(await get('/api/health')).toEqual({ value: { ok: true }, error: null });
 });
 
+it('takes an answer without a body', async () => {
+  answerWith(() => Promise.resolve(new Response(null, { status: 204 })));
+  expect(await post('/api/jobs/14/stop', {})).toEqual({ value: null, error: null });
+});
+
 it.each([
   [401, 'expired'],
   [404, 'missing'],
+  [409, 'late'],
   [500, 'failed'],
 ])('gives a %i as a value too', async (status, error) => {
   answerWith(() => Promise.resolve(new Response('', { status })));
@@ -39,7 +45,31 @@ it('posts JSON', async () => {
   await post('/api/jobs/14/stop', { now: true });
   expect(fetch).toHaveBeenCalledWith('/api/jobs/14/stop', {
     method: 'POST',
+    keepalive: true,
     headers: { 'content-type': 'application/json' },
     body: '{"now":true}',
+  });
+});
+
+describe('a command', () => {
+  const pause = () => command('/api/jobs/14/pause', {});
+
+  it('posts, and has nothing to say when it was taken', async () => {
+    const fetch = answerWith(() => Promise.resolve(new Response(null, { status: 204 })));
+    expect(await pause()).toBeNull();
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/jobs/14/pause',
+      expect.objectContaining({ method: 'POST', body: '{}' }),
+    );
+  });
+
+  it('comes back with what is in the way', async () => {
+    const error = 'The job is over.';
+    answerWith(() => Promise.resolve(Response.json({ error }, { status: 409 })));
+    expect(await pause()).toBe(error);
+    answerWith(() => Promise.reject(new Error('offline')));
+    expect(await pause()).toBe('Leo did not answer.');
+    answerWith(() => Promise.resolve(new Response('Open Leo from its link', { status: 401 })));
+    expect(await pause()).toBe('Leo did not answer.');
   });
 });

@@ -2,6 +2,7 @@ import path from 'node:path';
 
 import type { SDKAssistantMessage, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { StepReport } from '@leo/core/executor';
+import { shortLine } from '@leo/core/shortLine';
 
 import type { Workspace } from './workspace';
 
@@ -17,14 +18,6 @@ const TOOLS: Readonly<Record<string, { readonly text: string; readonly about: st
   Bash: { text: 'Running', about: 'command' },
   Grep: { text: 'Searched for', about: 'pattern' },
   Glob: { text: 'Searched for', about: 'pattern' },
-};
-
-const MAX_LENGTH = 160;
-
-/** The first line, cut if it is long. */
-const short = (text: string): string => {
-  const [line = ''] = text.trim().split('\n');
-  return line.length > MAX_LENGTH ? `${line.slice(0, MAX_LENGTH).trimEnd()}…` : line;
 };
 
 /** Puts paths as they are from the clone. Those in the inputs folder go by their names. */
@@ -54,13 +47,14 @@ export const linesOf = (message: SDKMessage, folders: Folders): readonly Line[] 
   if (message.type === 'system' && message.subtype === 'permission_denied') {
     return [{ type: 'output', text: 'That was not allowed' }];
   }
-  if (message.type !== 'assistant') return [];
+  // An error ends the run, and what ends it says why.
+  if (message.type !== 'assistant' || message.error !== undefined) return [];
   return message.message.content
     .flatMap((block) => lineOf(block) ?? [])
     .map(({ type, text, code }) => ({
       type,
-      text: short(fromClone(text, folders)),
-      ...(code !== undefined && { code: short(fromClone(code, folders)) }),
+      text: shortLine(fromClone(text, folders)),
+      ...(code !== undefined && { code: shortLine(fromClone(code, folders)) }),
     }));
 };
 

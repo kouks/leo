@@ -1,3 +1,4 @@
+import type { Answered, Ask } from './ask';
 import type { CheckResult } from './executor';
 import type { ResolvedInput } from './integration';
 import type { StepRevision } from './step';
@@ -8,7 +9,8 @@ export type JobStatus = 'running' | 'waiting' | 'paused' | 'done' | 'failed' | '
 /** `human`: the step needs the owner's answer. `round_limit`: the next step has no rounds left. */
 export type WaitReason = 'human' | 'round_limit';
 
-export type PauseReason = 'owner' | 'usage_limit';
+/** The owner pauses a job, or interrupts its agent, and it stays so until they say. */
+export type PauseReason = 'owner' | 'interrupt' | 'usage_limit';
 
 /** A copy of the template with every step tag resolved, so later edits don't reach the job. */
 export type JobTemplate = Omit<Template, 'steps'> & {
@@ -16,6 +18,9 @@ export type JobTemplate = Omit<Template, 'steps'> & {
     Record<string, Omit<TemplateStep, 'use'> & { readonly use: StepRevision }>
   >;
 };
+
+/** Something the owner said to an agent of their own accord. */
+export type OwnerMessage = { readonly text: string; readonly isRead: boolean };
 
 /** A template plus inputs, and how far it has come. */
 export type Job = {
@@ -26,10 +31,22 @@ export type Job = {
   readonly status: JobStatus;
   /** Why the job is waiting or paused, or why it failed. */
   readonly reason: string | null;
+  /** What the job waits for the owner to answer. */
+  readonly ask: Ask | null;
+  /** What the owner answered that the step has not heard yet. Once its session speaks, it has. */
+  readonly answer: Answered | null;
+  /** All that the owner has answered. What they allowed is only here until the next step starts. */
+  readonly answers: readonly Answered[];
+  /** All that the owner said to the job's agents, and whether one has read it. */
+  readonly messages: readonly OwnerMessage[];
+  /** The commands that the owner allowed a step for good since the job started, by the step's id. */
+  readonly allowed: Readonly<Record<string, readonly string[]>>;
   /** The step the job is in, as a key of `template.steps`. Null until the first one starts. */
   readonly currentStep: string | null;
   /** Whether the current step is waiting for a free slot. The job still counts as running. */
   readonly queued: boolean;
+  /** The Claude session of the current step, once it has one. */
+  readonly session: string | null;
   /** What the current step ended with, or null while it has not ended. */
   readonly outcome: string | null;
   /** What the last step to end had to say to the next one. */

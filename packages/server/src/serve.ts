@@ -49,17 +49,17 @@ export const startLeo = async (options: LeoOptions): Promise<HttpServer> => {
   const engine = createEngine(leo);
   const routes = apiRoutes({
     ...leo,
+    ...engine,
     startJob: (job) => {
       const problem = obstacle(options);
       if (problem !== null) throw new Refusal(409, problem);
       return engine.startJob(readTemplate(job.template), inputsFor(job));
     },
-    stopJob: engine.stop,
   });
   try {
     const server = await startHttpServer({ port, complain, webDir: WEB_DIR, routes });
     if (!isFake) saveLink(home, server.link);
-    engine.resume();
+    engine.carryOn();
     return {
       ...server,
       close: async () => {

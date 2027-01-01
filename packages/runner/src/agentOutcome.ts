@@ -23,6 +23,10 @@ export const tokensOf = ({ modelUsage }: Pick<SDKResultMessage, 'modelUsage'>): 
     0,
   );
 
+/** Whether the session that was to go on is not there any more. Claude Code finds out at once. */
+export const isGone = ({ subtype, num_turns }: SDKResultMessage): boolean =>
+  subtype === 'error_during_execution' && num_turns === 0;
+
 /** How a session's result ends the step. Throws if the session failed or named no outcome. */
 export const endOf = (result: SDKResultMessage, outcomes: readonly string[]): StepEvent => {
   if (result.subtype !== 'success') {

@@ -14,7 +14,7 @@ export type FakeJob = {
   readonly script?: FakeScript;
   /** What its agents read and edit. */
   readonly files: readonly [string, ...string[]];
-  /** What each step has to say to the next one, by its key. */
+  /** The spec, and why each other step sends the job back, by the step's key. */
   readonly notes: Readonly<Record<string, string>>;
   /** Where it is when Leo starts. Without it, the job has gone as far as it can. */
   readonly at?: { readonly step: string; readonly round: number };
@@ -67,7 +67,7 @@ export const CAST: readonly FakeJob[] = [
   {
     source: 'LIN-440',
     name: 'Invoice PDF footer',
-    minutesAgo: 48,
+    minutesAgo: 58,
     script: { watch_ci: ['fail'] },
     files: ['src/pdf/footer.ts', 'test/footer.test.ts'],
     notes: {
@@ -79,7 +79,7 @@ export const CAST: readonly FakeJob[] = [
   {
     source: 'LIN-455',
     name: 'Dark mode settings',
-    minutesAgo: 44,
+    minutesAgo: 52,
     script: { evaluate: ['sensitive'], your_review: [null] },
     files: ['src/auth/session.ts', 'src/settings/theme.tsx'],
     notes: {
@@ -89,7 +89,7 @@ export const CAST: readonly FakeJob[] = [
   {
     source: 'LIN-463',
     name: 'Password reset',
-    minutesAgo: 35,
+    minutesAgo: 46,
     files: ['src/auth/reset.ts'],
     notes: { spec: 'Reset a password by email.\n- Links last 1 hour' },
     at: { step: 'build', round: 1 },
@@ -98,14 +98,15 @@ export const CAST: readonly FakeJob[] = [
   {
     source: 'LIN-471',
     name: 'Login rate limit',
-    minutesAgo: 30,
-    script: { checks: ['fail'] },
+    minutesAgo: 42,
+    script: { review: ['changes'], checks: ['pass', 'fail'] },
     files: ['src/auth/limiter.ts', 'src/routes/login.ts', 'test/limiter.test.ts'],
     notes: {
       spec: 'Limit sign-in attempts to 5 per 15 minutes, counted per account and per IP address.\n- Sliding window, stored in Redis\n- Respond with 429 and a Retry-After header\n- Sign-up and password reset are unchanged',
+      review: 'The limiter also counts successful logins',
       checks: '1 of 212 tests failed',
     },
-    at: { step: 'build', round: 2 },
+    at: { step: 'build', round: 3 },
   },
   {
     source: 'LIN-490',
@@ -116,6 +117,14 @@ export const CAST: readonly FakeJob[] = [
       spec: 'Search drops results when the query has a trailing space or mixed case.\n- Trim and lowercase before tokenizing\n- Keep quoted phrases intact\n- Regression tests for both cases',
     },
     at: { step: 'review', round: 1 },
+  },
+  {
+    source: 'LIN-494',
+    name: 'Slug collisions',
+    minutesAgo: 12,
+    script: { build: [null] },
+    files: ['src/posts/slug.ts', 'test/slug.test.ts'],
+    notes: { spec: 'Two posts with one title get one address.\n- Number the second one' },
   },
   {
     source: 'LIN-482',

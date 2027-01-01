@@ -1,55 +1,22 @@
 import { describe, expect, it } from 'vitest';
 
-import type { JobTemplate } from './job';
+import { ASK } from './engineFixture';
 import type { JobEvent } from './jobEvent';
-import { applyEvent, jobState, nextTransition } from './jobState';
-
-type Change = JobEvent extends infer E ? (E extends JobEvent ? Omit<E, 'jobId'> : never) : never;
-
-const on = (change: Change): JobEvent => ({ jobId: 'one', ...change });
-
-const stepsOf = (wiring: Readonly<Record<string, JobTemplate['steps'][string]['next']>>) =>
-  Object.fromEntries(
-    Object.entries(wiring).map(([key, next]) => {
-      const definition = { id: key, name: key, type: 'human', outcomes: [], prompt: '?' } as const;
-      return [key, { use: { id: key, revision: 1, definition }, next }];
-    }),
-  );
-
-/** build → checks → done, where failing checks send the job back to build. */
-const TEMPLATE: JobTemplate = {
-  name: 'loop',
-  title: 'Loop',
-  inputs: {},
-  limits: { max_rounds: 2, step_timeout_min: 30 },
-  steps: stepsOf({ build: { ok: 'checks' }, checks: { pass: 'done', fail: 'build', odd: 'gone' } }),
-};
-
-const started = (template = TEMPLATE) => on({ type: 'started', template, inputs: {} });
-const enter = (step: string) => on({ type: 'step_started', step });
-const end = (step: string, outcome: string) => on({ type: 'step_ended', step, outcome });
-const waits = (step: string, reason: 'human' | 'round_limit') =>
-  on({ type: 'waiting', step, reason });
-
-const FRESH = [started()];
-const IN_STEP = [...FRESH, enter('build')];
-const BETWEEN = [...IN_STEP, end('build', 'ok')];
-const PAUSED = [...IN_STEP, on({ type: 'paused', reason: 'usage_limit' })];
-const ONE_ROUND = [enter('build'), end('build', 'ok'), enter('checks'), end('checks', 'fail')];
-const OUT_OF_ROUNDS = [...FRESH, ...ONE_ROUND, ...ONE_ROUND];
-
-const STATES = {
-  fresh: FRESH,
-  'in a step': IN_STEP,
-  queued: [...IN_STEP, on({ type: 'step_queued', step: 'build' })],
-  'between steps': BETWEEN,
-  'waiting in a step': [...IN_STEP, waits('build', 'human')],
-  'waiting for a round': [...OUT_OF_ROUNDS, waits('build', 'round_limit')],
-  paused: PAUSED,
-  stopped: [...IN_STEP, on({ type: 'stopped' })],
-  failed: [...IN_STEP, on({ type: 'failed', reason: 'boom' })],
-  done: [...BETWEEN, enter('checks'), end('checks', 'pass'), on({ type: 'done' })],
-};
+import { applyEvent, jobState } from './jobState';
+import {
+  BETWEEN,
+  end,
+  enter,
+  FRESH,
+  IN_STEP,
+  on,
+  OUT_OF_ROUNDS,
+  PAUSED,
+  started,
+  STATES,
+  TEMPLATE,
+  waits,
+} from './jobStateFixture';
 
 const EVENTS = {
   started: started(),
@@ -58,10 +25,12 @@ const EVENTS = {
   slot_taken: on({ type: 'slot_taken', step: 'build' }),
   step_event: on({ type: 'step_event', step: 'build', event: { type: 'output', text: 'hm' } }),
   step_ended: end('build', 'ok'),
+  message: on({ type: 'message', text: 'Keep it small' }),
   step_restarted: on({ type: 'step_restarted', step: 'build' }),
   'waiting: human': waits('build', 'human'),
   'waiting: round_limit': waits('build', 'round_limit'),
   paused: on({ type: 'paused', reason: 'owner' }),
+  answered: on({ type: 'answered', answer: { choice: 'yes' } }),
   resumed: on({ type: 'resumed' }),
   stopped: on({ type: 'stopped' }),
   failed: on({ type: 'failed', reason: 'boom' }),
@@ -77,6 +46,7 @@ const LEGAL: Readonly<Record<keyof typeof STATES, Partial<Record<keyof typeof EV
     step_restarted: 'running',
     step_event: 'running',
     step_ended: 'running',
+    message: 'running',
     'waiting: human': 'waiting',
     paused: 'paused',
     stopped: 'stopped',
@@ -90,9 +60,9 @@ const LEGAL: Readonly<Record<keyof typeof STATES, Partial<Record<keyof typeof EV
     failed: 'failed',
     done: 'done',
   },
-  'waiting in a step': { resumed: 'running', stopped: 'stopped' },
-  'waiting for a round': { resumed: 'running', stopped: 'stopped' },
-  paused: { resumed: 'running', stopped: 'stopped' },
+  'waiting in a step': { answered: 'running', stopped: 'stopped' },
+  'waiting for a round': { answered: 'running', stopped: 'stopped' },
+  paused: { message: 'paused', resumed: 'running', stopped: 'stopped' },
   stopped: {},
   failed: {},
   done: {},
@@ -105,6 +75,8 @@ const PAIRS = (Object.keys(STATES) as (keyof typeof STATES)[]).flatMap((state) =
     status: LEGAL[state][event],
   })),
 );
+
+const ANSWERED = { ask: ASK, answer: { choice: 'yes' } };
 
 describe('applyEvent', () => {
   it.each(PAIRS.filter(({ status }) => status !== undefined))(
@@ -151,8 +123,14 @@ describe('jobState', () => {
       inputs,
       status: 'running',
       reason: null,
+      ask: null,
+      answer: null,
+      answers: [],
+      messages: [],
+      allowed: {},
       currentStep: null,
       queued: false,
+      session: null,
       outcome: null,
       note: null,
       checks: [],
@@ -226,62 +204,60 @@ describe('jobState', () => {
     expect(jobState([...PAUSED, on({ type: 'resumed' })])).toEqual(jobState(IN_STEP));
   });
 
+  it('has what it asks until the owner answers', () => {
+    const waiting = jobState(STATES['waiting in a step']);
+    expect(waiting).toMatchObject({ ask: ASK, answers: [] });
+    expect(applyEvent(waiting, EVENTS.answered)).toMatchObject({
+      ask: null,
+      answer: ANSWERED,
+      answers: [ANSWERED],
+    });
+    expect(applyEvent(waiting, EVENTS.stopped).ask).toBeNull();
+  });
+
+  it('keeps the session of a step until the next step starts', () => {
+    const begun = on({ type: 'step_event', step: 'build', event: { type: 'session', id: 'abc' } });
+    const events = [...IN_STEP, begun, EVENTS['waiting: human'], EVENTS.answered];
+    expect(jobState(events).session).toBe('abc');
+    expect(jobState([...events, end('build', 'ok'), enter('checks')]).session).toBeNull();
+  });
+
+  it('has an answer until the step’s session has heard it', () => {
+    const spoke = on({ type: 'step_event', step: 'build', event: { type: 'session', id: 'abc' } });
+    const restarted = [...STATES['waiting in a step'], EVENTS.answered, EVENTS.step_restarted];
+    expect(jobState(restarted).answer).toEqual(ANSWERED);
+    expect(jobState([...restarted, spoke])).toMatchObject({ answer: null, answers: [ANSWERED] });
+  });
+
+  it('keeps every answer', () => {
+    const more = [waits('build', 'human'), on({ type: 'answered', answer: { text: 'All' } })];
+    const events = [...STATES['waiting in a step'], EVENTS.answered, ...more];
+    const answers = [ANSWERED, { ask: ASK, answer: { text: 'All' } }];
+    expect(jobState(events).answers).toEqual(answers);
+    expect(jobState([...events, EVENTS.step_restarted]).answers).toEqual(answers);
+    const next = [end('build', 'ok'), enter('checks')];
+    expect(jobState([...events, ...next]).answers).toEqual(answers);
+  });
+
+  it('keeps what the owner allowed until the next step starts', () => {
+    const ask = { ...ASK, kind: 'permission' } as const;
+    const waiting = on({ type: 'waiting', step: 'build', reason: 'human', ask });
+    const events = [...IN_STEP, waiting, EVENTS.answered];
+    expect(jobState(events).answers).toEqual([{ ...ANSWERED, ask }]);
+    const next = [end('build', 'ok'), enter('checks')];
+    expect(jobState([...events, ...next]).answers).toEqual([]);
+  });
+
+  it('forgets the owner’s answer about a round once the round starts', () => {
+    const granted = [...STATES['waiting for a round'], EVENTS.answered];
+    expect(jobState(granted).answer).toEqual(ANSWERED);
+    expect(jobState([...granted, enter('build')])).toMatchObject({
+      answer: null,
+      rounds: { build: 3 },
+    });
+  });
+
   it('gives the same state every time', () => {
     expect(jobState(OUT_OF_ROUNDS)).toEqual(jobState(structuredClone(OUT_OF_ROUNDS)));
-  });
-});
-
-describe('nextTransition', () => {
-  const next = (...events: JobEvent[]) => nextTransition(jobState(events));
-
-  it('starts with the first step', () => {
-    expect(next(...FRESH)).toEqual(enter('build'));
-  });
-
-  it('follows the outcome to the next step', () => {
-    expect(next(...BETWEEN)).toEqual(enter('checks'));
-  });
-
-  it('sends the job back while the step has rounds left', () => {
-    expect(next(...FRESH, ...ONE_ROUND)).toEqual(enter('build'));
-  });
-
-  it('waits for the owner when the step has none left', () => {
-    expect(next(...OUT_OF_ROUNDS)).toEqual(waits('build', 'round_limit'));
-  });
-
-  it('ends the job at done', () => {
-    expect(next(...BETWEEN, enter('checks'), end('checks', 'pass'))).toEqual(on({ type: 'done' }));
-  });
-
-  it.each([
-    [
-      'an outcome that is not wired',
-      'flop',
-      'Step "checks" ended with "flop", which leads nowhere',
-    ],
-    ['a target that is no step', 'odd', 'Step "gone" is not in the template'],
-  ])('fails the job on %s', (_name, outcome, reason) => {
-    expect(next(...BETWEEN, enter('checks'), end('checks', outcome))).toEqual(
-      on({ type: 'failed', reason }),
-    );
-  });
-
-  it('fails a job whose template has no steps', () => {
-    expect(next(started({ ...TEMPLATE, steps: {} }))).toEqual(
-      on({ type: 'failed', reason: 'The template has no steps' }),
-    );
-  });
-
-  it.each([
-    'in a step',
-    'waiting in a step',
-    'waiting for a round',
-    'paused',
-    'stopped',
-    'failed',
-    'done',
-  ] as const)('has nothing to say when %s', (state) => {
-    expect(next(...STATES[state])).toBeNull();
   });
 });

@@ -5,6 +5,7 @@ import path from 'node:path';
 import type { Options, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { must } from '@leo/core/assert';
 import type { StepContext, StepEvent } from '@leo/core/executor';
+import { expect, vi } from 'vitest';
 
 import { createAgentExecutor } from './agentExecutor';
 import { contextAt, LEO_ENV } from './stepFixture';
@@ -22,6 +23,10 @@ export const message = (fields: Readonly<Record<string, unknown>>): SDKMessage =
 
 export const INIT = message({ type: 'system', subtype: 'init', session_id: 'abc' });
 
+/** What an agent says, a block at a time. */
+export const says = (...content: readonly unknown[]) =>
+  message({ type: 'assistant', session_id: 'abc', message: { content } });
+
 const USAGE = {
   'claude-opus-5-6': {
     inputTokens: 10,
@@ -38,28 +43,56 @@ const USAGE = {
 };
 
 export const result = (fields: Readonly<Record<string, unknown>>): SDKMessage =>
-  message({ type: 'result', subtype: 'success', is_error: false, modelUsage: USAGE, ...fields });
+  message({
+    type: 'result',
+    subtype: 'success',
+    is_error: false,
+    session_id: 'abc',
+    modelUsage: USAGE,
+    ...fields,
+  });
 
 type StubSession = { options?: Options; said: unknown[]; isOver: boolean };
 
-/** Runs the step in a session that sends `messages`, and keeps what the session was given. */
-export const runAgent = async (
-  context: StepContext,
-  messages: readonly SDKMessage[],
-  onEvent: (event: StepEvent) => unknown = () => undefined,
-) => {
+/** What a session sends: the same every time, or what comes of its options and of what it is sent. */
+type Play =
+  | readonly SDKMessage[]
+  | ((options: Options, sent: readonly SDKUserMessage[]) => AsyncIterable<SDKMessage>);
+
+/** A stand-in for the Agent SDK, and what it was given. */
+const stubOf = (play: Play) => {
   const session: StubSession = { said: [], isOver: false };
+  const listen = async (prompt: AsyncIterable<SDKUserMessage>, sent: SDKUserMessage[]) => {
+    for await (const said of prompt) {
+      sent.push(said);
+      session.said.push(said.message.content);
+    }
+  };
   const sdk = {
     async *query(given: { prompt: AsyncIterable<SDKUserMessage>; options: Options }) {
       session.options = given.options;
-      for await (const said of given.prompt) session.said.push(said.message.content);
+      const sent: SDKUserMessage[] = [];
+      void listen(given.prompt, sent);
+      await vi.waitFor(() => {
+        expect(sent).not.toHaveLength(0);
+      });
       try {
-        yield* messages;
+        yield* typeof play === 'function' ? play(given.options, sent) : play;
       } finally {
         session.isOver = true;
       }
     },
   };
+  return { session, sdk };
+};
+
+/** Runs the step in a stand-in for a session, and keeps what the session was given. */
+export const runAgent = async (
+  context: StepContext,
+  play: Play,
+  onEvent: (event: StepEvent) => unknown = () => undefined,
+) => {
+  const { session, sdk } = stubOf(play);
   const inputs = mkdtempSync(path.join(tmpdir(), 'leo-inputs-'));
   for (const file of ['ticket.md', 'SPEC.md']) writeFileSync(path.join(inputs, file), '');
   const executor = createAgentExecutor({

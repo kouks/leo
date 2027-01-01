@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import type { PlanUsage } from '@leo/core/executor';
+
 import type { RouteName } from '@/routes';
 import { Toaster } from '@/ui/Toaster/Toaster';
 
@@ -13,6 +15,8 @@ export type ShellProps = {
   readonly waitingCount?: number;
   /** Whether the server is out of reach for now. */
   readonly isReconnecting?: boolean;
+  /** Where the owner's Claude plan stands. */
+  readonly plan?: PlanUsage | null;
   readonly children: ReactNode;
 };
 

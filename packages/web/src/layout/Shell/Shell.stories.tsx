@@ -32,6 +32,16 @@ export const Desktop: Story = {};
 
 export const Phone: Story = { globals: { viewport: { value: 'mobile1' } } };
 
+export const PlanUsage: Story = {
+  args: {
+    plan: {
+      used: 0.62,
+      resetsAt: new Date(Date.now() + 2 * 3_600_000).toISOString(),
+      isReached: false,
+    },
+  },
+};
+
 export const Waiting: Story = { args: { waitingCount: 2 } };
 
 export const Reconnecting: Story = { args: { isReconnecting: true } };

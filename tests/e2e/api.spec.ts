@@ -25,13 +25,13 @@ test('jobs outlive the Leo that ran them', async ({ home, page }) => {
     page.evaluate(async (url) => (await fetch(url)).json() as Promise<unknown>, target);
 
   const ask = 'Approve this change?';
-  const waiting = { id: '2', status: 'waiting', waitingOn: { kind: 'review', ask } };
+  const waiting = { id: '2', status: 'waiting', waitingOn: { kind: 'question', ask } };
   expect(await get('/api/jobs')).toEqual([expect.objectContaining(waiting)]);
   const done = { id: '1', status: 'done' };
   const finished = { jobs: [expect.objectContaining(done)], hasMore: false };
   expect(await get('/api/jobs?finished=true')).toEqual(finished);
   const told = expect.arrayContaining([
-    expect.objectContaining({ text: 'Checks passed' }),
+    expect.objectContaining({ text: 'Passed', run: { step: 'checks', round: 1 } }),
   ]) as unknown;
   expect(await get('/api/jobs/1')).toMatchObject({ summary: done, activity: told });
 

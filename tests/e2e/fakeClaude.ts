@@ -8,52 +8,106 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 
+import {
+  answerIn,
+  argument,
+  atHome,
+  type Heard,
+  inInputs,
+  inputs,
+  interject,
+  listen,
+  mayUse,
+  need,
+  needOwnersWord,
+  resumed,
+  say,
+  session_id,
+  spendPlan,
+  waiting,
+  wishIn,
+} from './fakeClaudeIo.ts';
+
 type Answer = { readonly outcome: string; readonly summary: string };
 
-const inputs = process.argv.find((arg) => arg.startsWith('--add-dir='))?.split('=')[1] ?? '';
-const inInputs = (file: string) => path.join(inputs, file);
+/** Holds the task of the session, which it remembers when it is resumed. */
+const memory = atHome(`session-${session_id}`);
 
-/** Never ends the first time, when the task asks for that. */
-const takeLong = async (ticket: string) => {
-  const mark = path.join(process.env['HOME'] ?? '', 'started');
-  if (!ticket.includes('Take long') || existsSync(mark)) return;
-  writeFileSync(mark, String(process.pid));
-  setInterval(() => undefined, 1000);
-  await new Promise(() => undefined);
+/**
+ * Works until the owner says something, when the task asks for that, and returns it. Or works for
+ * ever and hears nothing. A session that goes on after a break does neither.
+ */
+const takeLong = async (ticket: string): Promise<string> => {
+  const hears = ticket.includes('Listen');
+  if ((!hears && !ticket.includes('Take long')) || resumed !== undefined) return '';
+  say({ type: 'assistant', session_id, message: { content: [{ type: 'text', text: 'Hm' }] } });
+  writeFileSync(atHome('started'), String(process.pid));
+  setInterval(() => undefined, 1000).unref();
+  return hears ? listen() : new Promise(() => undefined);
 };
 
-/** Ends the session as Claude does when something is wrong, and so fails the job. */
-const need = (condition: boolean, what: string) => {
-  if (!condition) throw new Error(`The stand-in for Claude needs ${what}`);
+/** Asks the owner when the task says so. Leo ends the turn then, so there is no answer yet. */
+const askFirst = async (ticket: string): Promise<boolean> => {
+  if (!ticket.includes('Ask first')) return false;
+  writeFileSync(atHome('asked'), String(process.pid));
+  const options = [
+    { label: 'Numbers', description: 'Nothing else' },
+    { label: 'Text too', description: 'Joins it' },
+  ];
+  const question = { question: 'What should sum take?', header: 'Sum', options };
+  await mayUse('AskUserQuestion', { questions: [{ ...question, multiSelect: false }] });
+  return true;
 };
 
-const say = (message: Readonly<Record<string, unknown>>) => {
-  process.stdout.write(`${JSON.stringify(message)}\n`);
+const COMMAND = ['truncate', '--size=0', 'NOTES.md'] as const;
+
+/** Runs a command that its step may not run on its own, when the task says so. */
+const runCommand = async (): Promise<boolean> => {
+  if (!readFileSync(inInputs('ticket.md'), 'utf8').includes('Ask to run')) return true;
+  const allowed = argument('--allowedTools') ?? '';
+  const input = { command: COMMAND.join(' '), description: 'Start the notes' };
+  const isAllowed = allowed.split(',').includes('Bash(truncate *)');
+  if (!isAllowed && !(await mayUse('Bash', input))) return false;
+  const [program, ...args] = COMMAND;
+  execFileSync(program, args);
+  return true;
 };
 
-const build = (task: string, round: number): Answer => {
-  need(existsSync(inInputs('SPEC.md')), 'a spec');
+const spec = async (message: string): Promise<Answer | null> => {
+  need(readdirSync(inputs).join() === 'ticket.md', 'the task alone in the inputs folder');
+  const ticket = readFileSync(inInputs('ticket.md'), 'utf8');
+  say({ type: 'assistant', session_id, message: { content: [] } });
+  spendPlan(ticket);
+  const wish = wishIn(`${message}\n${await takeLong(ticket)}`);
+  const answer = answerIn(message);
+  if (answer === undefined && (await askFirst(ticket))) return null;
+  const start = resumed === undefined ? 'Make' : 'After a break, make';
+  const takes = answer === undefined ? '' : ` It takes: ${answer}.`;
+  const wanted = wish === undefined ? '' : ` Also: ${wish}.`;
+  writeFileSync(inInputs('SPEC.md'), `${start} \`sum\` add.${takes}${wanted}\n\n${ticket}`);
+  return { outcome: 'ok', summary: 'Wrote the spec' };
+};
+
+const build = async (task: string, round: number): Promise<Answer | null> => {
   if (round > 1) need(task.includes('sum.js: no semicolon'), 'the output of the failed check');
+  if (!(await runCommand())) return null;
   const end = round > 1 ? ';' : '';
   const input = { file_path: path.resolve('sum.js') };
-  say({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Edit', input }] } });
+  const content = [{ type: 'tool_use', name: 'Edit', input }];
+  say({ type: 'assistant', session_id, message: { content } });
   writeFileSync('sum.js', `export const sum = (a, b) => a + b${end}\n`);
   execFileSync('git', ['add', '--all']);
   execFileSync('git', ['commit', '--quiet', '--message', `Fix sum, round ${round}`]);
   return { outcome: 'ok', summary: 'Fixed sum' };
 };
 
-const work = async (task: string): Promise<Answer> => {
+/** Does what the task says. Null when it asks the owner instead. */
+const work = async (task: string, message: string): Promise<Answer | null> => {
   const [, step, round] = /^Do the step "(\w+)", round (\d+)/.exec(task) ?? [];
   need(process.env['CLAUDE_CODE_OAUTH_TOKEN'] === 'sk-ant-oat01-fake', 'its token');
   need(process.env['OWNERS_SECRET'] === undefined, 'to be kept from the secrets of its owner');
-  if (step === 'Spec') {
-    need(readdirSync(inputs).join() === 'ticket.md', 'the task alone in the inputs folder');
-    const ticket = readFileSync(inInputs('ticket.md'), 'utf8');
-    await takeLong(ticket);
-    writeFileSync(inInputs('SPEC.md'), `Make \`sum\` add.\n\n${ticket}`);
-    return { outcome: 'ok', summary: 'Wrote the spec' };
-  }
+  if (step === 'Spec') return spec(message);
+  needOwnersWord(task);
   if (step === 'Build') return build(task, Number(round));
   const start = /started at commit (\w+)/.exec(task)?.[1] ?? '';
   const change = execFileSync('git', ['diff', start], { encoding: 'utf8' });
@@ -61,24 +115,36 @@ const work = async (task: string): Promise<Answer> => {
   return { outcome: 'ok', summary: 'Nothing to change' };
 };
 
-type Heard = {
-  readonly type: string;
-  readonly request_id?: string;
-  readonly message?: { readonly content: string };
-};
-
-for await (const line of createInterface(process.stdin)) {
-  const { type, request_id, message } = JSON.parse(line) as Heard;
-  if (type === 'control_request') {
-    say({ type: 'control_response', response: { subtype: 'success', request_id, response: {} } });
-  }
-  if (message === undefined) continue;
-  say({ type: 'system', subtype: 'init', session_id: 'fake' });
+/** Takes one turn of the session, and says how it went. */
+const take = async (message: string) => {
   const used = { inputTokens: 100, cacheCreationInputTokens: 800, outputTokens: 100 };
-  const result = { type: 'result', subtype: 'success', modelUsage: { fake: used } };
+  const result = { type: 'result', subtype: 'success', modelUsage: { fake: used }, session_id };
+  const failed = { ...result, subtype: 'error_during_execution', is_error: true };
+  if (resumed === undefined) writeFileSync(memory, message);
+  else if (!existsSync(memory)) {
+    say({ ...failed, num_turns: 0, errors: ['No conversation found'] });
+    return;
+  }
+  say({ type: 'system', subtype: 'init', session_id });
   try {
-    say({ ...result, is_error: false, structured_output: await work(message.content) });
+    const answer = await work(readFileSync(memory, 'utf8'), message);
+    if (answer !== null) say({ ...result, is_error: false, structured_output: answer });
+    else say({ ...failed, errors: ['Cut'] });
   } catch (error) {
     say({ ...result, is_error: true, result: (error as Error).message });
   }
+};
+
+let isAtWork = false;
+for await (const line of createInterface(process.stdin)) {
+  const { type, uuid = '', request_id, response, message } = JSON.parse(line) as Heard;
+  if (type === 'control_request') {
+    say({ type: 'control_response', response: { subtype: 'success', request_id, response: {} } });
+  }
+  if (response !== undefined) waiting.get(response.request_id)?.(response.response);
+  if (message === undefined) continue;
+  // Without waiting: what it asks, and what the owner says, comes on a later line.
+  if (isAtWork) interject({ uuid, message });
+  else void take(message.content);
+  isAtWork = true;
 }

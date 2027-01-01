@@ -1,4 +1,7 @@
-import type { CheckResult } from './executor';
+import type { Activity } from './activity';
+import type { AskKind, InboxItem } from './ask';
+import type { ControlProblems } from './controls';
+import type { CheckResult, PlanUsage } from './executor';
 import type { ResolvedInput } from './integration';
 import type { Job, JobTemplate } from './job';
 import type { Step } from './step';
@@ -17,10 +20,8 @@ export type TemplateSummary = Pick<JobTemplate, 'name' | 'title'> & {
   readonly steps: readonly StepSummary[];
 };
 
-export type AskKind = 'question' | 'permission' | 'review' | 'plan';
-
 /** What a job wants from the owner: `ask` is the question in a line. */
-export type Ask = { readonly kind: AskKind; readonly ask: string };
+export type AskSummary = { readonly kind: AskKind; readonly ask: string };
 
 /** Something a job was given, such as a ticket. */
 export type JobInput = Omit<ResolvedInput, 'markdown'> & {
@@ -36,7 +37,7 @@ export type JobSummary = Pick<Job, 'id' | 'status' | 'currentStep' | 'commit'> &
   /** The most times the job has entered any one step. */
   readonly round: number;
   readonly maxRounds: number;
-  readonly waitingOn: Ask | null;
+  readonly waitingOn: AskSummary | null;
   /** What its agents have used so far, without what they read from the cache again and again. */
   readonly tokens: number;
   /** ISO times. */
@@ -52,14 +53,11 @@ export type FinishedJobs = {
   readonly hasMore: boolean;
 };
 
-/** A line about something the job did. */
-export type Activity = {
-  /** The event it tells of. */
-  readonly seq: number;
-  readonly at: string;
-  readonly text: string;
-  /** A command or a path, to show after the text. */
-  readonly code?: string;
+/** An open item of the inbox, and where it comes from. */
+export type InboxEntry = InboxItem & {
+  /** The names of its job and of the step that asks. */
+  readonly jobName: string;
+  readonly stepName: string;
 };
 
 export type SpecBlock =
@@ -79,6 +77,9 @@ export type JobDetail = {
   /** How the last commands went. None before the first ones. */
   readonly checks: readonly CheckResult[];
   readonly inputs: readonly JobInput[];
+  /** What it waits for. Null while it needs nothing. */
+  readonly item: InboxItem | null;
+  readonly controls: ControlProblems;
 };
 
 export type DiffLine = {
@@ -126,6 +127,11 @@ export type JobMessage = {
   readonly activity: Activity | null;
   readonly spec: Spec | null;
   readonly checks: readonly CheckResult[] | null;
+  /** What the job waits for now. */
+  readonly item: InboxItem | null;
+  readonly controls: ControlProblems;
+  /** What it tells of the owner's plan. Null when it tells nothing. */
+  readonly plan: PlanUsage | null;
 };
 
 /** What `/api/events` sends. Each message's id is the `seq` of the event it tells of. */

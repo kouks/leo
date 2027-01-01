@@ -1,6 +1,7 @@
 import { rmSync } from 'node:fs';
 
 import type { FinishedJobs, JobDetail, JobSummary, TemplateSummary } from '@leo/core/api';
+import type { Ask } from '@leo/core/ask';
 import { FAKE_SCENARIOS } from '@leo/core/fakeScenarios';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -38,13 +39,6 @@ it('lists each template with its steps in order', async () => {
   ]);
 });
 
-it('stops a job, and knows when there is none', async () => {
-  const id = await api.run({ spec: [null] });
-  expect((await api.post(`/api/jobs/${id}/stop`, {})).status).toBe(204);
-  expect((await api.post('/api/jobs/99/stop', {})).status).toBe(404);
-  expect(api.stopped).toEqual([id]);
-});
-
 describe('the list of jobs', () => {
   it('says where a job is, what it is about and what it needs', async () => {
     await api.run(FAKE_SCENARIOS.sensitive);
@@ -60,7 +54,7 @@ describe('the list of jobs', () => {
         template: TEMPLATE,
         round: 1,
         maxRounds: 3,
-        waitingOn: { kind: 'review', ask: 'Approve this change?' },
+        waitingOn: { kind: 'question', ask: 'Approve this change?' },
         tokens: 0,
         startedAt: api.log.eventsOf('1')[0]?.at,
         updatedAt: api.log.eventsOf('1').at(-1)?.at,
@@ -77,7 +71,7 @@ describe('the list of jobs', () => {
 
   it.each([
     [FAKE_SCENARIOS['round-limit'], 'Build has had its 3 rounds. Give it another?', 3],
-    [{ checks: ['fail'], build: ['ok', null] }, 'Build has a question', 2],
+    [{ checks: ['fail'], build: ['ok', null] }, 'Carry on like this?', 2],
   ])('asks a question for %o', async (script, question, round) => {
     await api.run(script);
     const [job] = await api.get<readonly JobSummary[]>('/api/jobs');
@@ -163,26 +157,19 @@ describe('one job', () => {
 
   it('tells what it did in words', async () => {
     expect(await lines(await api.run(FAKE_SCENARIOS.sensitive))).toEqual([
-      'Spec, round 1',
-      'Spec done',
-      'Build, round 1',
-      'Build done',
-      'Checks passed',
-      'Review, round 1',
-      'Review done',
-      'Evaluate: sensitive',
-      'Your review: waiting for you',
+      'Started', // Spec
+      'Done',
+      'Started', // Build
+      'Done',
+      'Started', // Checks
+      'Passed',
+      'Started', // Review
+      'Done',
+      'Started', // Evaluate
+      'Sensitive',
+      'Started', // Your review
+      'Approve this change?',
     ]);
-  });
-
-  it('says which step sent it back, and why', async () => {
-    const id = await api.run(FAKE_SCENARIOS['checks-fail']);
-    const told = await lines(id);
-    expect((await detail(id)).summary.round).toBe(2);
-    expect(told).toContain('Checks failed');
-    expect(told).toContain('Build, round 2. From Checks');
-    expect(told.at(-1)).toBe('Done');
-    expect(told.filter((line) => line.startsWith('Review, round'))).toEqual(['Review, round 1']);
   });
 
   it('shows what an agent said, its code apart, newest first', async () => {
@@ -192,49 +179,63 @@ describe('one job', () => {
       { said: [{ type: 'session', id: 'abc' }, said, { type: 'output', text: 'Read it' }] },
     );
     const at = expect.any(String) as string;
+    const run = { step: 'spec', round: 1 };
     expect((await detail(id)).activity).toEqual([
-      { seq: 6, at, text: 'Spec: waiting for you' },
-      { seq: 5, at, text: 'Read it' },
-      { seq: 4, at, text: 'Running', code: 'npm test' },
-      { seq: 2, at, text: 'Spec, round 1' },
+      { seq: 6, at, text: 'Carry on like this?', run },
+      { seq: 5, at, text: 'Read it', run },
+      { seq: 4, at, text: 'Running', code: 'npm test', run },
+      { seq: 2, at, text: 'Started', run },
     ]);
   });
 
-  it('shows the notes steps leave: the spec, and why the job went back', async () => {
+  it('has the spec that its step left', async () => {
     const id = await api.run({ spec: [null] });
-    const step = (key: string, outcome: string, left: { spec?: string; note?: string }) => {
-      api.log.append({ jobId: id, type: 'step_ended', step: key, outcome, ...left });
-    };
-    api.log.append({ jobId: id, type: 'resumed' });
-    step('spec', 'ok', { spec: 'Export the table.', note: 'Wrote it' });
-    api.log.append({ jobId: id, type: 'step_started', step: 'build' });
-    step('build', 'ok', { note: '- not a spec' });
-    api.log.append({ jobId: id, type: 'step_started', step: 'checks' });
-    step('checks', 'fail', { note: '1 of 212 tests failed' });
-    api.log.append({ jobId: id, type: 'step_started', step: 'build' });
-    api.log.append({ jobId: id, type: 'paused', reason: 'usage_limit' });
-
-    const { spec } = await detail(id);
-    expect(spec).toEqual([{ kind: 'text', text: 'Export the table.' }]);
-    expect((await lines(id)).slice(-2)).toEqual([
-      'Build, round 2. From Checks: 1 of 212 tests failed',
-      'Paused at the usage limit',
-    ]);
+    api.log.append({ jobId: id, type: 'answered', answer: { choice: 'Yes' } });
+    const left = { outcome: 'ok', spec: 'Export the table.', note: '- not the spec' };
+    api.log.append({ jobId: id, type: 'step_ended', step: 'spec', ...left });
+    expect((await detail(id)).spec).toEqual([{ kind: 'text', text: 'Export the table.' }]);
   });
 
   it('names the step that took too long', async () => {
     const id = await api.run({ spec: [null] });
-    api.log.append({ jobId: id, type: 'resumed' });
+    api.log.append({ jobId: id, type: 'answered', answer: { choice: 'Yes' } });
     api.log.append({ jobId: id, type: 'step_restarted', step: 'spec' });
     api.log.append({ jobId: id, type: 'failed', reason: 'timeout' });
-    expect((await lines(id)).slice(-2)).toEqual(['Resumed', 'Failed: Spec ran out of time']);
+    expect((await lines(id)).slice(-2)).toEqual(['You: Yes', 'Failed: Spec ran out of time']);
   });
 
-  it('adds up what its agents used', async () => {
-    const id = await api.run({}, { said: [{ type: 'usage', tokens: 1200 }] });
-    const { summary, activity } = await detail(id);
-    // Its agents: spec, build and review.
-    expect(summary.tokens).toBe(3600);
+  it('shows the command that an agent wants to run', async () => {
+    const ask: Ask = {
+      kind: 'permission',
+      prompt: 'Run this command?',
+      code: 'make\nmake install',
+      rule: 'make',
+      choices: [{ id: 'once', label: 'Allow once' }],
+    };
+    const said = [{ type: 'waiting', ask }] as const;
+    const id = await api.run({}, { said });
+    const last = async () => (await detail(id)).activity[0];
+    expect(await last()).toMatchObject({ text: 'Run this command?', code: 'make' });
+    api.log.append({ jobId: id, type: 'answered', answer: { choice: 'always' } });
+    expect(await last()).toMatchObject({ text: 'You: Always allow Spec to run', code: 'make' });
+  });
+
+  it.each([
+    [{ choice: 'approve' }, 'You: Approve'],
+    [{ choice: 'changes', note: 'Keep it' }, 'You: Send back to Build. Keep it'],
+    [{ text: 'Only the active ones' }, 'You: Only the active ones'],
+  ])('says what the owner answered: %o', async (answer, line) => {
+    const id = await api.run(FAKE_SCENARIOS.sensitive);
+    api.log.append({ jobId: id, type: 'answered', answer });
+    expect((await lines(id)).at(-1)).toBe(line);
+  });
+
+  it('adds up what its sessions used, each as far as it last said', async () => {
+    const used = (session: string, tokens: number) => ({ type: 'usage', session, tokens }) as const;
+    // Each agent says the same: spec, build and review.
+    const said = [used('one', 1200), used('two', 50), used('one', 2000)];
+    const { summary, activity } = await detail(await api.run({}, { said }));
+    expect(summary.tokens).toBe(2050);
     expect(activity.map(({ text }) => text).join()).not.toContain('1200');
   });
 

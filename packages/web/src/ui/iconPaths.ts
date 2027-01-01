@@ -7,6 +7,7 @@ export const ICON_PATHS = {
   history: 'M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM8 5v3.25l2 1.25',
   plus: 'M8 3v10M3 8h10',
   back: 'M10 3.5L5.5 8l4.5 4.5',
+  sentBack: 'M6.5 3.5L3 7l3.5 3.5M3 7h6a3.5 3.5 0 0 1 0 7H7.5',
   next: 'M6 3.5L10.5 8 6 12.5',
   close: 'M4 4l8 8M12 4l-8 8',
   arrow: 'M3 8h10M9 4l4 4-4 4',

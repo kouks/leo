@@ -105,7 +105,7 @@ steps:
 
 A template only arranges steps, wires each outcome to the next step, and sets limits. Everything inside a step belongs to the step. Validate on save: every outcome is wired, every target exists, every input type comes from an enabled integration.
 
-`max_rounds` is shared by all send-backs to the same step. When it runs out, the job stops and asks the owner.
+`max_rounds` is shared by all send-backs to the same step. When it runs out, the job asks the owner: one more round, or stop.
 
 ### Job
 
@@ -129,11 +129,15 @@ interface StepExecutor {
 }
 ```
 
+- A step that needs the owner ends its run with what it asks: a prompt, its choices and whether free text will do. The job waits without a slot, and the step is run again once they answer, with the answer in its context. So a wait survives a restart, and nothing that only lives in memory holds a job up.
+- The inbox is read from the log: a job asks one thing at a time, so an open item is the last event of a job that waits. An answer that does not fit its item, or comes second, changes nothing. One route takes every answer (`POST /api/inbox/:id/resolve`): approve and send back are choices of their item, not routes of their own.
+- A human step asks its prompt with a button per outcome. An outcome that sends the job back needs a note, which the next step gets.
 - A scheduler caps how many agent steps run at once (default 3). Extra jobs queue.
-- Stopping Leo ends the steps that run and records nothing more. At the next start, each job runs its current step again, in the same clone.
+- Stopping Leo ends the steps that run and records nothing more. At the next start, each job runs its current step again, in the same clone. An agent step goes on with its session.
 - Stopping a job ends its step and the job for good, wherever it is: in a step, in the queue or waiting for the owner.
 - A step that takes longer than `step_timeout_min` is ended, and its job fails with the reason `timeout`. Only time at work counts, read from the log, so a restart does not start it over. Waiting for the owner or for a slot does not count, nor does the time Leo was off.
-- Hitting the plan's usage limit pauses jobs; it is not a failure. Resume when the limit resets.
+- The owner can pause a job that runs, and only they resume it, after a restart too. A paused job has no slot and its step's time stands still. An agent goes on with its session, and any other step starts again in the same round. One function (`controlProblems` in `core`) says what the owner can do to a job now, and why not.
+- Hitting the plan's usage limit pauses a job; it is not a failure. Until the limit resets, Leo starts no agent, and a job that gets to an agent step waits in the queue. Scripts, gates and actions still run, and so does an agent that is at work: if it needs more of the plan, it meets the limit itself. At the reset the queue goes first, then the jobs that the limit paused, in the order they were paused. What the owner paused stays paused. The reset time is in the log, so a restart changes nothing. Leo looks at the clock every minute, because a timer stands still while the computer sleeps. A limit of one model alone, such as a weekly one for Opus, holds all agents.
 - Finished branches are fetched and turned into pull requests one at a time, because two green jobs can still conflict.
 
 ## Running agents
@@ -141,18 +145,24 @@ interface StepExecutor {
 Use the Agent SDK's `query()` with streaming input, one session per step.
 
 - `settingSources: []` so a repository cannot inject hooks or settings. Loosen later if wanted.
-- `canUseTool` is the bridge to the inbox. It receives both permission requests and Claude's clarifying questions (`AskUserQuestion`). Resolve it when the owner answers in the UI.
-- "Always allow" applies to the step: for the rest of the job, and saved to the step's `access.commands` as a new revision.
-- A wait can be long. Keep the session id and be ready to stop the process and `resume` later. Check the SDK docs for deferring a request.
-- Messages sent while the agent works are read after its current tool calls finish. Offer `interrupt()` as a separate button.
+- `canUseTool` is the bridge to the inbox. With `permissionMode: 'acceptEdits'` it receives whatever Claude Code would ask about, and Claude's clarifying questions (`AskUserQuestion`, which has to be in `tools`). Leo refuses the call with `interrupt: true`, which ends the turn at once, and the step waits. Once the owner has answered, the session goes on with `resume` and a message that says what they answered. If they allowed a call, the agent makes it again, and `canUseTool` lets exactly that command or input through, once.
+- Claude Code decides what needs asking: an entry in `access.commands` allows the commands that start with it (`git diff` allows `git diff main`, not `git -C <path> diff`), and commands that only read are free. It takes a compound command apart, and asks unless every part is allowed. Leo matches no commands itself. Edits, and commands such as `mkdir` and `rm`, are free inside the clone and the inputs folder. In `.git` and anywhere else they ask.
+- `resume` picks a session up wherever its process was ended, in the middle of a command too. Sessions stay on disk for 30 days, in the job's own `HOME`. Without one, Claude Code answers at once with an `error_during_execution` result that has no turns. The step then starts over in a new session, with everything the owner said in its first message, and the activity says so.
+- An allowed command must not run twice, so an answer counts as heard once the session speaks. If Leo stops between that and the command, the agent asks again.
+- The SDK can also keep a request open (`canUseTool` has no time limit) or put a call off with a `PreToolUse` hook that returns `defer`. Leo uses neither: an open request needs a live process, and the hook runs before Claude Code decides whether a call needs asking at all.
+- Some calls are not worth the owner's time. Leo turns them down and tells the agent why, and it goes on: a `cd` into the clone it is in already, a look outside the clone and the inputs folder, and more than one question in a call.
+- "Always allow" applies to the step: for the rest of the job, and saved to the step's `access.commands` as a new revision. The rule is the program and its subcommand (`npm install`), and the owner sees it. It is not offered where a rule would allow more than it seems to: for a command with shell operators, for programs that run whatever they are given (`node`, `bash`, `sudo`, `rm`), and for other tools.
+- The input of a session stays open, so the owner can say something while the agent works. It reads that after its current tool calls, and a message that comes as the turn ends gets a turn of its own. With the `replay-user-messages` flag (in `extraArgs`) Claude Code sends each message back at the moment the agent reads it, with the `uuid` Leo gave it. A message that was not read is lost with its session's process, so Leo keeps what is unread in the log and says it first to the session that goes on, or to the job's next agent.
+- Interrupt and Pause do the same to an agent. They end its process, as a restart of Leo does, and the job stays `paused` with its session id. That frees the slot within seconds, and it works the same for a script. Resume goes on with the session, and the first message has whatever the owner said in the meantime. The SDK's `interrupt()` would do no more, and it leaves a process open for as long as the job is paused.
 - Subagents cannot ask the owner questions, so each step is its own top-level session.
 - Auth: the owner runs `claude setup-token` once; the engine passes the result as `CLAUDE_CODE_OAUTH_TOKEN`. Never set `ANTHROPIC_API_KEY`: it takes precedence and bills separately. Do not use `--bare`, which ignores the subscription token.
 - The SDK's `env` option replaces the process's whole environment, so an agent gets an allowlist: `PATH`, `LANG`, its token and a `HOME` of its own, which keeps it off the owner's settings and logins. The commands it runs do not see the token.
-- Until the inbox exists, `permissionMode: 'dontAsk'` refuses whatever would ask, without calling `canUseTool`. An entry in `access.commands` allows the commands that start with it: `git diff` allows `git diff main`, not `git -C <path> diff`. Edits stay inside the workspace and out of its `.git`.
-- An agent's first message says which step and round it is, the commit the branch started at, the files in the inputs folder, the note of the step before, and how the last checks went, with the output of those that failed.
+- An agent's first message says which step and round it is, the commit the branch started at, the files in the inputs folder, the note of the step before, and how the last checks went, with the output of those that failed. It also has all that the owner told the job's agents so far, messages and answers, and says that this goes before the spec and what other agents wrote. Without that a review sends back what the owner asked for, because it only knows the spec, and the next build takes it out. What the owner allowed is not repeated after its step.
 - The outcome comes back through `outputFormat`, as JSON Schema draft 7. A refused token or an unknown model is a result with `subtype: 'success'` and `is_error: true`, so check both.
 - Activity is a short retelling for the owner, made from the session's messages by one pure function: files read and edited, commands, searches, what was refused, and the first line of what the agent says. Files read in a row make one line. Results, file contents and thinking are left out of the log, and a message of an unknown type says nothing.
-- A job's usage is the tokens of its sessions' results, without those read from the cache. A session that is cut short has no result, so what it used is not counted.
+- Where the plan stands comes with each session, as a `rate_limit_event` after its first request: `status` (`allowed`, `allowed_warning`, `rejected`), `resetsAt` in Unix seconds and `rateLimitType` (`five_hour`, `seven_day` and so on). The share used of each limit is in `unifiedWindows`, which Claude Code sends and the SDK's types leave out, so Leo checks it and shows no share when it isn't there. Nothing tells Leo of use elsewhere between sessions, so the meter shows what the last agent was told, until the reset.
+- At the limit a session gets a `rate_limit_event` with `rejected`, then an assistant message with an `error`, in Claude Code's own words, and then a result with `is_error` (its `subtype` is still `success`). Claude Code does not wait or try again by itself. Leo goes on with the session at the reset, or a minute later if that time has passed and the limit is still there. Without a reset time the step fails, as with any other error.
+- A job's usage is the tokens of its sessions' results, without those read from the cache. The result of a resumed session counts from its start, so only the last one of each session counts. A session that is cut short has no result, so what it used is not counted.
 - Leaving the message loop, or aborting, ends the session and every command it left running, in about two seconds.
 
 ## Isolation
@@ -174,6 +184,7 @@ docker run -i --rm --user 1000:1000 --cap-drop ALL \
   -e CLAUDE_CODE_OAUTH_TOKEN  leo-agent  claude <args>
 ```
 
+- At its start, Leo removes the containers that the last one left, before any job goes on. Until there are containers, an agent outlives a Leo that is killed outright (`kill -9`, out of memory) until its turn is over, and works in the clone beside the one that goes on. Seen in a test run. Stopping Leo the usual way ends them.
 - `leo-agents` reaches only a proxy that allowlists Anthropic and package registries.
 - Never mount the Docker socket, `~/.ssh` or cloud credentials into an agent.
 - Script steps run in a separate container that has the clone but no Claude token.
@@ -214,6 +225,8 @@ Seven screens. Storybook (`packages/web`) is the source of truth for how things 
 | Integrations    | A row per integration: on/off switch, the inputs, tools and actions it provides, configure.                                                                                                                                                                                                                |
 | History         | Finished jobs (done, stopped, failed), newest first: job, source, template, how it ended, rounds, when. They leave the Dashboard as soon as they finish. Not in the design.                                                                                                                                |
 
+The Activity tab has a row for each time a step ran, newest first: the step, its round, how it ended, and the note it handed over. A run that sent the job back says so in red, with an icon and "Back to Build". A row opens to what the run did; the one that is at work is open already. What happened to the job itself (paused, resumed, stopped, failed, done) stands between the rows.
+
 The Diff tab is a simple viewer of Leo's own: the changed files, and the lines of the one that is picked. It has no syntax highlighting, no side-by-side view and no comments, which GitHub has. On the Checks tab a failed check opens to the end of its output, and says how many tests failed if the output tells.
 
 The panel on the Job screen depends on what the job waits for:
@@ -222,6 +235,8 @@ The panel on the Job screen depends on what the job waits for:
 - **Permission:** the command, then allow once, always allow, deny.
 - **Review:** why it stopped (rule hits, second opinion), with the Diff tab open and the flagged files first. Approve and open PR, or send back with a note. There is no separate Review screen.
 - **Plan:** the ordered list. Approve, or send back with a note.
+
+An answer can be taken back for 5 seconds, from its toast. The web sends it only after that, or as soon as the owner leaves the screen: the server has no undo.
 
 Navigation: the brand with a `+` for New job, Dashboard with the count of waiting items, then Templates, Steps, Integrations and History. A small plan-usage meter sits at the bottom.
 
@@ -270,9 +285,9 @@ Each one ends with something runnable.
 
 ## Checked and unchecked
 
-Checked by hand before writing this plan: the git worktree and hook behaviour, the arguments the SDK passes to `spawnClaudeCodeProcess`, and that an in-process SDK tool runs in the engine process (with a simulated agent). Since then, with Agent SDK 0.3.358: a real agent session on the subscription token (`pnpm smoke:agent` runs one), and everything under "Running agents" except what belongs to the inbox. Whole jobs ran too, on throwaway repositories with the built-in prompts: spec, build, checks and review up to a commit in the mirror, a failed lint that the build step fixed from its output, a review that sent the job back, and a Leo that was stopped in the middle of a step and carried on.
+Checked by hand before writing this plan: the git worktree and hook behaviour, the arguments the SDK passes to `spawnClaudeCodeProcess`, and that an in-process SDK tool runs in the engine process (with a simulated agent). Since then, with Agent SDK 0.3.358: a real agent session on the subscription token (`pnpm smoke:agent` runs one), and everything under "Running agents". Whole jobs ran too, on throwaway repositories with the built-in prompts: spec, build, checks and review up to a commit in the mirror, a failed lint that the build step fixed from its output, a review that sent the job back, and a Leo that was stopped in the middle of a step and carried on. The usage limit was played by a stand-in for the API on this computer, with the real Claude Code: a refused session went on at the reset and finished its step. The share used and the reset time also came from the real service.
 
-Not yet run: `canUseTool` and `resume`, the Docker launcher, the proxy, and the Linear and Notion calls. The Agent SDK and Claude Code change often, so read the current docs before relying on any option named here:
+Not yet run: the Docker launcher, the proxy, and the Linear and Notion calls. The Agent SDK and Claude Code change often, so read the current docs before relying on any option named here:
 
 - https://code.claude.com/docs/en/agent-sdk/overview
 - https://code.claude.com/docs/en/agent-sdk/user-input

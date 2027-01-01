@@ -89,7 +89,7 @@ describe('agent slots', () => {
     expect(leo.path('2')).toEqual([...Object.keys(steps), 'done']);
   });
 
-  it('come back when a step has to wait for the owner', async () => {
+  it('come back when a step has to wait for the owner, whose answer gets in line', async () => {
     const leo = setup();
     const agents = gated({ spec: [null] });
     const engine = leo.engine(agents.executors, { agentSlots: 1 });
@@ -99,6 +99,13 @@ describe('agent slots', () => {
     await agents.end('1 spec');
     expect(leo.job('1').status).toBe('waiting');
     expect(agents.running()).toEqual(['2 spec']);
+
+    engine.resolve(engine.inbox()[0]?.id ?? '', { choice: 'Yes' });
+    await settle();
+    expect(leo.job('1')).toMatchObject({ status: 'running', queued: true });
+    expect(agents.running()).toEqual(['2 spec']);
+    await agents.end('2 spec');
+    expect(agents.running()).toEqual(['1 spec']);
   });
 
   it('let every job finish', async () => {
@@ -137,7 +144,7 @@ describe('after a restart', () => {
 
     const again = gated();
     const next = leo.engine(again.executors, { agentSlots: 2 });
-    next.resume();
+    next.carryOn();
     await settle();
     expect(again.running()).toEqual(['2 spec', '3 spec']);
     expect(next.queue()).toEqual(['4', '1']);
@@ -157,7 +164,7 @@ describe('after a restart', () => {
     const { leo } = await startJobs(2, { agentSlots: 1 });
     const again = gated();
     const next = leo.engine(again.executors, { agentSlots: 2 });
-    next.resume();
+    next.carryOn();
     await settle();
     expect(again.running()).toEqual(['1 spec', '2 spec']);
     expect(leo.job('2').queued).toBe(false);

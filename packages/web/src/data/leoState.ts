@@ -6,6 +6,7 @@ import type {
   JobSummary,
   TemplateSummary,
 } from '@leo/core/api';
+import type { PlanUsage } from '@leo/core/executor';
 import type { JobStatus } from '@leo/core/job';
 
 /** `lost` comes back by itself. `expired` needs the owner to open a new link. */
@@ -21,6 +22,8 @@ export type LeoState = {
   readonly finished: FinishedJobs | null;
   /** The jobs on screen, by id. */
   readonly details: Readonly<Record<string, JobDetail | 'missing'>>;
+  /** Where the owner's Claude plan stands, as the last agent was told. Null when nobody knows. */
+  readonly plan: PlanUsage | null;
   /** What one job changed. Null until somebody looks at it. */
   readonly diff: { readonly jobId: string; readonly changes: JobDiff | 'failed' } | null;
 };
@@ -31,6 +34,7 @@ export const EMPTY: LeoState = {
   jobs: null,
   finished: null,
   details: {},
+  plan: null,
   diff: null,
 };
 
@@ -48,12 +52,17 @@ const withFinished = (finished: FinishedJobs, job: JobSummary): FinishedJobs =>
     ? finished
     : { ...finished, jobs: [job, ...finished.jobs] };
 
-const withNews = (detail: JobDetail, { job, activity, spec, checks }: JobMessage): JobDetail =>
+const withNews = (
+  detail: JobDetail,
+  { job, item, controls, activity, spec, checks }: JobMessage,
+): JobDetail =>
   detail.summary.seq >= job.seq
     ? detail
     : {
         ...detail,
         summary: job,
+        item,
+        controls,
         activity: activity === null ? detail.activity : [activity, ...detail.activity],
         spec: spec ?? detail.spec,
         checks: checks ?? detail.checks,
@@ -67,6 +76,7 @@ export const applyMessage = (state: LeoState, message: JobMessage): LeoState => 
     ...state,
     jobs: jobs && withSummary(jobs, message.job),
     finished: finished && withFinished(finished, message.job),
+    plan: message.plan ?? state.plan,
     details:
       detail === undefined || detail === 'missing'
         ? details

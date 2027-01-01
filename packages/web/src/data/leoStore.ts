@@ -1,6 +1,9 @@
 import type { JobSummary, TemplateSummary } from '@leo/core/api';
+import type { Answer } from '@leo/core/ask';
+import type { Control } from '@leo/core/controls';
+import type { PlanUsage } from '@leo/core/executor';
 
-import { get } from './api';
+import { type ApiError, command, get, post } from './api';
 import { type Cell, createCell } from './cell';
 import { createFinishedJobs } from './finishedJobs';
 import { EMPTY, type LeoState } from './leoState';
@@ -19,6 +22,10 @@ export type LeoStore = Pick<Cell<LeoState>, 'get' | 'subscribe'> & {
   readonly openHistory: () => void;
   /** Loads the page after the last finished job there is. */
   readonly loadOlder: () => void;
+  /** Answers an open item. The stream brings what comes of it. Returns what went wrong. */
+  readonly answer: (itemId: string, answer: Answer) => Promise<ApiError | null>;
+  /** Steers a job. The stream brings what comes of it. Returns why Leo refused, or null. */
+  readonly control: (jobId: string, control: Control, body?: object) => Promise<string | null>;
 };
 
 export type LiveStore = LeoStore & {
@@ -37,6 +44,7 @@ export const createLeoStore = (): LiveStore => {
   const loadAll = (): void => {
     void load(get<readonly TemplateSummary[]>('/api/templates'), (templates) => ({ templates }));
     void load(get<readonly JobSummary[]>('/api/jobs'), (jobs) => ({ jobs }));
+    void load(get<PlanUsage | null>('/api/usage'), (plan) => ({ plan }));
     watched.reload();
     finished.reload();
     void diff.reload();
@@ -49,6 +57,8 @@ export const createLeoStore = (): LiveStore => {
     openDiff: diff.openDiff,
     openHistory: finished.openHistory,
     loadOlder: finished.loadOlder,
+    answer: async (itemId, answer) => (await post(`/api/inbox/${itemId}/resolve`, answer)).error,
+    control: (jobId, control, body = {}) => command(`/api/jobs/${jobId}/${control}`, body),
     connect: () => {
       const onConnection = (connection: LeoState['connection']) => {
         state.set({ ...state.get(), connection });

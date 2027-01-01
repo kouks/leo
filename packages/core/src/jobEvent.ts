@@ -1,3 +1,4 @@
+import type { Answer, Ask } from './ask';
 import type { CheckResult, StepReport } from './executor';
 import type { Job, PauseReason, WaitReason } from './job';
 
@@ -21,9 +22,20 @@ export type JobEvent = { readonly jobId: string } & (
       readonly commit?: string;
       readonly spec?: string;
     }
-  | { readonly type: 'waiting'; readonly step: string; readonly reason: WaitReason }
-  | { readonly type: 'paused'; readonly reason: PauseReason }
-  /** Carries on after a wait or a pause. */
+  /** The job asks the owner something. It stays the job's last event until they answer. */
+  | {
+      readonly type: 'waiting';
+      readonly step: string;
+      readonly reason: WaitReason;
+      readonly ask: Ask;
+    }
+  | { readonly type: 'answered'; readonly answer: Answer }
+  /** The owner says something to the agent at work. */
+  | { readonly type: 'message'; readonly text: string }
+  | { readonly type: 'paused'; readonly reason: Exclude<PauseReason, 'usage_limit'> }
+  /** The plan has no more to give before `until`, an ISO time. Leo goes on with the job then. */
+  | { readonly type: 'paused'; readonly reason: 'usage_limit'; readonly until: string }
+  /** Carries on after a pause. */
   | { readonly type: 'resumed' }
   | { readonly type: 'stopped' }
   /** The reason is `timeout` when the step took longer than the template lets it. */

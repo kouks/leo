@@ -1,22 +1,26 @@
 import { expect, type Locator } from '@playwright/test';
 
+import { activityOf, runOf } from './activityTab';
 import { expectAccessible, test } from './leoTest';
 
 test.use({ leoArgs: ['--fake'] });
 
 test('a job can be opened, followed and left again', async ({ ownersPage: page }) => {
   await page.getByRole('link', { name: /CSV export ?, Spec, Working$/ }).click();
-  await expect(page).toHaveURL(/\/jobs\/10$/);
+  await expect(page).toHaveURL(/\/jobs\/11$/);
   await expect(page).toHaveTitle('CSV export · Leo');
-  const status = (word: string) => page.getByRole('main').getByText(word, { exact: true });
+  const status = (word: string) =>
+    page.getByRole('main').locator('header').getByText(word, { exact: true });
   await expect(status('Working')).toBeVisible();
-  await expect(page.getByText('10 · LIN-482 · acme/web')).toBeVisible();
+  await expect(page.getByText('11 · LIN-482 · acme/web')).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: /^Spec, working$/ })).toBeVisible();
   await expectAccessible(page);
 
   // It goes on by itself, until it needs the owner.
-  const lines = page.getByRole('tabpanel', { name: 'Activity' }).getByRole('listitem');
-  await expect(lines.first()).toContainText('Spec: waiting for you', { timeout: 15_000 });
+  await expect(runOf(page, 'Spec Working').lines.last()).toContainText('Started');
+  const { header, lines } = runOf(page, 'Spec Question');
+  await expect(header).toBeVisible({ timeout: 15_000 });
+  await expect(lines.first()).toContainText('Should the export include archived rows?');
   await expect(lines.nth(1)).toContainText('Read src/table/columns.ts');
   await expect(status('Question')).toBeVisible();
 
@@ -24,12 +28,57 @@ test('a job can be opened, followed and left again', async ({ ownersPage: page }
   await expect(page.getByRole('heading', { name: 'Needs you' })).toBeVisible();
 });
 
-test('a job that was sent back says so, and has its spec', async ({ leo, ownersPage: page }) => {
-  await page.goto(new URL('/jobs/8', leo.link).href);
-  await expect(page.getByText('8 · LIN-471 · acme/web · round 2 of 3')).toBeVisible();
-  const activity = page.getByRole('tabpanel', { name: 'Activity' });
-  await expect(activity).toContainText('Build, round 2. From Checks: 1 of 212 tests failed');
+/** How much of something is out of sight to the right, in pixels. */
+const hiddenWidth = (part: Locator) =>
+  part.evaluate(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth);
 
+test('a job that was sent back says so at a glance', async ({ leo, ownersPage: page }) => {
+  await page.goto(new URL('/jobs/8', leo.link).href);
+  await expect(page.getByText('8 · LIN-471 · acme/web · round 3 of 3')).toBeVisible();
+  await expect(activityOf(page).getByRole('button')).toHaveText([
+    /^Build round 3 Working/,
+    /^Checks round 2 Failed Back to Build ?1 of 212 tests failed/,
+    /^Build round 2 Done/,
+    /^Review Changes requested Back to Build ?The limiter also counts successful logins/,
+    /^Checks round 1 Passed/,
+    /^Build round 1 Done/,
+    /^Spec Done/,
+  ]);
+  const working = runOf(page, 'Build round 3 Working');
+  await expect(working.header).toHaveAttribute('aria-expanded', 'true');
+  await expect(working.lines.first()).toContainText('Edited src/auth/limiter.ts');
+
+  const review = runOf(page, 'Review Changes requested Back to Build');
+  await expect(review.header).toHaveAttribute('aria-expanded', 'false');
+  await review.header.focus();
+  await page.keyboard.press('Enter');
+  await expect(review.header).toHaveAttribute('aria-expanded', 'true');
+  await expect(review.lines).toHaveText([
+    /Changes requested: The limiter also counts successful logins/,
+    /Read src\/auth\/limiter\.ts/,
+    /Read the diff/,
+    /Started/,
+  ]);
+  await expect(review.lines.first()).toBeInViewport();
+  const checks = runOf(page, 'Checks round 2 Failed Back to Build');
+  await checks.header.click();
+  await expect(checks.lines.nth(1)).toContainText('Running npm run lint');
+  await expect(checks.lines.nth(1)).toBeInViewport();
+  await checks.header.click();
+  await expect(checks.lines.nth(1)).not.toBeInViewport();
+  expect(await hiddenWidth(page.locator('html'))).toBe(0);
+  await expectAccessible(page);
+
+  // The job goes on. The run that ended shuts, and what the owner opened stays open.
+  const next = runOf(page, 'Checks round 3 Working');
+  await expect(next.header).toHaveAttribute('aria-expanded', 'true', { timeout: 20_000 });
+  const built = runOf(page, 'Build round 3 Done');
+  await expect(built.header).toHaveAttribute('aria-expanded', 'false');
+  await expect(review.header).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('a job has its spec', async ({ leo, ownersPage: page }) => {
+  await page.goto(new URL('/jobs/8', leo.link).href);
   await page.getByRole('tab', { name: 'Activity' }).focus();
   await page.keyboard.press('ArrowRight');
   const spec = page.getByRole('tabpanel', { name: 'Spec' });
@@ -37,10 +86,6 @@ test('a job that was sent back says so, and has its spec', async ({ leo, ownersP
   await expect(spec.getByRole('listitem')).toHaveCount(3);
   await expectAccessible(page);
 });
-
-/** How much of something is out of sight to the right, in pixels. */
-const hiddenWidth = (part: Locator) =>
-  part.evaluate(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth);
 
 test('what a job changed can be read file by file', async ({ leo, ownersPage: page }) => {
   await page.goto(new URL('/jobs/8', leo.link).href);
@@ -83,7 +128,7 @@ test('a failed check opens to its output, until the next ones pass', async ({
 });
 
 test('a job that only began has nothing to show yet', async ({ leo, ownersPage: page }) => {
-  await page.goto(new URL('/jobs/10', leo.link).href);
+  await page.goto(new URL('/jobs/11', leo.link).href);
   await page.getByRole('tab', { name: 'Diff' }).click();
   await expect(page.getByText('No changes yet')).toBeVisible();
   await page.getByRole('tab', { name: 'Checks' }).click();

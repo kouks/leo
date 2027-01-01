@@ -1,4 +1,5 @@
-import type { AskKind, JobSummary } from '@leo/core/api';
+import type { JobSummary } from '@leo/core/api';
+import type { AskKind } from '@leo/core/ask';
 import type { JobStatus } from '@leo/core/job';
 
 import type { ChipProps } from '@/ui/Chip/Chip';
@@ -10,7 +11,7 @@ export const KINDS: Readonly<Record<AskKind, string>> = {
   plan: 'Plan',
 };
 
-type StatusChip = { readonly label: string; readonly tone: NonNullable<ChipProps['tone']> };
+export type StatusChip = { readonly label: string; readonly tone: NonNullable<ChipProps['tone']> };
 
 const STATUSES: Readonly<Record<JobStatus, StatusChip>> = {
   running: { label: 'Working', tone: 'run' },

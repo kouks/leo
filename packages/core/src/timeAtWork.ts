@@ -6,6 +6,7 @@ const AT_WORK: ReadonlySet<LoggedEvent['type']> = new Set([
   'slot_taken',
   'step_restarted',
   'step_event',
+  'answered',
   'resumed',
 ]);
 
@@ -15,7 +16,8 @@ const AT_WORK: ReadonlySet<LoggedEvent['type']> = new Set([
  */
 export const timeAtWork = (events: readonly LoggedEvent[]): number => {
   const entered = events.findLastIndex(({ type }) => type === 'step_started');
-  const own = events.slice(Math.max(0, entered));
+  // A message changes nothing about whether the step is at work.
+  const own = events.slice(Math.max(0, entered)).filter(({ type }) => type !== 'message');
   return own.reduce((sum, { type, at }, index) => {
     const next = own[index + 1];
     if (next === undefined || next.type === 'step_restarted' || !AT_WORK.has(type)) return sum;

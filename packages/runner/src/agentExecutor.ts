@@ -1,93 +1,67 @@
-import { readdirSync } from 'node:fs';
-
-import {
-  type Options,
-  query as startSession,
-  type SDKMessage,
-  type SDKResultMessage,
-  type SDKUserMessage,
-} from '@anthropic-ai/claude-agent-sdk';
-import { invariant, must } from '@leo/core/assert';
-import type { StepExecutor } from '@leo/core/executor';
+import type { SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
+import { invariant } from '@leo/core/assert';
+import type { StepContext, StepEvent, StepExecutor } from '@leo/core/executor';
 
 import { createActivity } from './agentActivity';
-import { agentEnv, type AgentEnvOptions, refuseApiKey } from './agentEnv';
-import { agentOptions } from './agentOptions';
-import { endOf, tokensOf } from './agentOutcome';
-import { agentTask } from './agentTask';
-import type { WorkspaceOf } from './workspace';
+import { refuseApiKey } from './agentEnv';
+import { endOf, isGone, tokensOf } from './agentOutcome';
+import { createAsking } from './agentPermission';
+import { createPlanWatch } from './agentPlan';
+import { openSession, type SessionOptions } from './agentSession';
+import { createTalk } from './agentTalk';
+import type { Workspace, WorkspaceOf } from './workspace';
 
-type Session = { readonly prompt: AsyncIterable<SDKUserMessage>; readonly options: Options };
+export type AgentExecutorOptions = SessionOptions & { readonly workspaceOf: WorkspaceOf };
 
-export type AgentExecutorOptions = Pick<AgentEnvOptions, 'env'> & {
-  readonly workspaceOf: WorkspaceOf;
-  /** Reads what `claude setup-token` printed. Throws if the owner has not saved it. */
-  readonly readToken: () => string;
-  /** Another Claude Code than the SDK's own. */
-  readonly claudePath?: string | undefined;
-  /** Tests pass a stand-in: a real session uses the owner's subscription. */
-  readonly query?: (session: Session) => AsyncIterable<SDKMessage>;
+type Run = {
+  readonly options: SessionOptions;
+  readonly context: StepContext;
+  readonly workspace: Workspace;
 };
 
-/** An abort controller that follows a signal. */
-const following = (signal: AbortSignal): AbortController => {
-  const controller = new AbortController();
-  const abort = () => {
-    controller.abort();
-  };
-  if (signal.aborted) abort();
-  signal.addEventListener('abort', abort, { once: true });
-  return controller;
-};
-
-/** What the owner's side says in a session. Only the task, as yet. */
-const conversation = (task: string): AsyncIterable<SDKUserMessage> => ({
-  async *[Symbol.asyncIterator]() {
-    yield await Promise.resolve({
-      type: 'user',
-      parent_tool_use_id: null,
-      message: { role: 'user', content: task },
-    });
+const turn = {
+  /** One run of the step's session. Returns false if the session is gone, so there was none. */
+  async *run({ options, context, workspace }: Run): AsyncGenerator<StepEvent, boolean> {
+    const { job, step } = context;
+    const asking = createAsking(job, workspace);
+    const { canUseTool } = asking;
+    const talk = createTalk(context, workspace);
+    const activity = createActivity(workspace);
+    const plan = createPlanWatch();
+    let end: SDKResultMessage | undefined;
+    const opening = { context, workspace, prompt: talk.says, canUseTool };
+    for await (const message of openSession(options, opening)) {
+      yield* plan.heard(message);
+      yield* talk.heard(message);
+      yield* activity.take(message);
+      if (message.type !== 'result') continue;
+      end = message;
+      // Leaving the loop ends the process and whatever the agent left running.
+      if (message.is_error || !talk.hasMore()) break;
+    }
+    yield* activity.rest();
+    invariant(end, 'The agent stopped without an answer');
+    if (job.session !== null && isGone(end)) return false;
+    yield { type: 'usage', session: end.session_id, tokens: tokensOf(end) };
+    const ask = asking.asked();
+    const ending = (): StepEvent => plan.limitAt(end) ?? endOf(end, step.definition.outcomes);
+    yield ask === null ? ending() : { type: 'waiting', ask };
+    return true;
   },
-});
+};
 
 /** Runs an agent step as one Claude session of its own. Throws if `env` has an API key. */
 export const createAgentExecutor = (options: AgentExecutorOptions): StepExecutor => {
-  const { env, readToken, workspaceOf, claudePath, query = startSession } = options;
-  refuseApiKey(env);
+  refuseApiKey(options.env);
 
   return {
     async *run(context) {
-      const { definition: step } = context.step;
-      invariant(step.type === 'agent', `"${step.id}" is not an agent step`);
-      const workspace = await workspaceOf(context.job);
-      const { home, inputs } = workspace;
-      const files = readdirSync(inputs).sort();
-      const session = query({
-        prompt: conversation(agentTask(context, { ...workspace, files })),
-        options: {
-          ...agentOptions(step, workspace),
-          env: agentEnv({ env, token: readToken(), home }),
-          abortController: following(context.signal),
-          ...(claudePath !== undefined && { pathToClaudeCodeExecutable: claudePath }),
-        },
-      });
-      const activity = createActivity(workspace);
-      let result: SDKResultMessage | undefined;
-      for await (const message of session) {
-        if (message.type === 'system' && message.subtype === 'init') {
-          yield { type: 'session', id: message.session_id };
-        }
-        yield* activity.take(message);
-        if (message.type !== 'result') continue;
-        result = message;
-        // Leaving the loop ends the process and whatever the agent left running.
-        break;
-      }
-      yield* activity.rest();
-      const end = must(result, 'The agent stopped without an answer');
-      yield { type: 'usage', tokens: tokensOf(end) };
-      yield endOf(end, step.outcomes);
+      const workspace = await options.workspaceOf(context.job);
+      const isOver = yield* turn.run({ options, context, workspace });
+      if (isOver) return;
+      yield { type: 'output', text: 'Its session is gone, so the step starts over' };
+      const job = { ...context.job, session: null };
+      yield* turn.run({ options, context: { ...context, job }, workspace });
     },
   };
 };

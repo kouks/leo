@@ -3,9 +3,12 @@ import { Fragment } from 'react';
 import { ActivityList } from '@/jobs/ActivityList/ActivityList';
 import { CheckList } from '@/jobs/CheckList/CheckList';
 import { JobChanges } from '@/jobs/JobChanges/JobChanges';
+import { JobControls } from '@/jobs/JobControls/JobControls';
 import { JobFacts } from '@/jobs/JobFacts/JobFacts';
+import { MessageBox } from '@/jobs/MessageBox/MessageBox';
 import { SpecText } from '@/jobs/SpecText/SpecText';
 import { StepRail } from '@/jobs/StepRail/StepRail';
+import { TurnPanel } from '@/jobs/TurnPanel/TurnPanel';
 import { Bar } from '@/layout/Bar/Bar';
 import { Chip } from '@/ui/Chip/Chip';
 import { Tabs } from '@/ui/Tabs/Tabs';
@@ -26,13 +29,8 @@ const metaPart = ({ text, href }: MetaPart, index: number) => (
   </Fragment>
 );
 
-const tabsOf = ({
-  activity,
-  spec,
-  summary,
-  checks,
-}: NonNullable<ReturnType<typeof useJob>['job']>) => [
-  { id: 'activity', label: 'Activity', content: <ActivityList activity={activity} /> },
+const tabsOf = ({ runs, spec, summary, checks }: NonNullable<ReturnType<typeof useJob>['job']>) => [
+  { id: 'activity', label: 'Activity', content: <ActivityList {...runs} /> },
   {
     id: 'spec',
     label: 'Spec',
@@ -51,10 +49,10 @@ export const Job = (props: JobProps) => {
   const { isMissing, back, job } = useJob(props);
   if (isMissing) return <NotFound title="Job not found" />;
   if (job === null) return <Bar title={`Job ${props.id}`} back={back} />;
-  const { name, status, meta, position, steps, facts } = job;
+  const { name, status, meta, position, steps, item, steering, facts } = job;
   return (
     <>
-      <Bar title={name} back={back}>
+      <Bar title={name} back={back} end={<JobControls {...steering} />}>
         <Chip tone={status.tone}>{status.label}</Chip>
         <span className={css.meta}>{meta.map(metaPart)}</span>
       </Bar>
@@ -63,9 +61,11 @@ export const Job = (props: JobProps) => {
       </div>
       <div className={css.body}>
         <div className={css.main}>
+          <TurnPanel item={item} />
           <Tabs label="Job" tabs={tabsOf(job)} />
         </div>
         <div className={css.side}>
+          <MessageBox {...steering} />
           <JobFacts {...facts} />
         </div>
       </div>

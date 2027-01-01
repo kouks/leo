@@ -1,9 +1,11 @@
+import { must } from './assert';
 import type { EventLog } from './eventLog';
 import type { Executors } from './executor';
 import type { Job } from './job';
-import { applyEvent } from './jobState';
+import { applyEvent, jobState } from './jobState';
+import { messagesTo } from './messages';
 import { type RecordEvent, runJob } from './runJob';
-import { createScheduler } from './scheduler';
+import { createScheduler, type Scheduler } from './scheduler';
 import { timeAtWork } from './timeAtWork';
 
 export type JobRunsOptions = {
@@ -14,14 +16,15 @@ export type JobRunsOptions = {
 
 /** The jobs under way in one engine. */
 export type JobRuns = {
-  /** Runs a job in the background, from where it is. */
-  readonly start: (job: Job) => void;
+  /** Runs a job in the background, from where it is, once its last run is over. */
+  readonly start: (jobId: string) => void;
   readonly has: (jobId: string) => boolean;
   /** Cuts a job's step short. Nothing more is recorded of it. */
   readonly abort: (jobId: string) => void;
   /** Writes an event to the log, until the runs are closed. */
   readonly record: RecordEvent;
-  readonly queue: () => readonly string[];
+  /** Who waits for an agent slot, and the way to keep them all waiting. */
+  readonly agents: Pick<Scheduler, 'queue' | 'hold' | 'letGo'>;
   readonly idle: () => Promise<void>;
   /** Cuts every step short, and resolves once they have ended. */
   readonly close: () => Promise<void>;
@@ -29,45 +32,86 @@ export type JobRuns = {
 
 type Run = { readonly stopping: AbortController; readonly ended: Promise<unknown> };
 
-/** Writes events to the log until the signal aborts. */
-const recordTo =
-  (log: EventLog, signal: AbortSignal): RecordEvent =>
-  (job, event) => {
-    // A step that was cut short has not ended: it runs again once the job carries on.
-    signal.throwIfAborted();
-    // Checked first: an event that cannot happen would make the job's log unreadable.
-    const after = applyEvent(job, event);
-    log.append(event);
-    return after;
+/** Writes events to the log, each on top of everything that happened to its job before. */
+const createRecorder = (log: EventLog) => {
+  /** The running jobs, so that the log is not read again for each of their events. */
+  const running = new Map<string, Job>();
+  const jobBefore = (jobId: string): Job | undefined => {
+    const known = running.get(jobId);
+    if (known !== undefined) return known;
+    const events = log.eventsOf(jobId);
+    return events.length === 0 ? undefined : jobState(events);
   };
+  return {
+    jobOf: (jobId: string): Job => must(jobBefore(jobId), `There is no job ${jobId}`),
+    recordUntil:
+      (signal: AbortSignal): RecordEvent =>
+      (event) => {
+        // A step that was cut short has not ended: it runs again once the job carries on.
+        signal.throwIfAborted();
+        // Checked first: an event that cannot happen would make the job's log unreadable.
+        const after = applyEvent(jobBefore(event.jobId), event);
+        log.append(event);
+        if (after.status === 'running') running.set(after.id, after);
+        else running.delete(after.id);
+        return after;
+      },
+  };
+};
+
+/** What a run reads of its job's log. */
+const readingsOf = (log: EventLog, jobId: string) => ({
+  timeAtWork: () => timeAtWork(log.eventsOf(jobId)),
+  listen: () => messagesTo(log, jobId),
+});
+
+const runAfter = async (
+  before: Promise<unknown> | undefined,
+  signal: AbortSignal,
+  run: () => Promise<void>,
+): Promise<void> => {
+  await before;
+  try {
+    signal.throwIfAborted();
+    await run();
+  } catch (error) {
+    if (!signal.aborted) throw error;
+  }
+};
 
 export const createJobRuns = ({ log, executors, agentSlots = 3 }: JobRunsOptions): JobRuns => {
+  const { jobOf, recordUntil } = createRecorder(log);
   const scheduler = createScheduler(agentSlots);
   const runs = new Map<string, Run>();
   const closing = new AbortController();
-  const timeOf = (jobId: string) => timeAtWork(log.eventsOf(jobId));
   const idle = async (): Promise<void> => {
     while (runs.size > 0) await Promise.all([...runs.values()].map(({ ended }) => ended));
   };
 
   return {
-    start: (job) => {
+    start: (jobId) => {
       const stopping = new AbortController();
       const signal = AbortSignal.any([closing.signal, stopping.signal]);
-      const record = recordTo(log, signal);
-      const ended = runJob(job, { executors, record, scheduler, signal, timeAtWork: timeOf })
-        .catch((error: unknown) => {
-          if (!signal.aborted) throw error;
-        })
-        .finally(() => runs.delete(job.id));
-      runs.set(job.id, { stopping, ended });
+      const options = {
+        ...{ executors, scheduler, signal },
+        ...readingsOf(log, jobId),
+        record: recordUntil(signal),
+      };
+      // A step that asks the owner may still be ending when they answer.
+      const before = runs.get(jobId)?.ended;
+      // The owner may have said something in the meantime.
+      const run = () => runJob(jobOf(jobId), options);
+      const ended = runAfter(before, signal, run).finally(() => {
+        if (runs.get(jobId)?.ended === ended) runs.delete(jobId);
+      });
+      runs.set(jobId, { stopping, ended });
     },
     has: (jobId) => runs.has(jobId),
     abort: (jobId) => {
       runs.get(jobId)?.stopping.abort();
     },
-    record: recordTo(log, closing.signal),
-    queue: scheduler.queue,
+    record: recordUntil(closing.signal),
+    agents: scheduler,
     idle,
     close: () => {
       closing.abort();

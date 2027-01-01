@@ -2,7 +2,7 @@ import { once } from 'node:events';
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { connect, Socket } from 'node:net';
 
-import type { StreamMessage } from '@leo/core/api';
+import type { JobDetail, StreamMessage } from '@leo/core/api';
 import { FAKE_SCENARIOS } from '@leo/core/fakeScenarios';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -69,16 +69,19 @@ it('sends a message for each event as it happens', async () => {
 
   const received = await upTo(lastSeq());
   expect(received.map(({ id }) => id)).toEqual(seqs());
-  const { summary, activity } = await api.get<{ summary: unknown; activity: unknown[] }>(
-    '/api/jobs/1',
-  );
+  const { summary, activity, item, controls } = await api.get<JobDetail>('/api/jobs/1');
   expect(received.at(-1)?.message).toEqual({
     type: 'job',
     job: summary,
     activity: activity[0],
     spec: null,
     checks: null,
+    item,
+    controls,
+    plan: null,
   });
+  expect(item?.ask.prompt).toBe('Approve this change?');
+  expect(received.at(-2)?.message.item).toBeNull();
   expect(received.map(({ message }) => message.job.currentStep).slice(0, 4)).toEqual([
     null,
     'spec',
@@ -126,7 +129,7 @@ it('sends nothing old to a client that never was connected', async () => {
 
 it('lets go of a client that does not read, and serves the others', async () => {
   const id = await api.run({ spec: [null] });
-  api.log.append({ jobId: id, type: 'resumed' });
+  api.log.append({ jobId: id, type: 'answered', answer: { choice: 'Yes' } });
   const other = await listen();
   const { hostname, port } = new URL(api.link);
   const stuck = connect(Number(port), hostname);

@@ -1,8 +1,9 @@
 import type { FinishedJobs, JobMessage, JobSummary } from '@leo/core/api';
 import type { EventLog, LoggedEvent } from '@leo/core/eventLog';
+import type { PlanUsage } from '@leo/core/executor';
 import { isOver } from '@leo/core/jobState';
 
-import { messageOf, messagesOf } from './jobMessages';
+import { messageOf, messagesOf, planIn } from './jobMessages';
 import { summaryOf } from './jobSummary';
 import { advance, type Progress } from './progress';
 
@@ -14,6 +15,8 @@ export type JobBoard = {
   readonly finished: (before: number) => FinishedJobs;
   /** Calls back with a message for each event from now on, and returns the way to stop. */
   readonly subscribe: (listener: (message: JobMessage) => void) => () => void;
+  /** What the last agent was told of the owner's plan. Null once that is out of date. */
+  readonly plan: () => PlanUsage | null;
   /** The `seq` of the last event so far. */
   readonly lastSeq: () => number;
   /** The messages for the events after `seq`, in order. */
@@ -31,12 +34,14 @@ const messagesSince = (log: EventLog, seq: number): readonly JobMessage[] =>
 export const createJobBoard = (log: EventLog): JobBoard => {
   const jobs = new Map<string, Progress>();
   const listeners = new Set<(message: JobMessage) => void>();
+  let plan: PlanUsage | null = null;
   let lastSeq = 0;
   const follow = (event: LoggedEvent): void => {
     const before = jobs.get(event.jobId);
     const after = advance(before, event);
     jobs.set(event.jobId, after);
     lastSeq = event.seq;
+    plan = planIn(event) ?? plan;
     if (listeners.size === 0) return;
     const message = messageOf(before, after, event);
     for (const listener of listeners) listener(message);
@@ -61,6 +66,7 @@ export const createJobBoard = (log: EventLog): JobBoard => {
         listeners.delete(listener);
       };
     },
+    plan: () => (plan !== null && Date.parse(plan.resetsAt) > Date.now() ? plan : null),
     lastSeq: () => lastSeq,
     since: (seq) => messagesSince(log, seq),
   };

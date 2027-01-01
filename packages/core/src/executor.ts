@@ -1,3 +1,4 @@
+import type { Ask } from './ask';
 import type { Job } from './job';
 import type { Step, StepRevision } from './step';
 
@@ -9,15 +10,31 @@ export type StepContext = {
   /** What the step before had to say, such as why it sent the job back. */
   readonly note: string | null;
   readonly signal: AbortSignal;
+  /** What the owner says while the step runs. What they said before is in `job.messages`. */
+  readonly messages: AsyncIterable<string>;
+};
+
+/** What is known of the owner's Claude plan, as an agent was told. */
+export type PlanUsage = {
+  /** The share of its limit that was used, from 0 to 1. Null when nobody said. */
+  readonly used: number | null;
+  /** When the limit resets, as an ISO time. */
+  readonly resetsAt: string;
+  /** Whether nothing is left until then. */
+  readonly isReached: boolean;
 };
 
 /** What a step says while it works. */
 export type StepReport =
   | { readonly type: 'output'; readonly text: string; readonly code?: string }
-  /** The Claude session an agent step runs in. */
+  /** The Claude session an agent step runs in, each time it speaks for the first time in a run. */
   | { readonly type: 'session'; readonly id: string }
-  /** What the session used, once it is over. */
-  | { readonly type: 'usage'; readonly tokens: number };
+  /** The agent has read the next so many of the owner's messages. */
+  | { readonly type: 'read'; readonly messages: number }
+  /** What an agent was told of the owner's Claude plan. */
+  | { readonly type: 'plan'; readonly usage: PlanUsage }
+  /** What a session has used so far, over all of its runs. */
+  | { readonly type: 'usage'; readonly session: string; readonly tokens: number };
 
 /** What became of one command of a script step. */
 export type CheckResult = {
@@ -30,11 +47,13 @@ export type CheckResult = {
   readonly output: string;
 };
 
-/** A run is over at its first `ended` or `waiting`. */
+/** A run is over at its first `ended`, `waiting` or `limited`. */
 export type StepEvent =
   | StepReport
-  /** The step needs the owner. It is run again once the job carries on. */
-  | { readonly type: 'waiting' }
+  /** The step needs the owner. It is run again once they answer, with what they said in `job.answer`. */
+  | { readonly type: 'waiting'; readonly ask: Ask }
+  /** The owner's plan has no more to give before `until`, an ISO time. The step is run again then. */
+  | { readonly type: 'limited'; readonly until: string }
   | {
       readonly type: 'ended';
       readonly outcome: string;
