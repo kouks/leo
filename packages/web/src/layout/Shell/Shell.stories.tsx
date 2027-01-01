@@ -1,7 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
-import { LinkButton } from '@/ui/LinkButton/LinkButton';
-
 import { Bar } from '../Bar/Bar';
 import { Shell } from './Shell';
 
@@ -10,16 +8,7 @@ const meta = {
   component: Shell,
   args: {
     current: 'dashboard',
-    children: (
-      <Bar
-        title="Dashboard"
-        end={
-          <LinkButton href="#new" icon="plus" variant="primary">
-            New job
-          </LinkButton>
-        }
-      />
-    ),
+    children: <Bar title="Dashboard" />,
   },
   parameters: { layout: 'fullscreen' },
 } satisfies Meta<typeof Shell>;

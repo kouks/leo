@@ -5,6 +5,7 @@ import type { StepSummary } from '@leo/core/api';
 import { must } from '@leo/core/assert';
 
 import type { Run } from '../activityParts';
+import { checksLine } from '../checkResult';
 import { clock } from '../clock';
 import { type StatusChip, statusOf } from '../jobStatus';
 import type { StepRunProps } from './StepRun';
@@ -17,8 +18,9 @@ const chipOf = (ending: Activity | null, job: StepRunProps['job']): StatusChip =
 
 /** What the run handed over, or else the last thing it did. Its start and its end say nothing new. */
 const saidOf = ({ lines, ending }: Run): Pick<Activity, 'text' | 'code'> | null => {
-  const note = ending?.end?.note ?? null;
+  const { note = null, checks = [] } = ending?.end ?? {};
   if (note !== null) return { text: note };
+  if (checks.length > 0) return { text: checksLine(checks) };
   return lines.slice(0, -1).find((line) => line !== ending && !line.isFromOwner) ?? null;
 };
 
@@ -34,7 +36,7 @@ const timeOf = ({ lines, ending }: Run, { status, updatedAt }: StepRunProps['job
 /** The end of a run with all it had to say, which the header may have no room for. */
 const wholeText = ({ text, end }: Activity): string => (end?.note ? `${text}: ${end.note}` : text);
 
-/** What a run made is only put on the page, and loaded, once the owner opens the run. */
+/** What a run made is only put on the page, and loaded, once the owner opens it. */
 const useHasOpened = (isOpen: boolean): boolean => {
   const [hasOpened, setHasOpened] = useState(isOpen);
   if (isOpen && !hasOpened) setHasOpened(true);
@@ -65,17 +67,17 @@ const resultOf = ({ run, job }: StepRunProps, stepOf: (key: string) => StepSumma
 };
 
 /** What the open run has above its lines: what it made, or else a way to talk to its agent. */
-const bodyOf = ({ run, job, controls }: StepRunProps, name: string) => {
+const bodyOf = ({ run, job, message }: StepRunProps, name: string) => {
   const { ending } = run;
   if (ending !== null) return { made: { jobId: job.id, ending }, message: null };
-  const isHeard = controls?.message === null;
-  return { made: null, message: isHeard ? { jobId: job.id, controls, to: name } : null };
+  const isHeard = message?.controls.message === null;
+  return { made: null, message: isHeard ? { ...message, jobId: job.id, to: name } : null };
 };
 
 export const useStepRun = (props: StepRunProps) => {
   const { run, steps, job, seen, unread = [], isOpen } = props;
   const id = useId();
-  const hasOpened = useHasOpened(isOpen);
+  const hasOpened = useHasOpened(isOpen && run.ending !== null);
   const ids = { gist: `${id}-gist`, time: `${id}-time` };
   const stepOf = (wanted: string) =>
     must(

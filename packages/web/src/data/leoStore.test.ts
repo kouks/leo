@@ -86,12 +86,11 @@ describe('a message', () => {
     await connect();
     const asked = leo.asked.length;
     const before = { job: store.get().jobs?.[1], activity: detail().activity };
-    const spec = [{ kind: 'text', text: 'Export it.' }] as const;
-    leo.send(messageOf({ currentStep: 'checks', seq: 20 }, { spec }));
+    leo.send(messageOf({ currentStep: 'checks', seq: 20 }, { unread: [3] }));
 
     expect(store.get().jobs?.[0]?.currentStep).toBe('checks');
     expect(store.get().jobs?.[1]).toBe(before.job);
-    expect(detail()).toMatchObject({ summary: { currentStep: 'checks' }, spec });
+    expect(detail()).toMatchObject({ summary: { currentStep: 'checks' }, unread: [3] });
     expect(detail().activity).toBe(before.activity);
     const own = detail();
     leo.send(messageOf({ id: '12', seq: 21 }));

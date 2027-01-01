@@ -17,7 +17,7 @@ export type ActivityListProps = Omit<StepRunProps, 'run' | 'seen' | 'isOpen' | '
 export const ActivityList = (props: ActivityListProps) => {
   const { parts, seen, shared } = useActivityList(props);
   return (
-    <ol className={css.root}>
+    <ol className={css.root} aria-label="Activity">
       {parts.map((part) => (
         <li key={part.id} className={part.isNew ? css.newItem : css.item}>
           {part.run === undefined ? (

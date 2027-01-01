@@ -5,13 +5,7 @@ import { userEvent } from 'storybook/test';
 
 import type { Activity } from '@leo/core/activity';
 
-import {
-  activityOf,
-  FAILED_RUN,
-  SENT_BACK_RUN,
-  SPEC_RUN,
-  WORKING_RUN,
-} from '@/data/activityFixture';
+import { activityOf, SENT_BACK_RUN, WORKING_RUN } from '@/data/activityFixture';
 import { CONTROLS } from '@/data/controlsFixture';
 import { fixtureStore, jobOf, TEMPLATE } from '@/data/leoFixture';
 import { LOGIN, LOGIN_DIFFS, LOGIN_UNREAD } from '@/data/loginFixture';
@@ -43,7 +37,7 @@ const meta = {
   title: 'Jobs/StepRun',
   component: StepRun,
   args: {
-    run: runOf(activityOf([SPEC_RUN])),
+    run: loginRunOf('spec'),
     steps: TEMPLATE.steps,
     job: jobOf(),
     seen: Infinity,
@@ -63,7 +57,7 @@ export const Working: Story = { args: { run: runOf(activityOf([WORKING_RUN])), i
 export const WithMessage: Story = {
   args: {
     run: loginRunOf('review'),
-    controls: CONTROLS.running,
+    message: { controls: CONTROLS.running, text: '', onTextChange: () => undefined },
     unread: LOGIN_UNREAD,
     isOpen: true,
   },
@@ -90,10 +84,6 @@ export const FailedChecks: Story = {
 
 /** A review that asks for changes. */
 export const SentBack: Story = { args: { run: runOf(activityOf([SENT_BACK_RUN])) } };
-
-export const FailedCheck: Story = {
-  args: { run: runOf(activityOf([FAILED_RUN])), isOpen: true },
-};
 
 export const WaitingForYou: Story = {
   args: {

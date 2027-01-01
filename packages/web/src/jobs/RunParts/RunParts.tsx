@@ -28,7 +28,7 @@ export const RunParts = (props: RunPartsProps) => {
     <>
       {spec !== undefined && part('Spec', <SpecText spec={spec} />)}
       {hasChanges && part('Changes', <FileRows diff={diff} />)}
-      {checks !== undefined && part('Checks', <CheckList checks={checks} isOpen />)}
+      {checks !== undefined && part('Checks', <CheckList checks={checks} />)}
     </>
   );
 };

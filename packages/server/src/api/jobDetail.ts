@@ -23,8 +23,6 @@ export const detailOf = (events: readonly LoggedEvent[]): JobDetail => {
     unread,
     steps: stepsOf(started.template),
     activity: messages.flatMap(({ activity }) => activity ?? []).reverse(),
-    spec: messages.findLast(({ spec }) => spec !== null)?.spec ?? null,
-    checks: messages.findLast(({ checks }) => checks !== null)?.checks ?? [],
     inputs: inputsOf(started),
   };
 };

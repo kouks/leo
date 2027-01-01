@@ -69,7 +69,7 @@ it('opens what the owner opened, and shuts what they shut', () => {
 it('has in each run what it made, and the message box in the one at work', () => {
   const items = show(LOGIN, {
     opened: LOGIN_OPENED,
-    controls: CONTROLS.running,
+    message: { controls: CONTROLS.running, text: '', onTextChange: vi.fn() },
     unread: LOGIN_UNREAD,
   }).map((item) => within(item));
   const headings = items.map((item) =>

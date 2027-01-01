@@ -4,7 +4,7 @@ import type { Activity } from '@leo/core/activity';
 
 import { activityOf, SENT_BACK_TWICE, SPEC_RUN, WORKING_RUN } from '@/data/activityFixture';
 
-import { partsOf } from './activityParts';
+import { partsOf, runCounts } from './activityParts';
 
 /** Each part in a line: a run with its round and how many lines it has, or the words of a line. */
 const outline = (activity: readonly Activity[]) =>
@@ -44,4 +44,9 @@ it('names a run after its first line, so a new line makes no other run of it', (
   expect(idsOf(whole)).toEqual([5, 1]);
   expect(idsOf(whole.slice(1))).toEqual([5, 1]);
   expect(partsOf([])).toEqual([]);
+});
+
+it('counts how often each step ran', () => {
+  expect(runCounts(SENT_BACK_TWICE)).toEqual({ build: 3, checks: 2, review: 1 });
+  expect(runCounts(activityOf(['Stopped by you']))).toEqual({});
 });

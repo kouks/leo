@@ -76,10 +76,8 @@ export const detailOf = (changes: Partial<JobDetail> = {}): JobDetail => ({
     ...activityOf([SPEC_RUN]),
   ],
   unread: [],
-  spec: null,
   item: null,
   controls: CONTROLS.running,
-  checks: [],
   inputs: [
     ticketOf('LIN-482'),
     {
@@ -100,8 +98,6 @@ export const messageOf = (
   job: jobOf(job),
   activity: null,
   unread: [],
-  spec: null,
-  checks: null,
   item: null,
   controls: CONTROLS.running,
   plan: null,

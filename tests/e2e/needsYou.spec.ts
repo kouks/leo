@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import { activityOf, runOf } from './activityTab';
+import { activityOf, cardOf, runOf } from './activity';
 import { expectAccessible, test } from './leoTest';
 
 test.use({ leoArgs: ['--fake'] });
@@ -60,6 +60,25 @@ test('an answer is on its way as soon as its owner leaves', async ({ leo, owners
   await expect(runOf(page, 'Build round 2 Working').lines.last()).toContainText('Started');
 });
 
+test('a change is approved, with all that it is in sight', async ({ leo, ownersPage: page }) => {
+  await page.goto(new URL('/jobs/6', leo.link).href);
+  await expect(panel(page)).toContainText('Let people choose a light, dark or system theme');
+  await expect(panel(page)).toContainText('212 tests, lint and types passed');
+  const files = panel(page).getByRole('list', { name: 'Changed files' }).getByRole('button');
+  await expect(files).toHaveText([/^src\/auth\/session\.ts/, /^src\/settings\/theme\.tsx/]);
+  const changeIn = (name: string) => panel(page).getByRole('region', { name });
+  await expect(changeIn('src/auth/session.ts')).toContainText('isReady: true');
+  await files.nth(1).click();
+  await expect(changeIn('src/settings/theme.tsx')).toContainText('isReady: true');
+  await expect(cardOf(page, 'Your review')).toHaveAttribute('aria-current', 'step');
+  await expectAccessible(page);
+
+  await panel(page).getByRole('button', { name: 'Approve', exact: true }).click();
+  await expectShut(page);
+  await expect(runOf(page, 'Your review Approved').header).toBeVisible({ timeout: 10_000 });
+  await expect(cardOf(page, 'Your review')).not.toHaveAttribute('aria-current');
+});
+
 test('another tab that answers first shuts this one', async ({ leo, ownersPage: page }) => {
   const address = new URL('/jobs/11', leo.link).href;
   const other = await page.context().newPage();
@@ -72,5 +91,5 @@ test('another tab that answers first shuts this one', async ({ leo, ownersPage: 
   await other.close({ runBeforeUnload: true });
   await expectShut(page);
   await expect(status(page, 'Working')).toBeVisible();
-  await expect(page.getByRole('tabpanel')).toContainText('You: Ask in the dialog');
+  await expect(activityOf(page)).toContainText('You: Ask in the dialog');
 });

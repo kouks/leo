@@ -1,7 +1,6 @@
 import { Button } from 'react-aria-components';
 
 import type { JobSummary, StepSummary } from '@leo/core/api';
-import type { ControlProblems } from '@leo/core/controls';
 
 import { Chip } from '@/ui/Chip/Chip';
 import { Fold } from '@/ui/Fold/Fold';
@@ -11,7 +10,7 @@ import { KindBadge } from '@/ui/KindBadge/KindBadge';
 import { ActivityLine } from '../ActivityLine/ActivityLine';
 import type { Run } from '../activityParts';
 import { LineCounts } from '../LineCounts/LineCounts';
-import { MessageBox } from '../MessageBox/MessageBox';
+import { MessageBox, type MessageBoxProps } from '../MessageBox/MessageBox';
 import { RunParts } from '../RunParts/RunParts';
 import * as css from './StepRun.css';
 import { useStepRun } from './StepRun.hooks';
@@ -22,8 +21,8 @@ export type StepRunProps = {
   readonly steps: readonly StepSummary[];
   /** How the job is doing. So is a run that has not ended. */
   readonly job: Pick<JobSummary, 'id' | 'status' | 'waitingOn' | 'updatedAt'>;
-  /** What the owner can do to the job. With them, the run at work takes a message. */
-  readonly controls?: ControlProblems;
+  /** What the owner says to the run at work, as long as it hears them. */
+  readonly message?: Pick<MessageBoxProps, 'controls' | 'text' | 'onTextChange'>;
   /** The lines with what the owner said that no agent has read yet, by their `seq`. */
   readonly unread?: readonly number[];
   /** The newest line that was there when the list opened. Later ones move in. */

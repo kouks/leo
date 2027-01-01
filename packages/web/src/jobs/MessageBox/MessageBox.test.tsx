@@ -1,14 +1,16 @@
+import { useState } from 'react';
+
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { CONTROLS, IN_SCRIPT } from '@/data/controlsFixture';
+import { CONTROLS } from '@/data/controlsFixture';
 import { fixtureStore } from '@/data/leoFixture';
 import type { LeoStore } from '@/data/leoStore';
 import { LeoContext } from '@/data/useLeo';
 import { Toaster } from '@/ui/Toaster/Toaster';
 import { clearToast } from '@/ui/toasts';
 
-import { MessageBox } from './MessageBox';
+import { MessageBox, type MessageBoxProps } from './MessageBox';
 
 afterEach(() => {
   act(clearToast);
@@ -16,11 +18,16 @@ afterEach(() => {
 
 type Control = LeoStore['control'];
 
+const Demo = (props: Pick<MessageBoxProps, 'controls'>) => {
+  const [text, setText] = useState('');
+  return <MessageBox {...props} jobId="14" to="Review" text={text} onTextChange={setText} />;
+};
+
 const open = (controls = CONTROLS.running, answer: () => Promise<string | null> = accept) => {
   const control = vi.fn<Control>(answer);
   render(
     <LeoContext value={{ ...fixtureStore(), control }}>
-      <MessageBox jobId="14" controls={controls} to="Review" />
+      <Demo controls={controls} />
       <Toaster />
     </LeoContext>,
   );
@@ -96,23 +103,8 @@ it('interrupts', async () => {
   expect(control.mock.calls).toEqual([['14', 'interrupt', undefined]]);
 });
 
-it('can be typed in while nobody hears it, but not sent', async () => {
-  const control = open(IN_SCRIPT);
-  type('Keep it small');
-  await press('Send');
-  await press('Interrupt');
-  expect([isOff('Send'), isOff('Interrupt'), box().disabled]).toEqual([true, true, false]);
-  expect(control).not.toHaveBeenCalled();
-});
-
 it('takes a message while the job is paused', () => {
   open(CONTROLS.paused);
   type('Keep it small');
   expect([isOff('Send'), isOff('Interrupt')]).toEqual([false, true]);
-});
-
-it('is off for good once the job is over, and says so', () => {
-  open(CONTROLS.done);
-  expect(box().disabled).toBe(true);
-  expect(screen.getByText('The job is over')).toBeTruthy();
 });

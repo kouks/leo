@@ -2,7 +2,7 @@ import type { JobDiff, Spec } from '@leo/core/api';
 
 import { partsOf } from '@/jobs/activityParts';
 
-import { activityOf, type Tale } from './activityFixture';
+import { activityOf, on, type Tale } from './activityFixture';
 import { countOf, FAILED, fileOf, PASSED } from './changesFixture';
 
 /** A job with all that its runs made, for stories and tests: its checks sent it back once. */
@@ -65,8 +65,6 @@ const SECOND: JobDiff = {
   isCut: false,
 };
 
-const on = (outcome: string, to: string) => ({ outcome, to, isBack: false, note: null });
-
 export const LOGIN_SPEC_RUN: Tale = {
   run: ['spec', 1],
   said: [['Read the ticket and 2 pages']],
@@ -88,7 +86,7 @@ const COMMANDS: Tale['said'] = [
   ['Running', 'npm run typecheck'],
 ];
 
-export const LOGIN = activityOf([
+const TALES: readonly Tale[] = [
   LOGIN_SPEC_RUN,
   buildRun(1, FIRST),
   {
@@ -106,10 +104,7 @@ export const LOGIN = activityOf([
   {
     run: ['checks', 2],
     said: COMMANDS,
-    end: [
-      'Passed',
-      { ...on('pass', 'review'), note: '212 tests, lint and types passed', checks: PASSED },
-    ],
+    end: ['Passed', { ...on('pass', 'review'), checks: PASSED }],
   },
   {
     run: ['review', 1],
@@ -119,7 +114,12 @@ export const LOGIN = activityOf([
       ['You: Check that a successful sign-in does not count as an attempt'],
     ],
   },
-]);
+];
+
+/** All that the job did, and what happened to it since. */
+export const loginActivity = (...since: readonly string[]) => activityOf([...TALES, ...since]);
+
+export const LOGIN = loginActivity();
 
 /** Its runs, newest first. */
 const [, , build2, checks1, build1, spec] = partsOf(LOGIN).filter((part) => 'lines' in part);

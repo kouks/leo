@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import { activityOf } from './activityTab';
+import { activityOf, expectSpec } from './activity';
 import { serveLeo } from './leoProcess';
 import { test } from './leoTest';
 import { leoEnv, startJobWith, status } from './realJob';
@@ -24,8 +24,7 @@ const expectFinished = async (page: Page) => {
   await expect(status(page, 'Done')).toBeVisible({ timeout: 40_000 });
   await expect(usage(page, 1)).toBeVisible();
   await expect(activityOf(page)).toContainText('Resumed');
-  await page.getByRole('tab', { name: 'Spec' }).click();
-  await expect(page.getByRole('tabpanel')).toContainText('After a break, make sum add.');
+  await expectSpec(page, 'After a break, make sum add.');
 };
 
 test('a job waits for the usage limit to reset', async ({ home, ownersPage: page }) => {

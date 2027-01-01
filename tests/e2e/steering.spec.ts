@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import { activityOf, runOf } from './activityTab';
+import { activityOf, expectSpec, runOf } from './activity';
 import { serveLeo } from './leoProcess';
 import { test } from './leoTest';
 import { getter, leoEnv, poster, startJobWith, startLongJob, status } from './realJob';
@@ -23,7 +23,7 @@ test('a job that is stopped ends its agent', async ({ home, ownersPage: page }) 
 
 /** Says something to the agent of the job on screen. */
 const say = async (page: Page, text: string) => {
-  const box = page.getByRole('textbox', { name: 'Message the agent' });
+  const box = page.getByRole('textbox', { name: 'Message Spec' });
   await box.fill(text);
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(box).toHaveValue('');
@@ -38,8 +38,7 @@ test('an agent hears its owner while it works', async ({ home, leo, ownersPage: 
   // It was not stopped for this: the same agent goes on, and does what it was told.
   await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
   expect(isAtWork()).toBe(false);
-  await page.getByRole('tab', { name: 'Spec' }).click();
-  await expect(page.getByRole('tabpanel')).toContainText('Make sum add. Also: Floats are fine.');
+  await expectSpec(page, 'Make sum add. Also: Floats are fine.');
 
   const late = await poster(page, leo.link)('/api/jobs/1/message', { text: 'One more thing' });
   expect(late.status()).toBe(409);
@@ -63,10 +62,9 @@ test('a message that no agent has read survives a restart', async ({ home, leo, 
   await page.goto(new URL('/jobs/1', next.link).href);
   await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
   expect(await getter(page, next.link)('/api/jobs/1')).toMatchObject({ unread: [] });
-  await expect(page.getByRole('tabpanel')).toContainText('You: Floats are fine');
-  await page.getByRole('tab', { name: 'Spec' }).click();
-  const spec = 'After a break, make sum add. Also: Floats are fine.';
-  await expect(page.getByRole('tabpanel')).toContainText(spec);
+  await expectSpec(page, 'After a break, make sum add. Also: Floats are fine.');
+  await expect(activityOf(page)).toContainText('You: Floats are fine');
+  await expect(activityOf(page)).not.toContainText('not read yet');
   await next.stop();
 });
 
@@ -87,11 +85,9 @@ test('an interrupted job waits for its owner, over a restart too', async ({ home
   await page.goto(new URL('/jobs/1', next.link).href);
   await expect(status(page, 'Paused')).toBeVisible();
   const { lines } = runOf(page, 'Spec Paused');
-  await expect(lines.first()).toContainText('You: Floats are fine');
+  await expect(lines.first()).toContainText('You: Floats are fine · not read yet');
   await page.getByRole('button', { name: 'Resume' }).click();
   await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('tab', { name: 'Spec' }).click();
-  const spec = 'After a break, make sum add. Also: Floats are fine.';
-  await expect(page.getByRole('tabpanel')).toContainText(spec);
+  await expectSpec(page, 'After a break, make sum add. Also: Floats are fine.');
   await next.stop();
 });

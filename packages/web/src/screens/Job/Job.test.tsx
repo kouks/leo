@@ -2,14 +2,18 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Activity } from '@leo/core/activity';
-import type { JobSummary } from '@leo/core/api';
+import type { JobDetail, JobSummary } from '@leo/core/api';
+import { must } from '@leo/core/assert';
 
-import { FAILED, LIMITER } from '@/data/changesFixture';
+import { itemOf } from '@/data/askFixture';
+import { LIMITER } from '@/data/changesFixture';
 import { CONTROLS } from '@/data/controlsFixture';
-import { detailOf, fixtureStore, jobOf, messageOf, SPEC } from '@/data/leoFixture';
+import { detailOf, fixtureStore, jobOf, messageOf } from '@/data/leoFixture';
 import { type Answers, stubLeo } from '@/data/leoServerFixture';
 import type { LeoState } from '@/data/leoState';
 import { createLeoStore, type LeoStore } from '@/data/leoStore';
+import { LOGIN, LOGIN_UNREAD } from '@/data/loginFixture';
+import { THEME_ASK, THEME_DIFF, THEME_WAITING } from '@/data/themeFixture';
 import { LeoContext } from '@/data/useLeo';
 
 import { Job } from './Job';
@@ -35,14 +39,13 @@ const header = () =>
   screen
     .getByRole('heading', { level: 1 })
     .parentElement?.textContent.replace(/(Pause|Resume)Stop$/, '');
-const run = (name: string) => within(screen.getByRole('tabpanel')).getByRole('button', { name });
+const activity = () => within(screen.getByRole('list', { name: 'Activity' }));
+const run = (name: string) => activity().getByRole('button', { name });
 const isOpen = (name: string) => run(name).ariaExpanded === 'true';
 /** The line of a run that has this. */
 const lineWith = (text: string) => screen.getByText(text, { selector: 'ol ol *' }).closest('li');
-const choose = (name: string) => {
-  fireEvent.click(screen.getByRole('tab', { name }));
-  return screen.getByRole('tabpanel', { name }).textContent;
-};
+/** The steps, each with all that its card says. */
+const cards = () => within(screen.getByRole('group', { name: 'Steps' })).getAllByRole('listitem');
 
 describe('the header', () => {
   it.each<[Partial<JobSummary>, string]>([
@@ -85,8 +88,8 @@ it('steers the job as far as the server lets it', async () => {
   const control = vi.fn(() => Promise.resolve(null));
   const detail = detailOf({ controls: CONTROLS.paused });
   inLeo({ ...fixtureStore({ details: { '14': detail } }), control });
-  const aside = screen.getByRole('textbox', { name: 'Message the agent' });
-  fireEvent.change(aside, { target: { value: 'Smaller' } });
+  const box = screen.getByRole('textbox', { name: 'Message Build' });
+  fireEvent.change(box, { target: { value: 'Smaller' } });
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await Promise.resolve();
@@ -98,34 +101,64 @@ it('steers the job as far as the server lets it', async () => {
   ]);
 });
 
-it('marks the step the job is in', () => {
-  open(detailOf());
-  const current = screen.getAllByRole('listitem').filter((item) => item.ariaCurrent === 'step');
-  expect(current.map(({ textContent }) => textContent)).toEqual(['Build, working']);
+const ofLogin = () =>
+  detailOf({ activity: LOGIN, unread: LOGIN_UNREAD, summary: jobOf({ currentStep: 'review' }) });
+const nameOf = ({ textContent }: HTMLElement) => /Spec|Build|Checks|Review/.exec(textContent)?.[0];
+
+it('has a card per step, with where the job is and how often each step ran', () => {
+  open(ofLogin());
+  expect(cards()).toHaveLength(8);
+  expect(cards().flatMap((card) => (card.ariaCurrent ? nameOf(card) : []))).toEqual(['Review']);
+  const twice = cards().filter(({ textContent }) => textContent.includes('2×'));
+  expect(twice.map(nameOf)).toEqual(['Build', 'Checks']);
 });
 
-it('has the activity open, and in it the run that is at work', () => {
-  open(detailOf());
-  expect(isOpen('Build Working')).toBe(true);
-  expect(isOpen('Spec Done')).toBe(false);
+it('lights the card of the step whose run the pointer is on', () => {
+  open(ofLogin());
+  const lit = () => cards().flatMap((card) => (card.className.includes('lit') ? nameOf(card) : []));
+  fireEvent.pointerEnter(run('Spec Done'));
+  expect(lit()).toEqual(['Spec']);
+  fireEvent.pointerEnter(run('Build round 2 Done'));
+  fireEvent.blur(run('Spec Done'));
+  expect(lit()).toEqual(['Build']);
+  fireEvent.pointerLeave(run('Build round 2 Done'));
+  expect(lit()).toEqual([]);
 });
 
-it('shows the spec, and says what is not there yet', () => {
-  open(detailOf({ spec: SPEC }));
-  expect(choose('Spec')).toContain('Export the current table view as CSV.');
-  const spec = within(screen.getByRole('tabpanel', { name: 'Spec' }));
-  expect(spec.getByRole('heading', { level: 3 }).textContent).toBe('Done when');
-  const [first, ...others] = spec.getAllByRole('listitem');
-  expect(first?.textContent).toBe('toCsv(rows) streams large exports');
-  expect(first?.querySelector('code')?.textContent).toBe('toCsv(rows)');
-  expect(others).toHaveLength(1);
-  expect(choose('Diff')).toBe('No changes yet');
-  expect(choose('Checks')).toBe('Not run yet');
+it('has the run that is at work open, with what its agent has not read', () => {
+  open(ofLogin());
+  expect([isOpen('Review Working'), isOpen('Spec Done')]).toEqual([true, false]);
+  activity().getByText('· not read yet');
 });
 
-it('says when there is no spec yet', () => {
-  open(detailOf());
-  expect(choose('Spec')).toBe('Not written yet');
+describe('what the owner approves', () => {
+  const panel = () => within(screen.getByRole('region', { name: 'Needs you' }));
+  const parts = () => panel().queryAllByRole('term');
+  const summary = jobOf({ status: 'waiting', currentStep: 'your_review', commit: 'f00d' });
+  const item = { ...itemOf(THEME_ASK), step: 'your_review' };
+  const ask = (detail: Partial<JobDetail>) => {
+    const diff = { jobId: '14', changes: THEME_DIFF };
+    const details = { '14': detailOf({ summary, item, ...detail }) };
+    inLeo(fixtureStore({ diff, details }));
+  };
+
+  it('is there with the question: the spec, all that was changed, and the checks', () => {
+    ask({ activity: THEME_WAITING });
+    expect(parts().map(({ textContent }) => textContent)).toEqual(['Spec', 'Changes', 'Checks']);
+    panel().getByText('Theme picker in Settings');
+    panel().getByRole('button', { name: /src\/settings\/theme.tsx/ });
+    panel().getByText('212 tests, lint and types passed');
+  });
+
+  it('has how the last checks went, and not the ones before', () => {
+    ask({ activity: LOGIN });
+    panel().getByText('212 tests, lint and types passed');
+  });
+
+  it('is not there when an agent asks something', () => {
+    ask({ activity: THEME_WAITING, item: itemOf() });
+    expect(parts()).toEqual([]);
+  });
 });
 
 it('lists what the job was given beside it', () => {
@@ -173,8 +206,9 @@ it('says when there is no such job, with a way home', () => {
 });
 
 /** An open page that follows its job. `say` is the next thing that the job does. */
-const follow = async () => {
+const follow = async (answers: Answers = {}) => {
   const leo = stubLeo({
+    ...answers,
     '/api/templates': [],
     '/api/jobs': [jobOf()],
     '/api/jobs/14': detailOf(),
@@ -192,10 +226,10 @@ const follow = async () => {
     seq += 1;
     const activity = { seq, at: '2026-01-07T12:40:00.000Z', ...line };
     act(() => {
-      leo.send(messageOf({ currentStep, seq }, { activity, spec: SPEC }));
+      leo.send(messageOf({ currentStep, seq }, { activity }));
     });
   };
-  return { say, disconnect };
+  return { say, leo, disconnect };
 };
 
 const BUILD = { step: 'build', round: 1 };
@@ -215,7 +249,6 @@ it('follows the job while it is open, and only what is new moves in', async () =
   // Its first line comes with it, and does not move again.
   expect(screen.getAllByText('Started')[0]?.closest('li')?.className).not.toContain('newLine');
   expect(run('Build Done').closest('li')?.className).not.toContain('newItem');
-  expect(choose('Spec')).toContain('Export the current table view as CSV.');
   disconnect();
 });
 
@@ -231,45 +264,35 @@ it('opens the run at work and shuts it at its end, unless the owner did either',
   fireEvent.click(run('Checks Working'));
   say({ text: 'Running', code: 'npm test', run: { step: 'checks', round: 1 } }, 'checks');
   expect(all()).toEqual([false, false, true]);
-  // Another tab in between changes nothing.
-  choose('Spec');
-  choose('Activity');
-  expect(all()).toEqual([false, false, true]);
   disconnect();
 });
 
-it('shows the changes and the checks, and the next ones as they come', async () => {
-  const diffOf = (path: string) => ({ files: [{ ...LIMITER, path }], isCut: false });
-  const answers: Answers = {
-    '/api/templates': [],
-    '/api/jobs': [],
-    '/api/jobs/14': detailOf({ summary: jobOf({ commit: 'one' }), checks: FAILED }),
-    '/api/jobs/14/diff': diffOf('one.ts'),
-  };
-  const leo = stubLeo(answers);
-  const store = createLeoStore();
-  inLeo(store);
-  const settle = () => act(() => vi.advanceTimersByTimeAsync(0));
-  const disconnect = store.connect();
-  act(leo.open);
-  await settle();
-  expect(choose('Checks')).toContain('1 of 212 failed');
-  choose('Diff');
-  await settle();
-  const files = () => screen.getByRole('list', { name: 'Changed files' }).textContent;
-  expect(files()).toContain('one.ts');
+it('keeps what the owner is writing when the agent ends, for the next one', async () => {
+  const { say, disconnect } = await follow();
+  const box = (to: string) => screen.queryByRole<HTMLTextAreaElement>('textbox', { name: to });
+  fireEvent.change(must(box('Message Build'), 'The agent at work can be told'), {
+    target: { value: 'Keep it small' },
+  });
+  say({ text: 'Done', run: BUILD, end: BUILT }, 'review');
+  expect(box('Message Build')).toBeNull();
+  say({ text: 'Started', run: { step: 'review', round: 1 } }, 'review');
+  expect(box('Message Review')?.value).toBe('Keep it small');
+  disconnect();
+});
 
-  answers['/api/jobs/14/diff'] = diffOf('two.ts');
-  act(() => {
-    leo.send(messageOf({ commit: 'one', seq: 11 }));
-  });
-  await settle();
-  expect(files()).toContain('one.ts');
-  act(() => {
-    leo.send(messageOf({ commit: 'two', seq: 12 }, { checks: FAILED.slice(1) }));
-  });
-  await settle();
-  expect(files()).toContain('two.ts');
-  expect(choose('Checks')).toBe('Lint Passed');
+it('loads what a run changed when it first opens, and only that run', async () => {
+  const diff = { files: [LIMITER], isCut: false };
+  const changes = { files: 1, added: 3, removed: 1 };
+  const { say, leo, disconnect } = await follow({ '/api/jobs/14/diff?run=11': diff });
+  const asked = () => leo.asked.filter((path) => path.includes('diff'));
+  say({ text: 'Done', run: BUILD, end: { ...BUILT, changes } }, 'checks');
+  expect(asked()).toEqual([]);
+
+  fireEvent.click(run('Build Done'));
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  activity().getByRole('button', { name: /src\/auth\/limiter.ts/ });
+  fireEvent.click(run('Build Done'));
+  fireEvent.click(run('Build Done'));
+  expect(asked()).toEqual(['/api/jobs/14/diff?run=11']);
   disconnect();
 });

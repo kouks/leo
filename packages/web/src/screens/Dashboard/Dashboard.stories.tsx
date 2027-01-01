@@ -46,7 +46,7 @@ const WAITING = [
     source: ticketOf('LIN-455'),
     status: 'waiting',
     currentStep: 'your_review',
-    waitingOn: { kind: 'review', ask: 'Approve this change?' },
+    waitingOn: { kind: 'question', ask: 'Approve this change?' },
     updatedAt: minutesAgo(9),
     seq: 20,
   }),

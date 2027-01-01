@@ -75,8 +75,6 @@ it('sends a message for each event as it happens', async () => {
     job: summary,
     activity: activity[0],
     unread: [],
-    spec: null,
-    checks: null,
     item,
     controls,
     plan: null,

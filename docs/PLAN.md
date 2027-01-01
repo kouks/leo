@@ -75,7 +75,7 @@ Agent step fields:
 
 Script step fields:
 
-- `commands`: a list of `{ name, run }`. They run one after another, and a failure does not stop the ones after it, so a send-back carries every failure at once. Each is a row on the Checks tab.
+- `commands`: a list of `{ name, run }`. They run one after another, and a failure does not stop the ones after it, so a send-back carries every failure at once. Each is a row in the run of its step.
 - `exitCodes`: the outcome for each exit code. Without it, 0 is `pass` and anything else is `fail`. The step's own code is the first that is not 0, and a code the table lacks fails the step.
 
 The step ends with a result per command: name, exit code, duration and the last 200 lines. What a command prints on the way is not kept, because every event stays in the log.
@@ -171,7 +171,7 @@ Use the Agent SDK's `query()` with streaming input, one session per step.
 - The engine pulls results with `git fetch <clone> <branch>` into a mirror of its own, one per repository, after every step that can commit. The commit goes on the step's ended event, with how many files and lines the step changed, and the mirror keeps it as `refs/leo/commits/<job id>/<commit>`: an agent may rewrite its commits, and git deletes one without a name after some weeks. A test plants hooks, a file system monitor, an ssh command and a pack hook in a clone, and none of them run. Never run other git commands on a job's clone from the engine: lint lets one file of the server start processes, and every command in it runs on the mirror.
 - A clone is made with `--no-local`. A plain local clone copies every object of the mirror, those of other jobs included.
 - The spec on the Job screen is `SPEC.md` as the spec step left it, kept in the log. Leo reads a file that an agent wrote without following a link, and only up to a size.
-- What a job changed is read in the mirror, from the commit it started at to the last one fetched. Binary files and files over 100,000 characters of patch come without their lines, and the whole diff stops at a million characters and 1,000 files, and says so. Settings in the repository, such as `.gitattributes`, cannot hide a change. One run of a step has a diff too, between the commits before and after it. The web asks for it by the event that ended the run, never by a commit. The web loads the job's diff when its tab is opened, and again when the job has another commit.
+- What a job changed is read in the mirror, from the commit it started at to the last one fetched. Binary files and files over 100,000 characters of patch come without their lines, and the whole diff stops at a million characters and 1,000 files, and says so. Settings in the repository, such as `.gitattributes`, cannot hide a change. One run of a step has a diff too, between the commits before and after it. The web asks for it by the event that ended the run, never by a commit. The web loads a run's diff when the run is first opened, and the whole job's when the owner has to approve it, and again when the job has another commit.
 - Git in the engine reads none of the owner's git settings. Agents commit as "Leo", and a clone cannot push.
 - Agents launch through the SDK's `spawnClaudeCodeProcess` option, which hands over `command`, `args`, `cwd`, `env` and an abort signal. Replace the command with `claude` inside the image and wrap it in `docker run -i`. All traffic with the agent goes over stdin and stdout, so the container needs no ports.
 
@@ -218,22 +218,26 @@ Seven screens. Storybook (`packages/web`) is the source of truth for how things 
 | Screen          | Contents                                                                                                                                                                                                                                                                                                   |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Dashboard       | On top "Needs you": every question, permission, review and plan that waits for the owner, oldest first, each opening its job. Below, one table per template: a column per step, a row per active job (job, source, status, updated), a dot on the step it is in. Orange marks a job waiting for the owner. |
-| Job             | Step strip with the current step highlighted. Header: Pause or Resume, and Stop, which asks first. When the job waits for the owner, a panel on top asks and takes the answer. Tabs: activity, spec, diff, checks. Side: message box with Send and Interrupt, template, start, usage, inputs.              |
+| Job             | A card per step: what runs it, where the job is, how often it ran. Header: Pause or Resume, and Stop, which asks first. When the job waits for the owner, a panel on top asks and takes the answer. Below, every run of a step with what it made. Side: template, start, usage, inputs.                    |
 | New job         | Template choice, a form generated from the template's inputs, base branch, max rounds, notes, "approve spec first", "draft PR". Side: the template's steps.                                                                                                                                                |
 | Template editor | Inputs and the loop as a graph (dashed edges are send-backs), or the same as YAML. Saving makes a new version (`v4`). Side: the selected step's outcome wiring, its revision (`latest`, `r7`), a link to edit the step, and the template's limits. A menu adds steps.                                      |
 | Steps           | Library list with type. Editor: name, type, model, instructions (system prompt or skill), access (integrations, MCP servers, commands), a script's list of commands, outcomes, where it is used.                                                                                                           |
 | Integrations    | A row per integration: on/off switch, the inputs, tools and actions it provides, configure.                                                                                                                                                                                                                |
 | History         | Finished jobs (done, stopped, failed), newest first: job, source, template, how it ended, rounds, when. They leave the Dashboard as soon as they finish. Not in the design.                                                                                                                                |
 
-The Activity tab has a row for each time a step ran, newest first: the step, its round, how it ended, and the note it handed over. A run that sent the job back says so in red, with an icon and "Back to Build". A row opens to what the run did; the one that is at work is open already. What happened to the job itself (paused, resumed, stopped, failed, done) stands between the rows.
+There is a row for each time a step ran, newest first: the step, its round, how it ended, and what came of it: the files it changed, how its checks went, or the note it handed over. A run that sent the job back says so in red, with an icon and "Back to Build". What happened to the job itself (paused, resumed, stopped, failed, done) stands between the rows. The step of the row that the pointer or the focus is on lights up among the cards, which do nothing themselves.
 
-The Diff tab is a simple viewer of Leo's own: the changed files, and the lines of the one that is picked. It has no syntax highlighting, no side-by-side view and no comments, which GitHub has. On the Checks tab a failed check opens to the end of its output, and says how many tests failed if the output tells.
+A row opens to what the run made, and then to what it did. The one that is at work is open already, and takes a message for its agent, or Interrupt, as long as the agent hears it. What the owner said and no agent has read yet says so.
+
+- **Spec:** as the step wrote it.
+- **Changes:** what this run changed, a row per file, which opens to its lines. It is a simple viewer of Leo's own, with no syntax highlighting, no side-by-side view and no comments, which GitHub has.
+- **Checks:** a row per command. One that failed shows the end of its output, and says how many tests failed if the output tells.
 
 The panel on the Job screen depends on what the job waits for:
 
 - **Question:** a button per answer, plus free text.
 - **Permission:** the command, then allow once, always allow, deny.
-- **Review:** why it stopped (rule hits, second opinion), with the Diff tab open and the flagged files first. Approve and open PR, or send back with a note. There is no separate Review screen.
+- **Review:** why it stopped (rule hits, second opinion), and what is being approved: the spec, every file the job changed, the flagged ones first, and how the last checks went. Approve and open PR, or send back with a note. There is no separate Review screen.
 - **Plan:** the ordered list. Approve, or send back with a note.
 
 An answer can be taken back for 5 seconds, from its toast. The web sends it only after that, or as soon as the owner leaves the screen: the server has no undo.
@@ -244,7 +248,7 @@ The `human` step type is shown as "you".
 
 In the design but not being built: the "Fix a bug" template, the Slack integration, and the "Add" button that loads an integration from a path. The design's YAML view shows a terser format than the file format, which is the one under "Template" above.
 
-Build the UI from shared components in the same layering: a step chip, a step strip, an inbox item, a job row. The graph on the template editor is display-only at first; editing happens in the side panel.
+Build the UI from shared components in the same layering: a step chip, step cards, an inbox item, a job row. The graph on the template editor is display-only at first; editing happens in the side panel.
 
 ## Repository layout
 

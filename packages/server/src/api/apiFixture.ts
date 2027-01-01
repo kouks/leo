@@ -1,6 +1,6 @@
 import type { JobDiff, NewJob } from '@leo/core/api';
 import { createEngine } from '@leo/core/engine';
-import type { CheckResult, Executors, StepEvent } from '@leo/core/executor';
+import type { Executors, StepEvent } from '@leo/core/executor';
 import { type FakeScript, fakeExecutors } from '@leo/core/fakeExecutors';
 import type { Job } from '@leo/core/job';
 
@@ -21,10 +21,7 @@ type RunOptions = {
   /** What each agent says before it ends. */
   readonly said?: readonly StepEvent[];
   /** What the commands of each round leave. */
-  readonly found?: readonly {
-    readonly checks: readonly CheckResult[];
-    readonly commit: string;
-  }[];
+  readonly found?: readonly { readonly commit: string }[];
 };
 
 /** Executors that end as scripted, with more to tell than the plain fake ones. */
