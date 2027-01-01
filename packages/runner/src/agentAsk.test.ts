@@ -194,12 +194,12 @@ describe('a step that was answered', () => {
     [
       QUESTION,
       { choice: 'All' },
-      'You asked the owner: Which rows?\nTheir answer: All\n\nCarry on with the step.',
+      'The owner was asked: Which rows?\nTheir answer: All\n\nCarry on with the step.',
     ],
     [
       QUESTION,
       { text: 'The last 90 days' },
-      'You asked the owner: Which rows?\nTheir answer: The last 90 days\n\nCarry on with the step.',
+      'The owner was asked: Which rows?\nTheir answer: The last 90 days\n\nCarry on with the step.',
     ],
     [
       INSTALL,

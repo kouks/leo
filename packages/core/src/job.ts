@@ -35,9 +35,9 @@ export type Job = {
   readonly ask: Ask | null;
   /** What the owner answered that the step has not heard yet. Once its session speaks, it has. */
   readonly answer: Answered | null;
-  /** All that the owner has answered since the current step started, or since it ended if it has. */
+  /** All that the owner has answered. What they allowed is only here until the next step starts. */
   readonly answers: readonly Answered[];
-  /** What the owner said since the current step started, and what no agent has read before. */
+  /** All that the owner said to the job's agents, and whether one has read it. */
   readonly messages: readonly OwnerMessage[];
   /** The commands that the owner allowed a step for good since the job started, by the step's id. */
   readonly allowed: Readonly<Record<string, readonly string[]>>;

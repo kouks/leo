@@ -19,6 +19,7 @@ import {
   listen,
   mayUse,
   need,
+  needOwnersWord,
   resumed,
   say,
   session_id,
@@ -88,7 +89,6 @@ const spec = async (message: string): Promise<Answer | null> => {
 };
 
 const build = async (task: string, round: number): Promise<Answer | null> => {
-  need(existsSync(inInputs('SPEC.md')), 'a spec');
   if (round > 1) need(task.includes('sum.js: no semicolon'), 'the output of the failed check');
   if (!(await runCommand())) return null;
   const end = round > 1 ? ';' : '';
@@ -107,6 +107,7 @@ const work = async (task: string, message: string): Promise<Answer | null> => {
   need(process.env['CLAUDE_CODE_OAUTH_TOKEN'] === 'sk-ant-oat01-fake', 'its token');
   need(process.env['OWNERS_SECRET'] === undefined, 'to be kept from the secrets of its owner');
   if (step === 'Spec') return spec(message);
+  needOwnersWord(task);
   if (step === 'Build') return build(task, Number(round));
   const start = /started at commit (\w+)/.exec(task)?.[1] ?? '';
   const change = execFileSync('git', ['diff', start], { encoding: 'utf8' });

@@ -67,7 +67,7 @@ describe('a step that had begun', () => {
     const [, task] = session.said;
     expect(task).toMatch(/^Do the step "Review", round 1\./);
     expect(task).toMatch(
-      /This is what the owner told it\.\n\nThe owner allowed this once:\nRun this command\?\nnpm install left-pad\n\nYou asked the owner: Which rows\?\nTheir answer: All$/,
+      /what other agents wrote\.\n\nThe owner allowed this once:\nRun this command\?\nnpm install left-pad\n\nThe owner was asked: Which rows\?\nTheir answer: All$/,
     );
   });
 

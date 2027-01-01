@@ -80,7 +80,7 @@ const saidOf = ({ ask, answer }: Answered): string => {
 export const told = (answered: Answered): string => {
   const { ask } = answered;
   if (ask.kind !== 'permission') {
-    return `You asked the owner: ${ask.prompt}\nTheir answer: ${saidOf(answered)}`;
+    return `The owner was asked: ${ask.prompt}\nTheir answer: ${saidOf(answered)}`;
   }
   const about = `${ask.prompt}\n${ask.code}`;
   const rule = ruleIn(answered);

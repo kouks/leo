@@ -29,9 +29,12 @@ it('leaves the job as it is', () => {
   });
 });
 
-it('hands on to the next step what nobody has read', () => {
+it('hands on to the next step what was read, and what nobody has read', () => {
   const events = [...IN_STEP, say('One'), say('Two'), read(1), end('build', 'ok')];
-  expect(jobState([...events, enter('checks')]).messages).toEqual([{ text: 'Two', ...unread }]);
+  expect(jobState([...events, enter('checks')]).messages).toEqual([
+    { text: 'One', ...isRead },
+    { text: 'Two', ...unread },
+  ]);
 });
 
 it('keeps them while the step waits', () => {
