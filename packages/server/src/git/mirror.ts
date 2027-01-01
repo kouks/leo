@@ -2,6 +2,10 @@ import { execFile, execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { promisify } from 'node:util';
 
+import type { JobDiff } from '@leo/core/api';
+
+import { type GitOutput, readDiff } from './readDiff';
+
 const run = promisify(execFile);
 
 /** None of the owner's git settings, and only repositories on this machine. */
@@ -28,7 +32,40 @@ export type Mirror = {
   readonly clone: (branch: string, dir: string) => Promise<void>;
   /** The commit that a ref names. */
   readonly commitOf: (ref: string) => Promise<string>;
+  /** What changed between two commits. */
+  readonly diff: (before: string, after: string) => Promise<JobDiff>;
 };
+
+const MAX_OUTPUT = 10_000_000;
+
+/** Git's own diff as it is, whatever a repository would have it run or hide. */
+const PLAIN_DIFF = ['diff', '--no-color', '--no-ext-diff', '--no-textconv', '-M'];
+/** Git treats files beyond this as binary. */
+const MAX_FILE = ['-c', 'core.bigFileThreshold=1m'];
+
+type GitError = Error & {
+  readonly code?: unknown;
+  readonly stdout?: string;
+  readonly stderr?: string;
+};
+
+const envOf = () => ({ PATH: process.env['PATH'], ...SETTINGS });
+
+/** Runs git on the repository in `dir` and returns what it writes. */
+const gitOn =
+  (dir: string) =>
+  async (...args: readonly string[]): Promise<GitOutput> => {
+    try {
+      const options = { cwd: dir, env: envOf(), maxBuffer: MAX_OUTPUT };
+      const { stdout } = await run('git', ['--git-dir', dir, ...args], options);
+      return { text: stdout, isWhole: true };
+    } catch (error) {
+      const { code, stdout = '', stderr = '', message } = error as GitError;
+      if (code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') return { text: stdout, isWhole: false };
+      const reason = stderr.trim() === '' ? message : stderr.trim();
+      throw new Error(`git ${args[0] ?? ''}: ${reason}`, { cause: error });
+    }
+  };
 
 /**
  * Opens the mirror in `dir`, and makes it if there is none. Lint lets only this file start
@@ -36,19 +73,10 @@ export type Mirror = {
  * the repository that `fetch` reads.
  */
 export const openMirror = (dir: string): Mirror => {
-  const env = { PATH: process.env['PATH'], ...SETTINGS };
-  const git = async (...args: readonly string[]): Promise<string> => {
-    try {
-      const options = { cwd: dir, env };
-      return (await run('git', ['--git-dir', dir, ...args], options)).stdout.trim();
-    } catch (error) {
-      const { stderr = '', message } = error as Error & { readonly stderr?: string };
-      const reason = stderr.trim() === '' ? message : stderr.trim();
-      throw new Error(`git ${args[0] ?? ''}: ${reason}`, { cause: error });
-    }
-  };
+  const read = gitOn(dir);
+  const git = async (...args: readonly string[]) => (await read(...args)).text.trim();
   // In one go, so that two jobs cannot both be making it.
-  if (!existsSync(dir)) execFileSync('git', ['init', '--quiet', '--bare', dir], { env });
+  if (!existsSync(dir)) execFileSync('git', ['init', '--quiet', '--bare', dir], { env: envOf() });
 
   return {
     fetch: async (repository, refs) => {
@@ -65,5 +93,13 @@ export const openMirror = (dir: string): Mirror => {
       await git('clone', '--quiet', ...own, ...AUTHOR, ...noPush, '--', dir, target);
     },
     commitOf: (ref) => git('rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`),
+    diff: async (before, after) => {
+      const [raw, numstat, patch] = await Promise.all([
+        read(...PLAIN_DIFF, '--raw', '--no-abbrev', '-z', before, after, '--'),
+        read(...PLAIN_DIFF, '--numstat', '-z', before, after, '--'),
+        read(...MAX_FILE, ...PLAIN_DIFF, '--patch', '--full-index', before, after, '--'),
+      ]);
+      return readDiff({ raw, numstat, patch });
+    },
   };
 };

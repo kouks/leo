@@ -1,10 +1,12 @@
-import type { NewJob, TemplateSummary } from '@leo/core/api';
-import type { EventLog } from '@leo/core/eventLog';
+import type { JobDiff, NewJob, TemplateSummary } from '@leo/core/api';
+import type { EventLog, LoggedEvent } from '@leo/core/eventLog';
+import type { Job } from '@leo/core/job';
+import { jobState } from '@leo/core/jobState';
 import type { StepLibrary } from '@leo/core/stepLibrary';
 
 import type { Routes } from '../http/httpServer';
 import { sendJson } from '../http/reply';
-import { readJson } from '../http/request';
+import { readJson, Refusal } from '../http/request';
 import { readTemplate, templateNames } from '../leo';
 import { NEW_JOB } from '../work/newJob';
 import { streamEvents } from './eventStream';
@@ -29,11 +31,18 @@ export type ApiOptions = {
   readonly steps: StepLibrary;
   /** Returns the job's id. Throws a `Refusal` if it cannot start. */
   readonly startJob: (job: NewJob) => string;
+  /** What a job changed up to a commit of its own. */
+  readonly diffOf: (job: Job, commit: string) => Promise<JobDiff>;
 };
 
 /** What the web can ask. The answers' types are in core's `api.ts`. */
-export const apiRoutes = ({ log, steps, startJob }: ApiOptions): Routes => {
+export const apiRoutes = ({ log, steps, startJob, diffOf }: ApiOptions): Routes => {
   const board = createJobBoard(log);
+  const eventsOf = (id = ''): readonly LoggedEvent[] => {
+    const events = log.eventsOf(id);
+    if (events.length === 0) throw new Refusal(404, 'There is no such job.');
+    return events;
+  };
   return {
     '/api/health': ({ response }) => {
       sendJson(response, 200, { ok: true });
@@ -53,9 +62,12 @@ export const apiRoutes = ({ log, steps, startJob }: ApiOptions): Routes => {
       sendJson(response, 201, { id: startJob(await readJson(request, NEW_JOB)) });
     },
     '/api/jobs/:id': ({ response, params }) => {
-      const events = log.eventsOf(params['id'] ?? '');
-      if (events.length === 0) sendJson(response, 404, { error: 'There is no such job.' });
-      else sendJson(response, 200, detailOf(events));
+      sendJson(response, 200, detailOf(eventsOf(params['id'])));
+    },
+    '/api/jobs/:id/diff': async ({ response, params }) => {
+      const job = jobState(eventsOf(params['id']));
+      const none: JobDiff = { files: [], isCut: false };
+      sendJson(response, 200, job.commit === null ? none : await diffOf(job, job.commit));
     },
   };
 };

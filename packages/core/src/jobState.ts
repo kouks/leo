@@ -54,7 +54,8 @@ const roundsOf = (job: Job, step: string): number => job.rounds[step] ?? 0;
 
 const stepAfter = (job: Job, event: JobEvent): Partial<Job> => {
   if (event.type === 'step_ended') {
-    return { outcome: event.outcome, note: event.note ?? null, checks: event.checks ?? [] };
+    const { outcome, note = null, checks = [], commit = job.commit } = event;
+    return { outcome, note, checks, commit };
   }
   if (event.type !== 'step_started') return {};
   const { step } = event;
@@ -73,7 +74,7 @@ export const applyEvent = (job: Job | undefined, event: JobEvent): Job => {
     invariant(type === 'started', `Job ${id} has not started, so it cannot take ${type}`);
     const { template, inputs } = event;
     const position = { currentStep: null, queued: false, outcome: null, rounds: {} };
-    const handover = { note: null, checks: [] };
+    const handover = { note: null, checks: [], commit: null };
     return { id, template, inputs, status: 'running', reason: null, ...position, ...handover };
   }
   invariant(

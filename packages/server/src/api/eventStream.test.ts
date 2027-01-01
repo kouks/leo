@@ -77,6 +77,7 @@ it('sends a message for each event as it happens', async () => {
     job: summary,
     activity: activity[0],
     spec: null,
+    checks: null,
   });
   expect(received.map(({ message }) => message.job.currentStep).slice(0, 4)).toEqual([
     null,

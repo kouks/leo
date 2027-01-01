@@ -46,12 +46,13 @@ const askOf = (job: Job): Ask | null => {
 };
 
 export const summaryOf = ({ job, startedAt, last }: Progress): JobSummary => {
-  const { id, status, currentStep, template, rounds } = job;
+  const { id, status, currentStep, commit, template, rounds } = job;
   const [source = null] = inputsOf(job);
   return {
     id,
     status,
     currentStep,
+    commit,
     name: source?.title ?? template.title,
     source,
     template: { name: template.name, title: template.title },

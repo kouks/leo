@@ -1,3 +1,4 @@
+import type { CheckResult } from './executor';
 import type { ResolvedInput } from './integration';
 import type { Job, JobTemplate } from './job';
 import type { Step } from './step';
@@ -27,7 +28,7 @@ export type JobInput = Omit<ResolvedInput, 'markdown'> & {
   readonly type: string;
 };
 
-export type JobSummary = Pick<Job, 'id' | 'status' | 'currentStep'> & {
+export type JobSummary = Pick<Job, 'id' | 'status' | 'currentStep' | 'commit'> & {
   readonly name: string;
   /** Where the job came from: the first of its inputs. */
   readonly source: JobInput | null;
@@ -69,7 +70,36 @@ export type JobDetail = {
   /** Newest first. */
   readonly activity: readonly Activity[];
   readonly spec: Spec | null;
+  /** How the last commands went. None before the first ones. */
+  readonly checks: readonly CheckResult[];
   readonly inputs: readonly JobInput[];
+};
+
+export type DiffLine = {
+  readonly kind: 'context' | 'add' | 'delete';
+  /** Its number in the file before the change, and after. Null where it isn't there. */
+  readonly old: number | null;
+  readonly new: number | null;
+  readonly text: string;
+};
+
+export type ChangedFile = {
+  readonly path: string;
+  /** Where a renamed file was. */
+  readonly oldPath?: string;
+  readonly status: 'added' | 'modified' | 'deleted' | 'renamed';
+  /** How many lines. Null for a binary file. */
+  readonly added: number | null;
+  readonly removed: number | null;
+  /** Each is lines in a row. Null for a file that is binary or too long to show. */
+  readonly hunks: readonly (readonly DiffLine[])[] | null;
+};
+
+/** What a job changed, from the commit it started at to its last one. */
+export type JobDiff = {
+  readonly files: readonly ChangedFile[];
+  /** Whether there is more than this: other files, or hunks of files that have none here. */
+  readonly isCut: boolean;
 };
 
 /** What `POST /api/jobs` takes. It answers with the `id` of the job it started. */
@@ -89,6 +119,7 @@ export type JobMessage = {
   readonly job: JobSummary;
   readonly activity: Activity | null;
   readonly spec: Spec | null;
+  readonly checks: readonly CheckResult[] | null;
 };
 
 /** What `/api/events` sends. Each message's id is the `seq` of the event it tells of. */

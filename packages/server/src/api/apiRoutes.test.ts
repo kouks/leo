@@ -47,6 +47,7 @@ describe('the list of jobs', () => {
         id: '1',
         status: 'waiting',
         currentStep: 'your_review',
+        commit: null,
         name: 'CSV export',
         source: TICKET,
         template: TEMPLATE,
@@ -129,6 +130,27 @@ describe('one job', () => {
     expect(steps[0]).toEqual({ key: 'spec', name: 'Spec', type: 'agent' });
     expect(summary).toMatchObject({ id: '1', status: 'done', waitingOn: null });
     expect(spec).toBeNull();
+  });
+
+  it('has the results of the last checks, and the diff to its last commit', async () => {
+    const check = { name: 'Lint', exitCode: 1, durationMs: 900, output: 'No semicolon' };
+    const found = [
+      { checks: [check], commit: 'abc1' },
+      { checks: [{ ...check, exitCode: 0, output: '' }], commit: 'abc2' },
+    ];
+    const id = await api.run(FAKE_SCENARIOS['checks-fail'], { found });
+    const { checks, summary } = await detail(id);
+    expect(checks).toEqual(found[1]?.checks);
+    expect(summary.commit).toBe('abc2');
+    // The stand-in says so only for this job's last commit.
+    expect(await api.get(`/api/jobs/${id}/diff`)).toEqual({ files: [], isCut: true });
+  });
+
+  it('has no checks and no changes before the first', async () => {
+    const id = await api.run({ spec: [null] });
+    expect((await detail(id)).checks).toEqual([]);
+    expect(await api.get(`/api/jobs/${id}/diff`)).toEqual({ files: [], isCut: false });
+    expect((await api.ask('/api/jobs/99/diff')).status).toBe(404);
   });
 
   it('tells what it did in words', async () => {
