@@ -5,7 +5,8 @@ import { theme } from '@/theme/Theme.css';
 
 const { colour, duration, radius } = theme;
 
-export const root = style({ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 });
+/** As wide as what an approval shows. */
+export const root = style({ maxWidth: 720 });
 
 /** It looks like the field, with the buttons inside its border. */
 export const box = style({

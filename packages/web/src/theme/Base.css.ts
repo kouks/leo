@@ -35,7 +35,8 @@ globalStyle('ul, ol', { listStyle: 'none' });
 globalStyle('code', text.mono);
 
 globalStyle('::selection', { background: colour.goSoft });
-globalStyle(':focus-visible', ring);
+// It weighs nothing, so that a component's own outline wins wherever its styles end up.
+globalStyle(':where(:focus-visible)', ring);
 
 /** A link in running text. A component that draws a link gives it a class. */
 globalStyle('a:not([class])', {
