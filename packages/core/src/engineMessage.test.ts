@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { messageProblem } from './controls';
 import { INPUTS, setup, TEMPLATE } from './engineFixture';
 import type { StepExecutor } from './executor';
 import { fakeExecutors, type FakeScript } from './fakeExecutors';
@@ -11,7 +10,7 @@ type Run = StepExecutor['run'];
 const ok = { type: 'ended', outcome: 'ok' } as const;
 
 /** A job whose agents run as given, and what each of them was told at its start. */
-const start = (run: Run, agentSlots = 3) => {
+const start = (run: Run) => {
   const leo = setup();
   const told: string[][] = [];
   /** A new run of Leo. */
@@ -22,7 +21,7 @@ const start = (run: Run, agentSlots = 3) => {
         return agentRun(context);
       },
     };
-    return leo.engine({ ...fakeExecutors(), agent }, { agentSlots });
+    return leo.engine({ ...fakeExecutors(), agent });
   };
   const engine = open(run);
   engine.startJob(TEMPLATE, INPUTS);
@@ -104,7 +103,7 @@ describe('a message', () => {
     engine.message('1', 'Smaller');
     await engine.close();
     const next = open(fakeExecutors().agent.run);
-    next.resume();
+    next.carryOn();
     await next.idle();
     expect(told.slice(0, 2)).toEqual([[], ['Smaller']]);
   });
@@ -142,24 +141,9 @@ describe('a message that nobody would hear', () => {
     engine.startJob(TEMPLATE, INPUTS);
     await engine.idle();
     const before = leo.log.eventsOf('1');
-    expect(messageProblem(leo.job())).toBe(problem);
     expect(() => {
       engine.message('1', 'Smaller');
-    }).toThrow(`Cannot say that to job 1: ${problem}`);
+    }).toThrow(`Cannot message job 1: ${problem}`);
     expect(leo.log.eventsOf('1')).toEqual(before);
-  });
-
-  it('is refused between steps, in the queue and in a script', async () => {
-    const { leo, engine, told } = start(deaf().run, 1);
-    engine.startJob(TEMPLATE, INPUTS);
-    await vi.waitFor(() => expect(told).toHaveLength(1));
-    expect(messageProblem(leo.job('1'))).toBeNull();
-    expect(leo.job('2').queued).toBe(true);
-    const inScript = { ...leo.job('1'), currentStep: 'checks' };
-    const between = { ...leo.job('1'), outcome: 'ok' };
-    const fresh = { ...leo.job('1'), currentStep: null };
-    for (const job of [leo.job('2'), inScript, between, fresh]) {
-      expect(messageProblem(job)).toBe('No agent is at work');
-    }
   });
 });

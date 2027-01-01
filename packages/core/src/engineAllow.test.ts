@@ -103,7 +103,7 @@ describe('a command that is always allowed', () => {
     await leo.start();
     leo.log.append({ jobId: '1', type: 'answered', answer: { choice: 'always' } });
     const next = leo.restarted();
-    next.resume();
+    next.carryOn();
     await next.idle();
     expect(leo.job().status).toBe('done');
     expect(leo.asked).toEqual(['1']);

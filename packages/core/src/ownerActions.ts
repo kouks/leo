@@ -1,9 +1,9 @@
 import { type Answer, ruleIn } from './ask';
 import { invariant, must } from './assert';
-import { messageProblem } from './controls';
+import { type Control, controlProblems } from './controls';
 import type { EventLog } from './eventLog';
 import { itemFor } from './inbox';
-import type { Job } from './job';
+import type { Job, PauseReason } from './job';
 import type { JobRuns } from './jobRuns';
 import { isOver, jobState } from './jobState';
 import { STOP } from './nextTransition';
@@ -16,8 +16,17 @@ export type OwnerActions = {
   readonly stop: (jobId: string) => void;
   /** Answers an item, and its job carries on. Throws if it is not open or the answer doesn't fit. */
   readonly resolve: (itemId: string, answer: Answer) => void;
-  /** Says something to the agent at work on a job. Throws if nobody would hear it. */
+  /**
+   * Says something to the agent at work on a job, or to one that was paused, which hears it once it
+   * goes on. Throws if nobody would hear it.
+   */
   readonly message: (jobId: string, text: string) => void;
+  /** Ends the step that runs, and keeps the job where it is. Throws if it cannot be paused. */
+  readonly pause: (jobId: string) => void;
+  /** The same for a job with an agent at work. Throws if there is none. */
+  readonly interrupt: (jobId: string) => void;
+  /** Goes on with a paused job: an agent with its session, and any other step from its start. */
+  readonly resume: (jobId: string) => void;
 };
 
 type Parts = {
@@ -37,32 +46,60 @@ const allowForGood = (library: Parts['steps'], job: Job, rule: string): void => 
 const isStop = ({ reason }: Job, answer: Answer): boolean =>
   reason === 'round_limit' && 'choice' in answer && answer.choice === STOP;
 
-export const ownerActions = ({ log, steps, runs }: Parts): OwnerActions => {
+/** How the owner steers a job. */
+const jobControls = ({ log, runs }: Parts): Pick<OwnerActions, Control> => {
   const { record } = runs;
-  const stop = (jobId: string): void => {
-    if (isOver(jobState(log.eventsOf(jobId)))) return;
-    // First, so that its step has no more to say.
+  const check = (jobId: string, control: Control): void => {
+    const problem = controlProblems(jobState(log.eventsOf(jobId)))[control];
+    invariant(problem === null, `Cannot ${control} job ${jobId}: ${problem}`);
+  };
+  const pauseFor = (jobId: string, reason: PauseReason): void => {
     runs.abort(jobId);
-    record({ jobId, type: 'stopped' });
+    record({ jobId, type: 'paused', reason });
   };
   return {
-    stop,
+    stop: (jobId) => {
+      if (isOver(jobState(log.eventsOf(jobId)))) return;
+      // First, so that its step has no more to say.
+      runs.abort(jobId);
+      record({ jobId, type: 'stopped' });
+    },
+    pause: (jobId) => {
+      check(jobId, 'pause');
+      pauseFor(jobId, 'owner');
+    },
+    interrupt: (jobId) => {
+      check(jobId, 'interrupt');
+      pauseFor(jobId, 'interrupt');
+    },
+    resume: (jobId) => {
+      check(jobId, 'resume');
+      record({ jobId, type: 'resumed' });
+      runs.start(jobId);
+    },
+    message: (jobId, text) => {
+      check(jobId, 'message');
+      record({ jobId, type: 'message', text });
+    },
+  };
+};
+
+export const ownerActions = (parts: Parts): OwnerActions => {
+  const { log, steps, runs } = parts;
+  const controls = jobControls(parts);
+  return {
+    ...controls,
     resolve: (itemId, answer) => {
       const { jobId, ask } = itemFor(log, itemId, answer);
       const job = jobState(log.eventsOf(jobId));
       const rule = ruleIn({ ask, answer });
       if (rule !== null) allowForGood(steps, job, rule);
       if (isStop(job, answer)) {
-        stop(jobId);
+        controls.stop(jobId);
         return;
       }
-      record(structuredClone({ jobId, type: 'answered', answer }));
+      runs.record(structuredClone({ jobId, type: 'answered', answer }));
       runs.start(jobId);
-    },
-    message: (jobId, text) => {
-      const problem = messageProblem(jobState(log.eventsOf(jobId)));
-      invariant(problem === null, `Cannot say that to job ${jobId}: ${problem}`);
-      record({ jobId, type: 'message', text });
     },
   };
 };

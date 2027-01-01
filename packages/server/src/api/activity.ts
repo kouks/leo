@@ -18,6 +18,7 @@ const ENDINGS: Readonly<Record<string, string>> = {
 
 const PAUSES: Readonly<Record<PauseReason, string>> = {
   owner: 'Paused by you',
+  interrupt: 'Interrupted by you',
   usage_limit: 'Paused at the usage limit',
 };
 

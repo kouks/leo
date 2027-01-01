@@ -38,7 +38,7 @@ it('starts with jobs in every state, and moves the running ones to their end', a
   });
 
   const engine = createEngine(leo);
-  engine.resume();
+  engine.carryOn();
   await engine.idle();
   expect(places(leo)).toEqual({
     ...OVER,
@@ -88,7 +88,7 @@ it('has its past in the past, in order', async () => {
 it('stands still once it is closed', async () => {
   const leo = await openFakeLeo(60_000);
   const engine = createEngine(leo);
-  engine.resume();
+  engine.carryOn();
   const before = leo.log.eventsSince(0).length;
   await engine.close();
   expect(leo.log.eventsSince(0)).toHaveLength(before);

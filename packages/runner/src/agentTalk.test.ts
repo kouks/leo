@@ -85,7 +85,7 @@ describe('a message from before', () => {
     const context = await before('abc', READ, UNREAD);
     const { session, events } = await runAgent(context, [INIT, says(), done('Fine')]);
     expect(session.said).toEqual([
-      expect.stringMatching(/^Leo stopped while you .*the step\.\n\nThe owner says:\nSmaller$/s),
+      expect.stringMatching(/^You were stopped while .*the step\.\n\nThe owner says:\nSmaller$/s),
     ]);
     expect(events.map(({ event }) => event).slice(0, 2)).toEqual([
       { type: 'session', id: 'abc' },

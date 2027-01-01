@@ -33,7 +33,7 @@ const begun = async (job: Partial<Job>) => {
 };
 
 const BACK =
-  'Leo stopped while you were at work, and is back. See how far you came, and carry on with the step.';
+  'You were stopped while you were at work. See how far you came, and carry on with the step.';
 
 describe('a step that had begun', () => {
   it('goes on with its session', async () => {

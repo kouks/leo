@@ -44,7 +44,7 @@ const TAKES: Readonly<Record<Place, readonly (Exclude<EventType, 'waiting'> | Wa
   ],
   between_steps: ['step_started', 'round_limit', 'paused', 'stopped', 'failed', 'done'],
   waiting: ['answered', 'stopped'],
-  paused: ['resumed', 'stopped'],
+  paused: ['message', 'resumed', 'stopped'],
   stopped: [],
   failed: [],
   done: [],
