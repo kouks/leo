@@ -1,5 +1,5 @@
 import type { Activity } from '@leo/core/api';
-import type { Answer, Ask } from '@leo/core/ask';
+import { type Answer, type Ask, ruleIn } from '@leo/core/ask';
 import { must } from '@leo/core/assert';
 import type { LoggedEvent } from '@leo/core/eventLog';
 import type { Job, PauseReason } from '@leo/core/job';
@@ -81,9 +81,14 @@ const failed = (job: Job, { reason }: EventOf<'failed'>): Line => ({
 const labelOf = ({ choices }: Ask, answer: string): string =>
   choices.find(({ id }) => id === answer)?.label ?? answer;
 
-const answered = ({ ask }: Job, answer: Answer): Line => {
+const answered = (job: Job, answer: Answer): Line => {
   if ('text' in answer) return { text: `You: ${answer.text}` };
-  const label = labelOf(must(ask, 'An answer has an ask'), answer.choice);
+  const ask = must(job.ask, 'An answer has an ask');
+  const rule = ruleIn({ ask, answer });
+  if (rule !== null) {
+    return { text: `You: Always allow ${nameOf(job, job.currentStep ?? '')} to run`, code: rule };
+  }
+  const label = labelOf(ask, answer.choice);
   return { text: `You: ${label}${answer.note === undefined ? '' : `. ${answer.note}`}` };
 };
 

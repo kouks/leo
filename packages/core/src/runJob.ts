@@ -4,6 +4,7 @@ import type { Job } from './job';
 import type { JobEvent } from './jobEvent';
 import { nextTransition } from './nextTransition';
 import type { Scheduler } from './scheduler';
+import { allowCommands, type StepRevision } from './step';
 
 /** Writes an event to the log and returns the job after it. */
 export type RecordEvent = (job: Job | undefined, event: JobEvent) => Job;
@@ -21,12 +22,19 @@ export type JobRunner = {
 
 const MINUTE_MS = 60_000;
 
+/** The step as the job started with it, and what the owner has allowed it since. */
+const stepOf = ({ allowed }: Job, step: StepRevision): StepRevision => {
+  const { id, definition } = step;
+  const rules = allowed[id];
+  return rules === undefined ? step : { ...step, definition: allowCommands(definition, rules) };
+};
+
 const contextOf = (job: Job): Omit<StepContext, 'signal'> & { readonly key: string } => {
   const key = must(job.currentStep, `Job ${job.id} is in no step`);
   return {
     key,
     job,
-    step: must(job.template.steps[key], `Job ${job.id} has no step "${key}"`).use,
+    step: stepOf(job, must(job.template.steps[key], `Job ${job.id} has no step "${key}"`).use),
     round: must(job.rounds[key], `Job ${job.id} never entered "${key}"`),
     note: job.note,
   };

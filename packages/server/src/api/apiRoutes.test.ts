@@ -236,11 +236,15 @@ describe('one job', () => {
       kind: 'permission',
       prompt: 'Run this command?',
       code: 'make\nmake install',
+      rule: 'make',
       choices: [{ id: 'once', label: 'Allow once' }],
     };
     const said = [{ type: 'waiting', ask }] as const;
-    const [last] = (await detail(await api.run({}, { said }))).activity;
-    expect(last).toMatchObject({ text: 'Spec: Run this command?', code: 'make' });
+    const id = await api.run({}, { said });
+    const last = async () => (await detail(id)).activity[0];
+    expect(await last()).toMatchObject({ text: 'Spec: Run this command?', code: 'make' });
+    api.log.append({ jobId: id, type: 'answered', answer: { choice: 'always' } });
+    expect(await last()).toMatchObject({ text: 'You: Always allow Spec to run', code: 'make' });
   });
 
   it.each([

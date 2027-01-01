@@ -90,6 +90,16 @@ export type StepRef = { readonly id: string; readonly tag: string };
 /** A named pointer to a revision. */
 export type StepTag = StepRef & { readonly revision: number };
 
+/** The step with more commands that its agent may run without asking. Only an agent has any. */
+export const allowCommands = (step: Step, commands: readonly string[]): Step => {
+  if (step.type !== 'agent') return step;
+  const { access } = step;
+  return {
+    ...step,
+    access: { ...access, commands: [...new Set([...access.commands, ...commands])] },
+  };
+};
+
 export const STEP_REF = /^([^@\s]+)(?:@([^@\s]+))?$/;
 
 /** Reads `build@r7`. Without a tag it means `latest`. */

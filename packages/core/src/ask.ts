@@ -20,6 +20,8 @@ export type Ask = {
   readonly code?: string;
   /** Why the agent wants it, in its own words. */
   readonly reason?: string;
+  /** The commands that `ALWAYS` allows, by how they start: `npm install`. Only where it is a choice. */
+  readonly rule?: string;
   readonly choices: readonly Choice[];
   /** Whether the owner may answer in their own words instead. */
   readonly takesText?: boolean;
@@ -31,6 +33,13 @@ export type Answer =
 
 /** Something the owner was asked, and what they said to it. */
 export type Answered = { readonly ask: Ask; readonly answer: Answer };
+
+/** The choice that allows an agent a kind of command for good. */
+export const ALWAYS = 'always';
+
+/** The rule the owner allowed for good, or null. */
+export const ruleIn = ({ ask, answer }: Answered): string | null =>
+  'choice' in answer && answer.choice === ALWAYS ? (ask.rule ?? null) : null;
 
 /** An ask that waits for the owner. */
 export type InboxItem = {

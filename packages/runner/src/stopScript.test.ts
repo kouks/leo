@@ -27,10 +27,11 @@ it('leaves no process of a job behind that was stopped', async () => {
     env: LEO_ENV,
     workspaceOf: () => Promise.resolve({ dir: folder, home: folder, inputs: '', base: '' }),
   });
+  const revision = { ...step, definition: { ...definition, commands } };
   const engine = createEngine({
     log,
     executors: { ...fakeExecutors(), script },
-    steps: { resolveStep: () => ({ ...step, definition: { ...definition, commands } }) },
+    steps: { resolveStep: () => revision, saveStep: () => revision },
   });
   const steps = { checks: { use: { id: 'checks', tag: 'latest' }, next: { pass: 'done' } } };
   engine.startJob({ ...job.template, steps }, {});

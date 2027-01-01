@@ -124,6 +124,7 @@ describe('jobState', () => {
       ask: null,
       answer: null,
       answers: [],
+      allowed: {},
       currentStep: null,
       queued: false,
       session: null,
