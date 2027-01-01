@@ -94,9 +94,11 @@ const answered = (job: Job, answer: Answer): Line => {
 
 const jobLine = (
   job: Job,
-  event: EventOf<'answered' | 'paused' | 'resumed' | 'stopped' | 'failed' | 'done'>,
+  event: EventOf<'message' | 'answered' | 'paused' | 'resumed' | 'stopped' | 'failed' | 'done'>,
 ): Line => {
   switch (event.type) {
+    case 'message':
+      return { text: `You: ${event.text}` };
     case 'answered':
       return answered(job, event.answer);
     case 'paused':

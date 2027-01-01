@@ -7,6 +7,7 @@ import { refuseApiKey } from './agentEnv';
 import { endOf, isGone, tokensOf } from './agentOutcome';
 import { createAsking } from './agentPermission';
 import { openSession, type SessionOptions } from './agentSession';
+import { createTalk } from './agentTalk';
 import type { Workspace, WorkspaceOf } from './workspace';
 
 export type AgentExecutorOptions = SessionOptions & { readonly workspaceOf: WorkspaceOf };
@@ -18,25 +19,22 @@ type Run = {
 };
 
 const turn = {
-  /** One turn of the step's session. Returns false if the session is gone, so there was none. */
+  /** One run of the step's session. Returns false if the session is gone, so there was none. */
   async *run({ options, context, workspace }: Run): AsyncGenerator<StepEvent, boolean> {
     const { job, step } = context;
     const asking = createAsking(job, workspace);
     const { canUseTool } = asking;
+    const talk = createTalk(context, workspace);
     const activity = createActivity(workspace);
-    let hasSpoken = false;
     let end: SDKResultMessage | undefined;
-    for await (const message of openSession(options, { context, workspace, canUseTool })) {
-      if (message.type === 'assistant' && !hasSpoken) {
-        hasSpoken = true;
-        yield { type: 'session', id: message.session_id };
-      }
+    const opening = { context, workspace, prompt: talk.says, canUseTool };
+    for await (const message of openSession(options, opening)) {
+      yield* talk.heard(message);
       yield* activity.take(message);
-      if (message.type === 'result') {
-        end = message;
-        // Leaving the loop ends the process and whatever the agent left running.
-        break;
-      }
+      if (message.type !== 'result') continue;
+      end = message;
+      // Leaving the loop ends the process and whatever the agent left running.
+      if (message.is_error || !talk.hasMore()) break;
     }
     yield* activity.rest();
     invariant(end, 'The agent stopped without an answer');

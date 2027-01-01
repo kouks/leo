@@ -1,14 +1,12 @@
-import { type Answer, type InboxItem, ruleIn } from './ask';
-import { must } from './assert';
+import type { InboxItem } from './ask';
 import type { EventLog, LoggedEvent } from './eventLog';
 import type { Executors } from './executor';
-import { itemFor, openItems } from './inbox';
+import { openItems } from './inbox';
 import type { Job, JobTemplate } from './job';
 import { createJobRuns } from './jobRuns';
-import { isOver, jobState } from './jobState';
-import { STOP } from './nextTransition';
+import { jobState } from './jobState';
+import { type OwnerActions, ownerActions } from './ownerActions';
 import type { RecordEvent } from './runJob';
-import { allowCommands } from './step';
 import type { StepLibrary } from './stepLibrary';
 import type { Template } from './template';
 
@@ -20,17 +18,13 @@ export type EngineOptions = {
   readonly agentSlots?: number;
 };
 
-export type Engine = {
+export type Engine = OwnerActions & {
   /** Starts a job and returns its id. The job runs on in the background. */
   readonly startJob: (template: Template, inputs: Job['inputs']) => string;
   /** Carries on with every job in the log that was running when Leo stopped. */
   readonly resume: () => void;
-  /** Stops a job for good, and ends its step if one runs. Does nothing to a job that is over. */
-  readonly stop: (jobId: string) => void;
   /** What waits for the owner, oldest first. */
   readonly inbox: () => readonly InboxItem[];
-  /** Answers an item, and its job carries on. Throws if it is not open or the answer doesn't fit. */
-  readonly resolve: (itemId: string, answer: Answer) => void;
   /** The ids of the jobs that wait for an agent slot, first in line first. */
   readonly queue: () => readonly string[];
   /** Resolves once every job is over or halted. */
@@ -49,17 +43,6 @@ const snapshot = (template: Template, { resolveStep }: EngineOptions['steps']): 
   ),
 });
 
-/** Lets later jobs run these commands in the job's step too: they start with its newest revision. */
-const allowForGood = (library: EngineOptions['steps'], job: Job, rule: string): void => {
-  const { id } = must(job.template.steps[job.currentStep ?? ''], `Job ${job.id} is in no step`).use;
-  const { definition } = library.resolveStep({ id, tag: 'latest' });
-  library.saveStep(allowCommands(definition, [rule]));
-};
-
-/** Whether the owner gives up on a job that is out of rounds. */
-const isStop = ({ reason }: Job, answer: Answer): boolean =>
-  reason === 'round_limit' && 'choice' in answer && answer.choice === STOP;
-
 const IN_LINE = { running: 0, queued: 1, neither: 2 } as const;
 
 const placeInLine = ({ queued, currentStep, outcome }: Job): keyof typeof IN_LINE => {
@@ -74,49 +57,37 @@ const inLine = (events: readonly LoggedEvent[]): readonly Job[] =>
     .sort((a, b) => IN_LINE[placeInLine(a.job)] - IN_LINE[placeInLine(b.job)] || a.last - b.last)
     .map(({ job }) => job);
 
-/** A job as it is when Leo starts. A step that was under way is marked as run again. */
-const restarted = (job: Job, record: RecordEvent): Job => {
+/** Marks a step that was under way when Leo stopped as run again. */
+const restart = (job: Job, record: RecordEvent): void => {
   const { id: jobId, status, currentStep: step } = job;
-  return status === 'running' && step !== null && placeInLine(job) === 'running'
-    ? record(job, { jobId, type: 'step_restarted', step })
-    : job;
+  if (status === 'running' && step !== null && placeInLine(job) === 'running') {
+    record({ jobId, type: 'step_restarted', step });
+  }
 };
 
 export const createEngine = (options: EngineOptions): Engine => {
   const { log, steps } = options;
   const runs = createJobRuns(options);
   const { record } = runs;
-  const stop = (jobId: string): void => {
-    const job = jobState(log.eventsOf(jobId));
-    if (isOver(job)) return;
-    // First, so that its step has no more to say.
-    runs.abort(jobId);
-    record(job, { jobId, type: 'stopped' });
-  };
 
   return {
     startJob: (template, inputs) => {
       const jobId = String(log.jobCount() + 1);
       const started = { type: 'started', template: snapshot(template, steps), inputs } as const;
-      runs.start(record(undefined, structuredClone({ jobId, ...started })));
+      record(structuredClone({ jobId, ...started }));
+      runs.start(jobId);
       return jobId;
     },
     resume: () => {
       // shortcut: reads the whole log. Keep a table of unfinished jobs once that slows the start.
       for (const job of inLine(log.eventsSince(0))) {
-        if (!runs.has(job.id)) runs.start(restarted(job, record));
+        if (runs.has(job.id)) continue;
+        restart(job, record);
+        runs.start(job.id);
       }
     },
-    stop,
     inbox: () => openItems(log),
-    resolve: (itemId, answer) => {
-      const { jobId, ask } = itemFor(log, itemId, answer);
-      const job = jobState(log.eventsOf(jobId));
-      const rule = ruleIn({ ask, answer });
-      if (rule !== null) allowForGood(steps, job, rule);
-      if (isStop(job, answer)) stop(jobId);
-      else runs.start(record(job, structuredClone({ jobId, type: 'answered', answer })));
-    },
+    ...ownerActions({ log, steps, runs }),
     queue: runs.queue,
     idle: runs.idle,
     close: runs.close,

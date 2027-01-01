@@ -9,17 +9,21 @@ import path from 'node:path';
 import { createInterface } from 'node:readline';
 
 import {
+  answerIn,
   argument,
   atHome,
+  type Heard,
   inInputs,
   inputs,
+  interject,
+  listen,
   mayUse,
   need,
-  type Permission,
   resumed,
   say,
   session_id,
   waiting,
+  wishIn,
 } from './fakeClaudeIo.ts';
 
 type Answer = { readonly outcome: string; readonly summary: string };
@@ -27,17 +31,18 @@ type Answer = { readonly outcome: string; readonly summary: string };
 /** Holds the task of the session, which it remembers when it is resumed. */
 const memory = atHome(`session-${session_id}`);
 
-/** Never ends, when the task asks for that, unless the session goes on after a break. */
-const takeLong = async (ticket: string) => {
-  if (!ticket.includes('Take long') || resumed !== undefined) return;
+/**
+ * Works until the owner says something, when the task asks for that, and returns it. Or works for
+ * ever and hears nothing. A session that goes on after a break does neither.
+ */
+const takeLong = async (ticket: string): Promise<string> => {
+  const hears = ticket.includes('Listen');
+  if ((!hears && !ticket.includes('Take long')) || resumed !== undefined) return '';
   say({ type: 'assistant', session_id, message: { content: [{ type: 'text', text: 'Hm' }] } });
   writeFileSync(atHome('started'), String(process.pid));
-  setInterval(() => undefined, 1000);
-  await new Promise(() => undefined);
+  setInterval(() => undefined, 1000).unref();
+  return hears ? listen() : new Promise(() => undefined);
 };
-
-/** What the owner answered, in the message that the session goes on with. */
-const answerIn = (message: string) => /^Their answer: (.+)$/m.exec(message)?.[1];
 
 /** Asks the owner when the task says so. Leo ends the turn then, so there is no answer yet. */
 const askFirst = async (ticket: string): Promise<boolean> => {
@@ -69,12 +74,13 @@ const runCommand = async (): Promise<boolean> => {
 const spec = async (message: string): Promise<Answer | null> => {
   need(readdirSync(inputs).join() === 'ticket.md', 'the task alone in the inputs folder');
   const ticket = readFileSync(inInputs('ticket.md'), 'utf8');
-  await takeLong(ticket);
+  const wish = wishIn(`${message}\n${await takeLong(ticket)}`);
   const answer = answerIn(message);
   if (answer === undefined && (await askFirst(ticket))) return null;
   const start = resumed === undefined ? 'Make' : 'After a break, make';
   const takes = answer === undefined ? '' : ` It takes: ${answer}.`;
-  writeFileSync(inInputs('SPEC.md'), `${start} \`sum\` add.${takes}\n\n${ticket}`);
+  const wanted = wish === undefined ? '' : ` Also: ${wish}.`;
+  writeFileSync(inInputs('SPEC.md'), `${start} \`sum\` add.${takes}${wanted}\n\n${ticket}`);
   return { outcome: 'ok', summary: 'Wrote the spec' };
 };
 
@@ -105,13 +111,6 @@ const work = async (task: string, message: string): Promise<Answer | null> => {
   return { outcome: 'ok', summary: 'Nothing to change' };
 };
 
-type Heard = {
-  readonly type: string;
-  readonly request_id?: string;
-  readonly response?: { readonly request_id: string; readonly response?: Permission };
-  readonly message?: { readonly content: string };
-};
-
 /** Takes one turn of the session, and says how it went. */
 const take = async (message: string) => {
   const used = { inputTokens: 100, cacheCreationInputTokens: 800, outputTokens: 100 };
@@ -132,12 +131,16 @@ const take = async (message: string) => {
   }
 };
 
+let isAtWork = false;
 for await (const line of createInterface(process.stdin)) {
-  const { type, request_id, response, message } = JSON.parse(line) as Heard;
+  const { type, uuid = '', request_id, response, message } = JSON.parse(line) as Heard;
   if (type === 'control_request') {
     say({ type: 'control_response', response: { subtype: 'success', request_id, response: {} } });
   }
   if (response !== undefined) waiting.get(response.request_id)?.(response.response);
-  // Without waiting: what it asks is answered on a later line.
-  if (message !== undefined) void take(message.content);
+  if (message === undefined) continue;
+  // Without waiting: what it asks, and what the owner says, comes on a later line.
+  if (isAtWork) interject({ uuid, message });
+  else void take(message.content);
+  isAtWork = true;
 }

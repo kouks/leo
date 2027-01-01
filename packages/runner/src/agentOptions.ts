@@ -31,5 +31,7 @@ export const agentOptions = (step: AgentStep, { dir, inputs }: Workspace): Optio
   // Edits, `mkdir`, `rm` and the like are free in the clone and the inputs folder, but not in `.git`.
   permissionMode: 'acceptEdits',
   allowedTools: step.access.commands.map((command) => `Bash(${command} *)`),
+  // Tells when the agent reads a message: it may be long after Leo sent it.
+  extraArgs: { 'replay-user-messages': null },
   outputFormat: { type: 'json_schema', schema: answerSchema(step.outcomes) },
 });

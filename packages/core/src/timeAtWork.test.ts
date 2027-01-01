@@ -24,7 +24,8 @@ it('leaves out the time a step waits, for the owner or for a slot', () => {
     [100, on({ type: 'answered', answer: { choice: 'yes' } })],
     [2, on({ type: 'step_queued', step: 'build' })],
     [100, on({ type: 'slot_taken', step: 'build' })],
-    [4, says],
+    [1, on({ type: 'message', text: 'Smaller' })],
+    [3, says],
     // Leo was off for a while, and when it stopped is not known.
     [100, on({ type: 'step_restarted', step: 'build' })],
     [8, says],

@@ -87,8 +87,8 @@ export const startApi = async () => {
   const stopJob = (id: string) => {
     stopped.push(id);
   };
-  const { resolve } = createEngine({ ...leo, executors: fakeExecutors() });
-  const routes = apiRoutes({ ...leo, startJob, stopJob, resolve, diffOf });
+  const { resolve, message } = createEngine({ ...leo, executors: fakeExecutors() });
+  const routes = apiRoutes({ ...leo, startJob, stopJob, resolve, message, diffOf });
   const server = await startHttpServer({ port: 0, webDir: '', routes, complain });
   /** Runs a job until it is over or needs the owner. Returns its id. */
   const run = async (outcomes: FakeScript, { inputs = INPUTS, ...told }: RunOptions = {}) => {

@@ -12,6 +12,9 @@ const resultOf = ({ name, exitCode, output }: CheckResult): string =>
 const BEFORE =
   'An agent was at this step before you, and its session is gone. The clone is as it left it. This is what the owner told it.';
 
+/** A message from the owner. Claude Code would take one that starts with `/` for a command. */
+export const ownersWords = (text: string): string => `The owner says:\n${text}`;
+
 export type AgentTaskOptions = Pick<Workspace, 'base' | 'inputs'> & {
   /** The names of the files in `inputs`. */
   readonly files: readonly string[];
@@ -21,12 +24,17 @@ export type AgentTaskOptions = Pick<Workspace, 'base' | 'inputs'> & {
 export const agentTask = (
   { step, round, note, job }: StepContext,
   { base, inputs, files }: AgentTaskOptions,
-): string =>
-  [
+): string => {
+  const said = (wasRead: boolean): readonly string[] =>
+    job.messages.filter(({ isRead }) => isRead === wasRead).map(({ text }) => ownersWords(text));
+  const before = [...job.answers.map(told), ...said(true)];
+  return [
     `Do the step "${step.definition.name}", round ${round}.`,
     `You are in the job's own clone of the repository, on its own branch. The branch started at commit ${base}.`,
     [`The inputs folder is ${inputs}. It has:`, ...files.map((file) => `- ${file}`)].join('\n'),
     ...(note === null ? [] : [`The step before says:\n${note}`]),
     ...job.checks.map(resultOf),
-    ...(job.answers.length === 0 ? [] : [BEFORE, ...job.answers.map(told)]),
+    ...(before.length === 0 ? [] : [BEFORE, ...before]),
+    ...said(false),
   ].join('\n\n');
+};

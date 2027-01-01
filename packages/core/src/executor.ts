@@ -10,6 +10,8 @@ export type StepContext = {
   /** What the step before had to say, such as why it sent the job back. */
   readonly note: string | null;
   readonly signal: AbortSignal;
+  /** What the owner says while the step runs. What they said before is in `job.messages`. */
+  readonly messages: AsyncIterable<string>;
 };
 
 /** What a step says while it works. */
@@ -17,6 +19,8 @@ export type StepReport =
   | { readonly type: 'output'; readonly text: string; readonly code?: string }
   /** The Claude session an agent step runs in, each time it speaks for the first time in a run. */
   | { readonly type: 'session'; readonly id: string }
+  /** The agent has read the next so many of the owner's messages. */
+  | { readonly type: 'read'; readonly messages: number }
   /** What a session has used so far, over all of its runs. */
   | { readonly type: 'usage'; readonly session: string; readonly tokens: number };
 

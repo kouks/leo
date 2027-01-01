@@ -2,10 +2,11 @@ import { type Answered, ruleIn } from './ask';
 import { invariant, must } from './assert';
 import type { Job, JobStatus, WaitReason } from './job';
 import type { JobEvent } from './jobEvent';
+import { messagesAfter } from './messages';
 
 type EventType = JobEvent['type'];
 
-const STATUS_AFTER: Readonly<Record<EventType, JobStatus>> = {
+const STATUS_AFTER: Readonly<Record<Exclude<EventType, 'message'>, JobStatus>> = {
   started: 'running',
   step_started: 'running',
   step_queued: 'running',
@@ -36,6 +37,7 @@ const TAKES: Readonly<Record<Place, readonly (Exclude<EventType, 'waiting'> | Wa
     'step_event',
     'step_ended',
     'human',
+    'message',
     'paused',
     'stopped',
     'failed',
@@ -114,17 +116,21 @@ export const applyEvent = (job: Job | undefined, event: JobEvent): Job => {
     const { template, inputs } = event;
     const position = { currentStep: null, queued: false, session: null, outcome: null, rounds: {} };
     const handover = { note: null, checks: [], commit: null };
-    const halt = { reason: null, ...NOTHING_ASKED, allowed: {} };
+    const halt = { reason: null, ...NOTHING_ASKED, messages: [], allowed: {} };
     return { id, template, inputs, status: 'running', ...halt, ...position, ...handover };
   }
   invariant(
     event.jobId === job.id && fits(job, event),
     `Job ${job.id} is ${job.status} and cannot take ${JSON.stringify(event)}`,
   );
+  const messages = messagesAfter(job.messages, event);
+  // Whatever the job does, it goes on with it.
+  if (event.type === 'message') return { ...job, messages };
   const reason = 'reason' in event ? event.reason : null;
   const queued = event.type === 'step_queued';
   const status = STATUS_AFTER[event.type];
-  return { ...job, status, reason, queued, ...askAfter(job, event), ...stepAfter(job, event) };
+  const halt = { status, reason, queued, messages };
+  return { ...job, ...halt, ...askAfter(job, event), ...stepAfter(job, event) };
 };
 
 /** A job as its events left it. */
