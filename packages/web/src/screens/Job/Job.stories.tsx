@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { JobSummary } from '@leo/core/api';
 
 import { itemOf } from '@/data/askFixture';
+import { CONTROLS } from '@/data/controlsFixture';
 import { detailOf, fixtureStore, jobOf, SPEC } from '@/data/leoFixture';
 import type { LeoState } from '@/data/leoState';
 import { LeoContext } from '@/data/useLeo';
@@ -19,8 +20,10 @@ const withJob = (detail: LeoState['details'][string]): Pick<Story, 'decorators'>
   ],
 });
 
-const withSummary = (summary: Partial<JobSummary>) =>
-  withJob(detailOf({ summary: jobOf(summary), spec: SPEC }));
+const withSummary = (changes: Partial<JobSummary>) => {
+  const summary = jobOf(changes);
+  return withJob(detailOf({ summary, spec: SPEC, controls: CONTROLS[summary.status] }));
+};
 
 const meta = {
   title: 'Screens/Job',
@@ -42,6 +45,7 @@ export const Waiting: Story = withJob(
     }),
     spec: SPEC,
     item: itemOf(),
+    controls: CONTROLS.waiting,
   }),
 );
 export const Paused: Story = withSummary({ status: 'paused' });

@@ -1,31 +1,14 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { expect, type Page } from '@playwright/test';
+import { expect } from '@playwright/test';
 
 import { runLeo, serveLeo } from './leoProcess';
 import { expectAccessible, test } from './leoTest';
-import { git, makeToyRepository } from './toyRepository';
+import { leoEnv, poster, prepare, startJobWith, startLongJob, status } from './realJob';
+import { git } from './toyRepository';
 
-/** Everything here is real but Claude: the clone, the commits, npm and the Agent SDK. */
-const leoEnv = {
-  LEO_CLAUDE_PATH: path.join(import.meta.dirname, 'fakeClaude.ts'),
-  OWNERS_SECRET: 'nobody may see this',
-};
 test.use({ leoEnv });
-
-/** Makes the toy repository and a task for it, and returns the command that starts the job. */
-const prepare = (home: string, task: string) => {
-  const folder = path.dirname(home);
-  const toy = path.join(folder, 'toy');
-  makeToyRepository(toy);
-  const file = path.join(folder, 'task.md');
-  writeFileSync(file, task);
-  return { toy, command: ['start', 'implement-feature', '--repo', toy, '--task', file] };
-};
-
-const status = (page: Page, name: string) =>
-  page.getByRole('main').locator('header').getByText(name, { exact: true });
 
 test('a job takes a task to a reviewed commit', async ({ home, leo, ownersPage: page }) => {
   const { toy, command } = prepare(home, '# Fix sum\n\n- sum(1, 2) is 3\n');
@@ -70,33 +53,6 @@ test('a job takes a task to a reviewed commit', async ({ home, leo, ownersPage: 
   expect(git(toy, 'status', '--short')).toBe('');
 });
 
-/** Posts to the API as the web does. */
-const poster = (page: Page, link: string) => {
-  const { origin } = new URL(link);
-  return (target: string, data?: object) =>
-    page.request.post(origin + target, { headers: { origin }, ...(data && { data }) });
-};
-
-/** Starts a job whose first agent leaves `mark`. Returns a way to tell whether it still runs. */
-const startJobWith = async (home: string, task: string, markName: string) => {
-  await runLeo(home, ['token'], 'sk-ant-oat01-fake\n');
-  const started = await runLeo(home, prepare(home, `# Fix sum\n\n${task}\n`).command);
-  expect(started).toMatchObject({ code: 0, complaints: '' });
-  const mark = path.join(home, 'jobs', '1', 'home', markName);
-  await expect.poll(() => existsSync(mark), { timeout: 20_000 }).toBe(true);
-  const pid = Number(readFileSync(mark, 'utf8'));
-  return () => {
-    try {
-      return process.kill(pid, 0);
-    } catch {
-      return false;
-    }
-  };
-};
-
-/** Its first agent never ends. */
-const startLongJob = (home: string) => startJobWith(home, 'Take long.', 'started');
-
 test('the changes of a job follow it', async ({ home, leo, ownersPage: page }) => {
   await runLeo(home, ['token'], 'sk-ant-oat01-fake\n');
   const { command } = prepare(home, '# Fix sum\n\n- sum(1, 2) is 3\n');
@@ -115,20 +71,6 @@ test('the changes of a job follow it', async ({ home, leo, ownersPage: page }) =
   await expectAccessible(page);
 });
 
-test('a job that is stopped ends its agent', async ({ home, leo, ownersPage: page }) => {
-  const isAtWork = await startLongJob(home);
-  expect(isAtWork()).toBe(true);
-  await page.getByRole('link', { name: /Fix sum/ }).click();
-  await expect(status(page, 'Working')).toBeVisible();
-
-  // The button comes with the job controls.
-  expect((await poster(page, leo.link)('/api/jobs/1/stop')).status()).toBe(204);
-  await expect(status(page, 'Stopped')).toBeVisible();
-  await expect.poll(isAtWork).toBe(false);
-  const activity = page.getByRole('tabpanel', { name: 'Activity' });
-  await expect(activity.getByRole('listitem').first()).toContainText('Stopped by you');
-});
-
 test('an agent goes on with its session after Leo was stopped', async ({ home, leo, page }) => {
   const isAtWork = await startLongJob(home);
   await leo.stop();
@@ -141,70 +83,6 @@ test('an agent goes on with its session after Leo was stopped', async ({ home, l
   await page.getByRole('tab', { name: 'Spec' }).click();
   // Only the session that had begun knows its task.
   await expect(page.getByRole('tabpanel')).toContainText('After a break, make sum add.');
-  await next.stop();
-});
-
-test('an agent hears its owner while it works', async ({ home, leo, ownersPage: page }) => {
-  const isAtWork = await startJobWith(home, 'Listen.', 'started');
-  await page.getByRole('link', { name: /Fix sum/ }).click();
-  const say = (text: string) => poster(page, leo.link)('/api/jobs/1/message', { text });
-  expect((await say('Floats are fine')).status()).toBe(204);
-  const activity = page.getByRole('tabpanel', { name: 'Activity' });
-  await expect(activity).toContainText('You: Floats are fine');
-  // It was not stopped for this: the same agent goes on, and does what it was told.
-  await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
-  expect(isAtWork()).toBe(false);
-  await page.getByRole('tab', { name: 'Spec' }).click();
-  await expect(page.getByRole('tabpanel')).toContainText('Make sum add. Also: Floats are fine.');
-
-  const late = await say('One more thing');
-  expect(late.status()).toBe(409);
-  expect(await late.json()).toEqual({ error: 'The job is over.' });
-});
-
-test('a message that no agent has read survives a restart', async ({ home, leo, page }) => {
-  await startLongJob(home);
-  await page.goto(leo.link);
-  const said = await poster(page, leo.link)('/api/jobs/1/message', { text: 'Floats are fine' });
-  expect(said.status()).toBe(204);
-  await leo.stop();
-
-  const next = await serveLeo(home, ['--port', '0'], leoEnv);
-  await page.goto(next.link);
-  await page.goto(new URL('/jobs/1', next.link).href);
-  await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole('tabpanel')).toContainText('You: Floats are fine');
-  await page.getByRole('tab', { name: 'Spec' }).click();
-  const spec = 'After a break, make sum add. Also: Floats are fine.';
-  await expect(page.getByRole('tabpanel')).toContainText(spec);
-  await next.stop();
-});
-
-test('an interrupted job waits for its owner, over a restart too', async ({ home, leo, page }) => {
-  const isAtWork = await startLongJob(home);
-  await page.goto(leo.link);
-  const act = (link: string, action: string, data?: object) =>
-    poster(page, link)(`/api/jobs/1/${action}`, data).then((answer) => answer.status());
-  expect(await act(leo.link, 'interrupt')).toBe(204);
-  await page.getByRole('link', { name: /Fix sum/ }).click();
-  await expect(status(page, 'Paused')).toBeVisible();
-  const activity = page.getByRole('tabpanel', { name: 'Activity' });
-  await expect(activity.getByRole('listitem').first()).toContainText('Interrupted by you');
-  await expect.poll(isAtWork).toBe(false);
-  expect(await act(leo.link, 'pause')).toBe(409);
-  expect(await act(leo.link, 'message', { text: 'Floats are fine' })).toBe(204);
-  await leo.stop();
-
-  const next = await serveLeo(home, ['--port', '0'], leoEnv);
-  await page.goto(next.link);
-  await page.goto(new URL('/jobs/1', next.link).href);
-  await expect(status(page, 'Paused')).toBeVisible();
-  await expect(activity.getByRole('listitem').first()).toContainText('You: Floats are fine');
-  expect(await act(next.link, 'resume')).toBe(204);
-  await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('tab', { name: 'Spec' }).click();
-  const spec = 'After a break, make sum add. Also: Floats are fine.';
-  await expect(page.getByRole('tabpanel')).toContainText(spec);
   await next.stop();
 });
 

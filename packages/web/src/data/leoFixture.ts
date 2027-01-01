@@ -7,6 +7,7 @@ import type {
   TemplateSummary,
 } from '@leo/core/api';
 
+import { CONTROLS } from './controlsFixture';
 import { EMPTY, type LeoState } from './leoState';
 import type { LeoStore } from './leoStore';
 
@@ -72,6 +73,7 @@ export const detailOf = (changes: Partial<JobDetail> = {}): JobDetail => ({
   ],
   spec: null,
   item: null,
+  controls: CONTROLS.running,
   checks: [],
   inputs: [
     ticketOf('LIN-482'),
@@ -95,6 +97,7 @@ export const messageOf = (
   spec: null,
   checks: null,
   item: null,
+  controls: CONTROLS.running,
   ...news,
 });
 
@@ -110,5 +113,6 @@ export const fixtureStore = (state: Partial<LeoState> = {}): LeoStore => {
     openHistory: stop,
     loadOlder: stop,
     answer: () => Promise.resolve(null),
+    control: () => Promise.resolve(null),
   };
 };

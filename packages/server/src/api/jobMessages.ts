@@ -1,4 +1,5 @@
 import type { JobMessage } from '@leo/core/api';
+import { controlProblems } from '@leo/core/controls';
 import type { LoggedEvent } from '@leo/core/eventLog';
 import { itemOf } from '@leo/core/inbox';
 
@@ -19,6 +20,7 @@ export const messageOf = (
   spec: specOf(event),
   checks: event.type === 'step_ended' ? (event.checks ?? null) : null,
   item: event.type === 'waiting' ? itemOf(event) : null,
+  controls: controlProblems(after.job),
 });
 
 /** One message for each of a job's events, of which it needs all. */

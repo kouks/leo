@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JobSummary } from '@leo/core/api';
 
 import { FAILED, LIMITER } from '@/data/changesFixture';
+import { CONTROLS } from '@/data/controlsFixture';
 import { detailOf, fixtureStore, jobOf, messageOf, SPEC } from '@/data/leoFixture';
 import { type Answers, stubLeo } from '@/data/leoServerFixture';
 import type { LeoState } from '@/data/leoState';
@@ -28,7 +29,11 @@ const inLeo = (store: LeoStore) =>
   );
 const open = (detail: LeoState['details'][string]) =>
   inLeo(fixtureStore({ details: { '14': detail } }));
-const header = () => screen.getByRole('heading', { level: 1 }).parentElement?.textContent;
+/** What the header says, without its buttons. */
+const header = () =>
+  screen
+    .getByRole('heading', { level: 1 })
+    .parentElement?.textContent.replace(/(Pause|Resume)Stop$/, '');
 const lines = () => within(screen.getByRole('tabpanel')).getAllByRole('listitem');
 const choose = (name: string) => {
   fireEvent.click(screen.getByRole('tab', { name }));
@@ -70,6 +75,23 @@ describe('the header', () => {
     open(detailOf());
     expect(screen.getByRole('link', { name: 'Dashboard' }).getAttribute('href')).toBe('/');
   });
+});
+
+it('steers the job as far as the server lets it', async () => {
+  const control = vi.fn(() => Promise.resolve(null));
+  const detail = detailOf({ controls: CONTROLS.paused });
+  inLeo({ ...fixtureStore({ details: { '14': detail } }), control });
+  const aside = screen.getByRole('textbox', { name: 'Message the agent' });
+  fireEvent.change(aside, { target: { value: 'Smaller' } });
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await Promise.resolve();
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+  expect(control.mock.calls).toEqual([
+    ['14', 'message', { text: 'Smaller' }],
+    ['14', 'resume', undefined],
+  ]);
 });
 
 it('marks the step the job is in', () => {

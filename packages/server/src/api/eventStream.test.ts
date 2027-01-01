@@ -69,7 +69,7 @@ it('sends a message for each event as it happens', async () => {
 
   const received = await upTo(lastSeq());
   expect(received.map(({ id }) => id)).toEqual(seqs());
-  const { summary, activity, item } = await api.get<JobDetail>('/api/jobs/1');
+  const { summary, activity, item, controls } = await api.get<JobDetail>('/api/jobs/1');
   expect(received.at(-1)?.message).toEqual({
     type: 'job',
     job: summary,
@@ -77,6 +77,7 @@ it('sends a message for each event as it happens', async () => {
     spec: null,
     checks: null,
     item,
+    controls,
   });
   expect(item?.ask.prompt).toBe('Approve this change?');
   expect(received.at(-2)?.message.item).toBeNull();
