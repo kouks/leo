@@ -5,6 +5,15 @@ import path from 'node:path';
 
 export type Permission = { readonly behavior: string; readonly interrupt?: boolean };
 
+/** A line from Leo. */
+export type Heard = {
+  readonly type: string;
+  readonly request_id?: string;
+  readonly response?: { readonly request_id: string; readonly response?: Permission };
+  readonly uuid?: string;
+  readonly message?: { readonly content: string };
+};
+
 export const argument = (name: string) =>
   process.argv.find((arg) => arg.startsWith(`${name}=`))?.slice(name.length + 1);
 
@@ -24,6 +33,20 @@ export const say = (message: Readonly<Record<string, unknown>>) => {
   process.stdout.write(`${JSON.stringify(message)}\n`);
 };
 
+type UserMessage = { readonly uuid: string; readonly message: { readonly content: string } };
+
+const spoken = Promise.withResolvers<UserMessage>();
+
+/** What the owner says while the session works. */
+export const interject = spoken.resolve;
+
+/** Reads what the owner says, which may take a while to come, and tells that it has. */
+export const listen = async (): Promise<string> => {
+  const said = await spoken.promise;
+  say({ ...said, type: 'user', session_id, isReplay: true });
+  return said.message.content;
+};
+
 /** What Claude Code waits for, by the id of its request. */
 export const waiting = new Map<string, (answer: Permission | undefined) => void>();
 
@@ -38,3 +61,9 @@ export const mayUse = async (tool_name: string, input: object): Promise<boolean>
   need(answer?.interrupt === true, 'its turn to end once it asks');
   return false;
 };
+
+/** What the owner answered, in the message that the session goes on with. */
+export const answerIn = (message: string) => /^Their answer: (.+)$/m.exec(message)?.[1];
+
+/** What the owner said of their own accord. */
+export const wishIn = (message: string) => /^The owner says:\n(.+)$/m.exec(message)?.[1];

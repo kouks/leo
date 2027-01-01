@@ -70,6 +70,13 @@ test('a job takes a task to a reviewed commit', async ({ home, leo, ownersPage: 
   expect(git(toy, 'status', '--short')).toBe('');
 });
 
+/** Posts to the API as the web does. */
+const poster = (page: Page, link: string) => {
+  const { origin } = new URL(link);
+  return (target: string, data?: object) =>
+    page.request.post(origin + target, { headers: { origin }, ...(data && { data }) });
+};
+
 /** Starts a job whose first agent leaves `mark`. Returns a way to tell whether it still runs. */
 const startJobWith = async (home: string, task: string, markName: string) => {
   await runLeo(home, ['token'], 'sk-ant-oat01-fake\n');
@@ -115,9 +122,7 @@ test('a job that is stopped ends its agent', async ({ home, leo, ownersPage: pag
   await expect(status(page, 'Working')).toBeVisible();
 
   // The button comes with the job controls.
-  const { origin } = new URL(leo.link);
-  const answer = await page.request.post(`${origin}/api/jobs/1/stop`, { headers: { origin } });
-  expect(answer.status()).toBe(204);
+  expect((await poster(page, leo.link)('/api/jobs/1/stop')).status()).toBe(204);
   await expect(status(page, 'Stopped')).toBeVisible();
   await expect.poll(isAtWork).toBe(false);
   const activity = page.getByRole('tabpanel', { name: 'Activity' });
@@ -136,6 +141,42 @@ test('an agent goes on with its session after Leo was stopped', async ({ home, l
   await page.getByRole('tab', { name: 'Spec' }).click();
   // Only the session that had begun knows its task.
   await expect(page.getByRole('tabpanel')).toContainText('After a break, make sum add.');
+  await next.stop();
+});
+
+test('an agent hears its owner while it works', async ({ home, leo, ownersPage: page }) => {
+  const isAtWork = await startJobWith(home, 'Listen.', 'started');
+  await page.getByRole('link', { name: /Fix sum/ }).click();
+  const say = (text: string) => poster(page, leo.link)('/api/jobs/1/message', { text });
+  expect((await say('Floats are fine')).status()).toBe(204);
+  const activity = page.getByRole('tabpanel', { name: 'Activity' });
+  await expect(activity).toContainText('You: Floats are fine');
+  // It was not stopped for this: the same agent goes on, and does what it was told.
+  await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
+  expect(isAtWork()).toBe(false);
+  await page.getByRole('tab', { name: 'Spec' }).click();
+  await expect(page.getByRole('tabpanel')).toContainText('Make sum add. Also: Floats are fine.');
+
+  const late = await say('One more thing');
+  expect(late.status()).toBe(409);
+  expect(await late.json()).toEqual({ error: 'The job is over.' });
+});
+
+test('a message that no agent has read survives a restart', async ({ home, leo, page }) => {
+  await startLongJob(home);
+  await page.goto(leo.link);
+  const said = await poster(page, leo.link)('/api/jobs/1/message', { text: 'Floats are fine' });
+  expect(said.status()).toBe(204);
+  await leo.stop();
+
+  const next = await serveLeo(home, ['--port', '0'], leoEnv);
+  await page.goto(next.link);
+  await page.goto(new URL('/jobs/1', next.link).href);
+  await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('tabpanel')).toContainText('You: Floats are fine');
+  await page.getByRole('tab', { name: 'Spec' }).click();
+  const spec = 'After a break, make sum add. Also: Floats are fine.';
+  await expect(page.getByRole('tabpanel')).toContainText(spec);
   await next.stop();
 });
 
@@ -172,10 +213,8 @@ test('an answer over the API moves a job on, once', async ({ home, leo, ownersPa
     ask: { kind: 'question', choices: [{ label: 'Numbers' }, { label: 'Text too' }] },
   });
 
-  const answer = async (data: object) => {
-    const url = `${origin}/api/inbox/${item?.id}/resolve`;
-    return (await page.request.post(url, { headers: { origin }, data })).status();
-  };
+  const answer = async (data: object) =>
+    (await poster(page, origin)(`/api/inbox/${item?.id}/resolve`, data)).status();
   expect(await answer({ choice: 'Everything' })).toBe(400);
   expect(await inbox()).toEqual([item]);
   expect(await answer({ choice: 'Text too' })).toBe(204);

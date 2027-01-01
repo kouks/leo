@@ -9,8 +9,7 @@ import type { Routes } from '../http/httpServer';
 import { sendJson } from '../http/reply';
 import { readJson, Refusal } from '../http/request';
 import { jobNameOf, nameOf } from './jobSummary';
-
-const WORDS = z.string().trim().max(10_000);
+import { WORDS } from './words';
 
 const ANSWER: z.ZodType<Answer> = z.union([
   z.strictObject({ choice: z.string(), note: WORDS.exactOptional() }),

@@ -18,6 +18,9 @@ export type JobTemplate = Omit<Template, 'steps'> & {
   >;
 };
 
+/** Something the owner said to an agent of their own accord. */
+export type OwnerMessage = { readonly text: string; readonly isRead: boolean };
+
 /** A template plus inputs, and how far it has come. */
 export type Job = {
   readonly id: string;
@@ -33,6 +36,8 @@ export type Job = {
   readonly answer: Answered | null;
   /** All that the owner has answered since the current step started, or since it ended if it has. */
   readonly answers: readonly Answered[];
+  /** What the owner said since the current step started, and what no agent has read before. */
+  readonly messages: readonly OwnerMessage[];
   /** The commands that the owner allowed a step for good since the job started, by the step's id. */
   readonly allowed: Readonly<Record<string, readonly string[]>>;
   /** The step the job is in, as a key of `template.steps`. Null until the first one starts. */

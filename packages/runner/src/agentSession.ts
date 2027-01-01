@@ -1,5 +1,3 @@
-import { readdirSync } from 'node:fs';
-
 import {
   type CanUseTool,
   type Options,
@@ -10,10 +8,8 @@ import {
 import { invariant } from '@leo/core/assert';
 import type { StepContext } from '@leo/core/executor';
 
-import { answerMessage } from './agentAsk';
 import { agentEnv, type AgentEnvOptions } from './agentEnv';
 import { agentOptions } from './agentOptions';
-import { agentTask } from './agentTask';
 import type { Workspace } from './workspace';
 
 type Session = { readonly prompt: AsyncIterable<SDKUserMessage>; readonly options: Options };
@@ -38,34 +34,11 @@ const following = (signal: AbortSignal): AbortController => {
   return controller;
 };
 
-/** What Leo's side says in a session: the task, or what the owner answered. */
-const conversation = (content: string): AsyncIterable<SDKUserMessage> => ({
-  async *[Symbol.asyncIterator]() {
-    yield await Promise.resolve({
-      type: 'user',
-      parent_tool_use_id: null,
-      message: { role: 'user', content },
-    });
-  },
-});
-
-/** For a session that was cut short at its work. */
-const CARRY_ON =
-  'Leo stopped while you were at work, and is back. See how far you came, and carry on with the step.';
-
-/** What Leo says first in this run, and the session it goes on with, if the step has one. */
-const openingOf = (context: StepContext, workspace: Workspace) => {
-  const { session, answer } = context.job;
-  if (session !== null) {
-    return { says: answer === null ? CARRY_ON : answerMessage(answer), resume: session };
-  }
-  const files = readdirSync(workspace.inputs).sort();
-  return { says: agentTask(context, { ...workspace, files }) };
-};
-
 type Opening = {
   readonly context: StepContext;
   readonly workspace: Workspace;
+  /** What Leo says. The session stays open for as long as there may be more. */
+  readonly prompt: AsyncIterable<SDKUserMessage>;
   /** Is asked about whatever the step does not allow. */
   readonly canUseTool: CanUseTool;
 };
@@ -73,16 +46,16 @@ type Opening = {
 /** Starts the Claude session of a step, or goes on with it. */
 export const openSession = (
   { env, readToken, claudePath, query = startSession }: SessionOptions,
-  { context, workspace, canUseTool }: Opening,
+  { context, workspace, prompt, canUseTool }: Opening,
 ): AsyncIterable<SDKMessage> => {
   const { definition: step } = context.step;
   invariant(step.type === 'agent', `"${step.id}" is not an agent step`);
-  const { says, ...resume } = openingOf(context, workspace);
+  const { session } = context.job;
   return query({
-    prompt: conversation(says),
+    prompt,
     options: {
       ...agentOptions(step, workspace),
-      ...resume,
+      ...(session !== null && { resume: session }),
       canUseTool,
       env: agentEnv({ env, token: readToken(), home: workspace.home }),
       abortController: following(context.signal),

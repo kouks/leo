@@ -30,6 +30,8 @@ export type JobEvent = { readonly jobId: string } & (
       readonly ask: Ask;
     }
   | { readonly type: 'answered'; readonly answer: Answer }
+  /** The owner says something to the agent at work. */
+  | { readonly type: 'message'; readonly text: string }
   | { readonly type: 'paused'; readonly reason: PauseReason }
   /** Carries on after a pause. */
   | { readonly type: 'resumed' }
