@@ -22,13 +22,32 @@ export const message = (fields: Readonly<Record<string, unknown>>): SDKMessage =
 
 export const INIT = message({ type: 'system', subtype: 'init', session_id: 'abc' });
 
+const USAGE = {
+  'claude-opus-5-6': {
+    inputTokens: 10,
+    cacheCreationInputTokens: 500,
+    cacheReadInputTokens: 9000,
+    outputTokens: 90,
+  },
+  'claude-haiku-5-5': {
+    inputTokens: 1,
+    cacheCreationInputTokens: 0,
+    cacheReadInputTokens: 0,
+    outputTokens: 2,
+  },
+};
+
 export const result = (fields: Readonly<Record<string, unknown>>): SDKMessage =>
-  message({ type: 'result', subtype: 'success', is_error: false, ...fields });
+  message({ type: 'result', subtype: 'success', is_error: false, modelUsage: USAGE, ...fields });
 
 type StubSession = { options?: Options; said: unknown[]; isOver: boolean };
 
 /** Runs the step in a session that sends `messages`, and keeps what the session was given. */
-export const runAgent = async (context: StepContext, messages: readonly SDKMessage[]) => {
+export const runAgent = async (
+  context: StepContext,
+  messages: readonly SDKMessage[],
+  onEvent: (event: StepEvent) => unknown = () => undefined,
+) => {
   const session: StubSession = { said: [], isOver: false };
   const sdk = {
     async *query(given: { prompt: AsyncIterable<SDKUserMessage>; options: Options }) {
@@ -54,6 +73,7 @@ export const runAgent = async (context: StepContext, messages: readonly SDKMessa
   try {
     for await (const event of executor.run(context)) {
       events.push({ event, sessionIsOver: session.isOver });
+      onEvent(event);
     }
   } finally {
     rmSync(inputs, { recursive: true });

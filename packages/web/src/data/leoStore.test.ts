@@ -82,7 +82,7 @@ describe('a message', () => {
     await connect();
     const asked = leo.asked.length;
     const before = { job: store.get().jobs?.[1], activity: detail().activity };
-    const spec = { lead: 'Export it.', points: [] };
+    const spec = [{ kind: 'text', text: 'Export it.' }] as const;
     leo.send(messageOf({ currentStep: 'checks', seq: 20 }, { spec }));
 
     expect(store.get().jobs?.[0]?.currentStep).toBe('checks');

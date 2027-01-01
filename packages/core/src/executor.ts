@@ -15,7 +15,9 @@ export type StepContext = {
 export type StepReport =
   | { readonly type: 'output'; readonly text: string; readonly code?: string }
   /** The Claude session an agent step runs in. */
-  | { readonly type: 'session'; readonly id: string };
+  | { readonly type: 'session'; readonly id: string }
+  /** What the session used, once it is over. */
+  | { readonly type: 'usage'; readonly tokens: number };
 
 /** What became of one command of a script step. */
 export type CheckResult = {
@@ -41,6 +43,8 @@ export type StepEvent =
       readonly checks?: readonly CheckResult[];
       /** The last commit on the job's branch, as the engine fetched it. */
       readonly commit?: string;
+      /** The spec that the step wrote, in Markdown. */
+      readonly spec?: string;
     };
 
 /** Runs one type of step. After a restart it may be run again for a step it had begun. */

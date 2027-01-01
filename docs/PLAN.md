@@ -151,6 +151,8 @@ Use the Agent SDK's `query()` with streaming input, one session per step.
 - Until the inbox exists, `permissionMode: 'dontAsk'` refuses whatever would ask, without calling `canUseTool`. An entry in `access.commands` allows the commands that start with it: `git diff` allows `git diff main`, not `git -C <path> diff`. Edits stay inside the workspace and out of its `.git`.
 - An agent's first message says which step and round it is, the commit the branch started at, the files in the inputs folder, the note of the step before, and how the last checks went, with the output of those that failed.
 - The outcome comes back through `outputFormat`, as JSON Schema draft 7. A refused token or an unknown model is a result with `subtype: 'success'` and `is_error: true`, so check both.
+- Activity is a short retelling for the owner, made from the session's messages by one pure function: files read and edited, commands, searches, what was refused, and the first line of what the agent says. Files read in a row make one line. Results, file contents and thinking are left out of the log, and a message of an unknown type says nothing.
+- A job's usage is the tokens of its sessions' results, without those read from the cache. A session that is cut short has no result, so what it used is not counted.
 - Leaving the message loop, or aborting, ends the session and every command it left running, in about two seconds.
 
 ## Isolation
@@ -158,6 +160,7 @@ Use the Agent SDK's `query()` with streaming input, one session per step.
 - **One clone per job, in its own Docker volume.** Do not use git worktrees on a shared volume: a worktree needs the main repository's `.git`, and a hook written there from one worktree runs when the engine commits in the main repository. Tested with git 2.43.
 - The engine pulls results with `git fetch <clone> <branch>` into a mirror of its own, one per repository, after every step that can commit. The commit goes on the step's ended event. A test plants hooks, a file system monitor, an ssh command and a pack hook in a clone, and none of them run. Never run other git commands on a job's clone from the engine: lint lets one file of the server start processes, and every command in it runs on the mirror.
 - A clone is made with `--no-local`. A plain local clone copies every object of the mirror, those of other jobs included.
+- The spec on the Job screen is `SPEC.md` as the spec step left it, kept in the log. Leo reads a file that an agent wrote without following a link, and only up to a size.
 - What a job changed is read in the mirror, from the commit it started at to the last one fetched. Binary files and files over 100,000 characters of patch come without their lines, and the whole diff stops at a million characters and 1,000 files, and says so. Settings in the repository, such as `.gitattributes`, cannot hide a change.
 - Git in the engine reads none of the owner's git settings. Agents commit as "Leo", and a clone cannot push.
 - Agents launch through the SDK's `spawnClaudeCodeProcess` option, which hands over `command`, `args`, `cwd`, `env` and an abort signal. Replace the command with `claude` inside the image and wrap it in `docker run -i`. All traffic with the agent goes over stdin and stdout, so the container needs no ports.

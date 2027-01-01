@@ -5,6 +5,7 @@ import type { JobDetail } from '@leo/core/api';
 import { useJobDetail } from '@/data/useLeo';
 import { dayAndClock } from '@/jobs/clock';
 import { statusOf } from '@/jobs/jobStatus';
+import { usageOf } from '@/jobs/usage';
 import { useNow } from '@/jobs/useNow';
 import { cameFrom } from '@/navigation';
 import { href } from '@/routes';
@@ -59,6 +60,7 @@ export const useJob = ({ id }: JobProps) => {
           href: href('template', summary.template.name),
         },
         started: dayAndClock(summary.startedAt, now),
+        usage: usageOf(summary.tokens),
         inputs,
       },
     },

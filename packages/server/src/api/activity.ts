@@ -48,7 +48,7 @@ const waiting = (job: Job, { step, reason }: EventOf<'waiting'>): Line => {
 };
 
 const said = ({ event }: EventOf<'step_event'>): Line | null => {
-  if (event.type === 'session') return null;
+  if (event.type !== 'output') return null;
   const { text, code } = event;
   return { text, ...(code !== undefined && { code }) };
 };

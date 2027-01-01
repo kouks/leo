@@ -27,10 +27,16 @@ const need = (condition: boolean, what: string) => {
   if (!condition) throw new Error(`The stand-in for Claude needs ${what}`);
 };
 
+const say = (message: Readonly<Record<string, unknown>>) => {
+  process.stdout.write(`${JSON.stringify(message)}\n`);
+};
+
 const build = (task: string, round: number): Answer => {
   need(existsSync(inInputs('SPEC.md')), 'a spec');
   if (round > 1) need(task.includes('sum.js: no semicolon'), 'the output of the failed check');
   const end = round > 1 ? ';' : '';
+  const input = { file_path: path.resolve('sum.js') };
+  say({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Edit', input }] } });
   writeFileSync('sum.js', `export const sum = (a, b) => a + b${end}\n`);
   execFileSync('git', ['add', '--all']);
   execFileSync('git', ['commit', '--quiet', '--message', `Fix sum, round ${round}`]);
@@ -45,18 +51,14 @@ const work = async (task: string): Promise<Answer> => {
     need(readdirSync(inputs).join() === 'ticket.md', 'the task alone in the inputs folder');
     const ticket = readFileSync(inInputs('ticket.md'), 'utf8');
     await takeLong(ticket);
-    writeFileSync(inInputs('SPEC.md'), `Make sum add.\n\n${ticket}`);
-    return { outcome: 'ok', summary: 'Make sum add.\n- sum(1, 2) is 3' };
+    writeFileSync(inInputs('SPEC.md'), `Make \`sum\` add.\n\n${ticket}`);
+    return { outcome: 'ok', summary: 'Wrote the spec' };
   }
   if (step === 'Build') return build(task, Number(round));
   const start = /started at commit (\w+)/.exec(task)?.[1] ?? '';
   const change = execFileSync('git', ['diff', start], { encoding: 'utf8' });
   need(change.includes('+export const sum = (a, b) => a + b;'), 'the change, to review it');
   return { outcome: 'ok', summary: 'Nothing to change' };
-};
-
-const say = (message: Readonly<Record<string, unknown>>) => {
-  process.stdout.write(`${JSON.stringify(message)}\n`);
 };
 
 type Heard = {
@@ -72,7 +74,8 @@ for await (const line of createInterface(process.stdin)) {
   }
   if (message === undefined) continue;
   say({ type: 'system', subtype: 'init', session_id: 'fake' });
-  const result = { type: 'result', subtype: 'success' };
+  const used = { inputTokens: 100, cacheCreationInputTokens: 800, outputTokens: 100 };
+  const result = { type: 'result', subtype: 'success', modelUsage: { fake: used } };
   try {
     say({ ...result, is_error: false, structured_output: await work(message.content) });
   } catch (error) {

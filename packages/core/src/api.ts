@@ -37,6 +37,8 @@ export type JobSummary = Pick<Job, 'id' | 'status' | 'currentStep' | 'commit'> &
   readonly round: number;
   readonly maxRounds: number;
   readonly waitingOn: Ask | null;
+  /** What its agents have used so far, without what they read from the cache again and again. */
+  readonly tokens: number;
   /** ISO times. */
   readonly startedAt: string;
   readonly updatedAt: string;
@@ -60,8 +62,12 @@ export type Activity = {
   readonly code?: string;
 };
 
-/** What the job sets out to build. */
-export type Spec = { readonly lead: string; readonly points: readonly string[] };
+export type SpecBlock =
+  | { readonly kind: 'heading' | 'text' | 'code'; readonly text: string }
+  | { readonly kind: 'points'; readonly points: readonly string[] };
+
+/** What the job sets out to build: a Markdown file, in the parts that the web shows. */
+export type Spec = readonly SpecBlock[];
 
 export type JobDetail = {
   readonly summary: JobSummary;

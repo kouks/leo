@@ -19,6 +19,7 @@ export type JobEvent = { readonly jobId: string } & (
       readonly note?: string;
       readonly checks?: readonly CheckResult[];
       readonly commit?: string;
+      readonly spec?: string;
     }
   | { readonly type: 'waiting'; readonly step: string; readonly reason: WaitReason }
   | { readonly type: 'paused'; readonly reason: PauseReason }

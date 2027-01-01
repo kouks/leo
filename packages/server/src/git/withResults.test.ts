@@ -2,9 +2,9 @@ import { all, INPUTS, setup, TEMPLATE } from '@leo/core/engineFixture';
 import type { StepExecutor } from '@leo/core/executor';
 import { expect, it } from 'vitest';
 
-import { withCommit } from './withCommit';
+import { withResults } from './withResults';
 
-it('puts the last commit on the end of a step, once the step is over', async () => {
+it('puts what a step left on its end, once the step is over', async () => {
   const order: string[] = [];
   const build: StepExecutor = {
     async *run() {
@@ -15,10 +15,10 @@ it('puts the last commit on the end of a step, once the step is over', async () 
   };
   const collect = () => {
     order.push('collected');
-    return Promise.resolve('abc123');
+    return Promise.resolve({ commit: 'abc123' });
   };
   const leo = setup();
-  const engine = leo.engine(all(withCommit(build, collect).run));
+  const engine = leo.engine(all(withResults(build, collect).run));
   const use = { id: 'build', tag: 'latest' };
   engine.startJob({ ...TEMPLATE, steps: { build: { use, next: { ok: 'done' } } } }, INPUTS);
   await engine.idle();

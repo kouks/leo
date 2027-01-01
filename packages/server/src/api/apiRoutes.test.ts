@@ -61,6 +61,7 @@ describe('the list of jobs', () => {
         round: 1,
         maxRounds: 3,
         waitingOn: { kind: 'review', ask: 'Approve this change?' },
+        tokens: 0,
         startedAt: api.log.eventsOf('1')[0]?.at,
         updatedAt: api.log.eventsOf('1').at(-1)?.at,
         seq: api.log.eventsOf('1').at(-1)?.seq,
@@ -201,23 +202,20 @@ describe('one job', () => {
 
   it('shows the notes steps leave: the spec, and why the job went back', async () => {
     const id = await api.run({ spec: [null] });
-    const step = (key: string, outcome: string, note?: string) => {
-      api.log.append({ jobId: id, type: 'step_ended', step: key, outcome, ...(note && { note }) });
+    const step = (key: string, outcome: string, left: { spec?: string; note?: string }) => {
+      api.log.append({ jobId: id, type: 'step_ended', step: key, outcome, ...left });
     };
     api.log.append({ jobId: id, type: 'resumed' });
-    step('spec', 'ok', 'Export the table.\nAll of it.\n\n- As CSV\n* Streamed\n2. In order');
+    step('spec', 'ok', { spec: 'Export the table.', note: 'Wrote it' });
     api.log.append({ jobId: id, type: 'step_started', step: 'build' });
-    step('build', 'ok', '- not a spec');
+    step('build', 'ok', { note: '- not a spec' });
     api.log.append({ jobId: id, type: 'step_started', step: 'checks' });
-    step('checks', 'fail', '1 of 212 tests failed');
+    step('checks', 'fail', { note: '1 of 212 tests failed' });
     api.log.append({ jobId: id, type: 'step_started', step: 'build' });
     api.log.append({ jobId: id, type: 'paused', reason: 'usage_limit' });
 
     const { spec } = await detail(id);
-    expect(spec).toEqual({
-      lead: 'Export the table. All of it.',
-      points: ['As CSV', 'Streamed', 'In order'],
-    });
+    expect(spec).toEqual([{ kind: 'text', text: 'Export the table.' }]);
     expect((await lines(id)).slice(-2)).toEqual([
       'Build, round 2. From Checks: 1 of 212 tests failed',
       'Paused at the usage limit',
@@ -230,6 +228,14 @@ describe('one job', () => {
     api.log.append({ jobId: id, type: 'step_restarted', step: 'spec' });
     api.log.append({ jobId: id, type: 'failed', reason: 'timeout' });
     expect((await lines(id)).slice(-2)).toEqual(['Resumed', 'Failed: Spec ran out of time']);
+  });
+
+  it('adds up what its agents used', async () => {
+    const id = await api.run({}, { said: [{ type: 'usage', tokens: 1200 }] });
+    const { summary, activity } = await detail(id);
+    // Its agents: spec, build and review.
+    expect(summary.tokens).toBe(3600);
+    expect(activity.map(({ text }) => text).join()).not.toContain('1200');
   });
 
   it('is a 404 in JSON when there is none', async () => {

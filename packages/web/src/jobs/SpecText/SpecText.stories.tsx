@@ -16,3 +16,13 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+
+export const WithCode: Story = {
+  args: {
+    spec: [
+      ...SPEC,
+      { kind: 'heading', text: 'Example' },
+      { kind: 'code', text: "toCsv([{ id: 1, name: 'Ada' }]);\n// id,name\n// 1,Ada" },
+    ],
+  },
+};

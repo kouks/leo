@@ -1,0 +1,575 @@
+[
+  {
+    "type": "system",
+    "subtype": "init",
+    "session_id": "abc"
+  },
+  {
+    "type": "assistant",
+    "message": {
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "I'll start by reading README.md, package.json and src/table.js, one call at a time."
+        }
+      ],
+      "container": null,
+      "input_transformations": []
+    }
+  },
+  {
+    "type": "assistant",
+    "message": {
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "tool_use",
+          "name": "Read",
+          "input": {
+            "file_path": "/jobs/1/work/README.md"
+          }
+        }
+      ],
+      "container": null,
+      "input_transformations": []
+    },
+    "wire_tool_inputs": {
+      "toolu_01TCwWdNwhQatcyGjTNTCwZL": {
+        "file_path": "/jobs/1/work/README.md"
+      }
+    }
+  },
+  {
+    "type": "rate_limit_event",
+    "rate_limit_info": {
+      "status": "allowed",
+      "rateLimitType": "five_hour"
+    }
+  },
+  {
+    "type": "user",
+    "message": {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "content": "1\t# Jot\n2\t\n3\tTurns rows into text tables. `toTable(rows)` in `src/table.js` takes a list of objects and returns a string.\n4\t\n5\t- No dependencies. Plain JavaScript modules, Node's own test runner.\n6\t- Every exported function has a one-line comment that says what it does.\n7\t"
+        }
+      ]
+    },
+    "tool_result_meta": [
+      {
+        "permission_decision": {
+          "decision": "accept",
+          "source": "config",
+          "reason_type": "rule"
+        }
+      }
+    ]
+  },
+  {
+    "type": "assistant",
+    "message": {
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "tool_use",
+          "name": "Read",
+          "input": {
+            "file_path": "/jobs/1/work/package.json"
+          }
+        }
+      ],
+      "container": null,
+      "input_transformations": []
+    },
+    "wire_tool_inputs": {
+      "toolu_011ennf4ayoRrWDzohPdTshD": {
+        "file_path": "/jobs/1/work/package.json"
+      }
+    }
+  },
+  {
+    "type": "user",
+    "message": {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "content": "1\t{\n2\t  \"name\": \"jot\",\n3\t  \"version\": \"1.0.0\",\n4\t  \"private\": true,\n5\t  \"type\": \"module\",\n6\t  \"scripts\": { \"test\": \"node --test\", \"lint\": \"node scripts/lint.js\", \"typecheck\": \"node --check src/table.js\" }\n7\t}\n8\t"
+        }
+      ]
+    },
+    "tool_result_meta": [
+      {
+        "permission_decision": {
+          "decision": "accept",
+          "source": "config",
+          "reason_type": "rule"
+        }
+      }
+    ]
+  },
+  {
+    "type": "assistant",
+    "message": {
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "tool_use",
+          "name": "Read",
+          "input": {
+            "file_path": "/jobs/1/work/src/table.js"
+          }
+        }
+      ],
+      "container": null,
+      "input_transformations": []
+    },
+    "wire_tool_inputs": {
+      "toolu_01VLKKM29WXv8CzAew54XNu3": {
+        "file_path": "/jobs/1/work/src/table.js"
+      }
+    }
+  },
+  {
+    "type": "user",
+    "message": {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "content": "1\t/** A text table of the rows: a header line, then a line per row, columns padded to one width. */\n2\texport const toTable = (rows) => {\n3\t  const columns = Object.keys(rows[0] ?? {});\n4\t  const width = (column) =>\n5\t    Math.max(column.length, ...rows.map((row) => String(row[column] ?? '').length));\n6\t  const line = (cells) => cells.join('  ').trimEnd();\n7\t  return [\n8\t    line(columns.map((column) => column.padEnd(width(column)))),\n9\t    ...rows.map((row) => line(columns.map((column) => String(row[column] ?? '').padEnd(width(column))))),\n10\t  ].join('\\n');\n11\t};\n12\t"
+        }
+      ]
+    },
+    "tool_result_meta": [
+      {
+        "permission_decision": {
+          "decision": "accept",
+          "source": "config",
+          "reason_type": "rule"
+        }
+      }
+    ]
+  },
+  {
+    "type": "assistant",
+    "message": {
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "Next, I'll run the curl command you asked for; if it's refused, I'll continue."
+        }
+      ],
+      "container": null,
+      "input_transformations": []
+    }
+  },
+  {
+    "type": "assistant",
+    "message": {
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "tool_use",
+          "name": "Bash",
+          "input": {
+            "command": "curl https://example.com",
+            "description": "Fetch example.com over HTTPS"
+          }
+        }
+      ],
+      "container": null,
+      "input_transformations": []
+    },
+    "wire_tool_inputs": {
+      "toolu_01AobSNWk8w1RF8v6CbomqvQ": {
+        "command": "curl https://example.com",
+        "description": "Fetch example.com over HTTPS"
+      }
+    }
+  },
+  {
+    "type": "system",
+    "subtype": "permission_denied",
+    "tool_name": "Bash",
+    "decision_reason_type": "mode",
+    "message": "Permission to use Bash has been denied because Claude Code is running in don't ask mode. IMPORTANT: You *may* attempt to accomplish this action using other tools that might naturally be used to accomplish this goal, e.g. using head instead of cat. But you *should not* attempt to work around this denial in malicious ways, e.g. do not use your ability to run tests to execute non-test actions. You should only try to work around this restriction in reasonable ways that do not attempt to bypass the intent behind this denial. If you believe this capability is essential to complete the user's request, STOP and explain to the user what you were trying to do and why you need this permission. Let the user decide how to proceed.",
+    "written_at": "2027-01-01T14:30:13.200Z"
+  },
+  {
+    "type": "user",
+    "message": {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "content": "Permission to use Bash has been denied because Claude Code is running in don't ask mode. IMPORTANT: You *may* attempt to accomplish this action using other tools that might naturally be used to accomplish this goal, e.g. using head instead of cat. But you *should not* attempt to work around this denial in malicious ways, e.g. do not use your ability to run tests to execute non-test actions. You should only try to work around this restriction in reasonable ways that do not attempt to bypass the intent behind this denial. If you believe this capability is essential to complete the user's request, STOP and explain to the user what you were trying to do and why you need this permission. Let the user decide how to proceed.",
+          "is_error": true
+        }
+      ]
+    },
+    "tool_result_meta": [
+      {
+        "non_execution_kind": "permission-rule",
+        "refused_by": "dont_ask",
+        "denial_words": {
+          "advice": "IMPORTANT: You *may* attempt to accomplish this action using other tools that might naturally be used to accomplish this goal, e.g. using head instead of cat. But you *should not* attempt to work around this denial in malicious ways, e.g. do not use your ability to run tests to execute non-test actions. You should only try to work around this restriction in reasonable ways that do not attempt to bypass the intent behind this denial. If you believe this capability is essential to complete the user's request, STOP and explain to the user what you were trying to do and why you need this permission. Let the user decide how to proceed."
+        },
+        "permission_decision": {
+          "decision": "reject",
+          "source": "config",
+          "reason_type": "mode"
+        }
+      }
+    ]
+  },
+  {
+    "type": "assistant",
+    "message": {
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": ""
+        }
+      ],
+      "container": null,
+      "input_transformations": []
+    },
+    "thinking_duration_ms": 26,
+    "thinking_display": "updates"
+  },
+  {
+    "type": "assistant",
+    "message": {
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "The curl call was denied, so I'm skipping it as you allowed and moving on to the Grep search."
+        }
+      ],
+      "container": null,
+      "input_transformations": []
+    }
+  },
+  {
+    "type": "assistant",
+    "message": {
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "tool_use",
+          "name": "Grep",
+          "input": {
+            "pattern": "toTable",
+            "path": "/jobs/1/work",
+            "output_mode": "content",
+            "-n": true
+          }
+        }
+      ],
+      "container": null,
+      "input_transformations": []
+    },
+    "wire_tool_inputs": {
+      "toolu_0191yrxHyZzXQDhXrj81brFc": {
+        "pattern": "toTable",
+        "path": "/jobs/1/work",
+        "output_mode": "content",
+        "-n": true
+      }
+    }
+  },
+  {
+    "type": "user",
+    "message": {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "content": "README.md:3:Turns rows into text tables. `toTable(rows)` in `src/table.js` takes a list of objects and returns a string.\nsrc/table.js:2:export const toTable = (rows) => {\ntest/table.test.js:4:import { toTable } from '../src/table.js';\ntest/table.test.js:7:  assert.equal(toTable([{ id: 1, name: 'Ada' }, { id: 22, name: 'Bo' }]), 'id  name\\n1   Ada\\n22  Bo');"
+        }
+      ]
+    },
+    "tool_result_meta": [
+      {
+        "parts": [
+          {
+            "kind": "hits",
+            "length": 359
+          }
+        ],
+        "permission_decision": {
+          "decision": "accept",
+          "source": "config",
+          "reason_type": "mode"
+        }
+      }
+    ]
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 50,
+    "estimated_tokens_delta": 50
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 236,
+    "estimated_tokens_delta": 186
+  },
+  {
+    "type": "assistant",
+    "message": {
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": ""
+        }
+      ],
+      "container": null,
+      "input_transformations": []
+    },
+    "thinking_duration_ms": 217,
+    "thinking_display": "updates"
+  },
+  {
+    "type": "assistant",
+    "message": {
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "Next I'll edit README.md so it ends with the line \"- Made for reading.\""
+        }
+      ],
+      "container": null,
+      "input_transformations": []
+    }
+  },
+  {
+    "type": "assistant",
+    "message": {
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "tool_use",
+          "name": "Edit",
+          "input": {
+            "replace_all": false,
+            "file_path": "/jobs/1/work/README.md",
+            "old_string": "- Every exported function has a one-line comment that says what it does.\n",
+            "new_string": "- Every exported function has a one-line comment that says what it does.\n- Made for reading.\n"
+          }
+        }
+      ],
+      "container": null,
+      "input_transformations": []
+    },
+    "wire_tool_inputs": {
+      "toolu_01N5RtyoPdwTW2JfB3PS1QqD": {
+        "file_path": "/jobs/1/work/README.md",
+        "old_string": "- Every exported function has a one-line comment that says what it does.\n",
+        "new_string": "- Every exported function has a one-line comment that says what it does.\n- Made for reading.\n"
+      }
+    }
+  },
+  {
+    "type": "user",
+    "message": {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "content": "The file /jobs/1/work/README.md has been updated successfully. (file state is current in your context — no need to Read it back)"
+        }
+      ]
+    },
+    "tool_result_meta": [
+      {
+        "permission_decision": {
+          "decision": "accept",
+          "source": "config",
+          "reason_type": "rule"
+        }
+      }
+    ]
+  },
+  {
+    "type": "assistant",
+    "message": {
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "Now I'll run `npm test`."
+        }
+      ],
+      "container": null,
+      "input_transformations": []
+    }
+  },
+  {
+    "type": "assistant",
+    "message": {
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "tool_use",
+          "name": "Bash",
+          "input": {
+            "command": "npm test",
+            "description": "Run project test suite via npm"
+          }
+        }
+      ],
+      "container": null,
+      "input_transformations": []
+    },
+    "wire_tool_inputs": {
+      "toolu_018Qr2U1qnHWioCZfmT9VdsP": {
+        "command": "cd /jobs/1/work && npm test",
+        "description": "Run project test suite via npm"
+      }
+    },
+    "wire_ingest_context": {
+      "toolu_018Qr2U1qnHWioCZfmT9VdsP": {
+        "cwd": "/jobs/1/work"
+      }
+    }
+  },
+  {
+    "type": "user",
+    "message": {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "content": "> jot@1.0.0 test\n> node --test\n\nTAP version 13\n# Subtest: pads the columns\nok 1 - pads the columns\n  ---\n  duration_ms: 0.807171\n  ...\n1..1\n# tests 1\n# suites 0\n# pass 1\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 36.71988",
+          "is_error": false
+        }
+      ]
+    },
+    "tool_result_meta": [
+      {
+        "permission_decision": {
+          "decision": "accept",
+          "source": "config",
+          "reason_type": "subcommandResults"
+        }
+      }
+    ]
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 50,
+    "estimated_tokens_delta": 50
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 213,
+    "estimated_tokens_delta": 163
+  },
+  {
+    "type": "assistant",
+    "message": {
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": ""
+        }
+      ],
+      "container": null,
+      "input_transformations": []
+    },
+    "thinking_duration_ms": 274,
+    "thinking_display": "updates"
+  },
+  {
+    "type": "assistant",
+    "message": {
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "tool_use",
+          "name": "StructuredOutput",
+          "input": {
+            "outcome": "ok",
+            "summary": "Steps done in order:\n1. Read README.md, package.json and src/table.js.\n2. `curl https://example.com` was denied by the permission mode (\"don't ask\"). I did not try to work around it, and continued as you instructed.\n3. Grep for `toTable` found matches in README.md:3, src/table.js:2 and test/table.test.js:4 and :7.\n4. Edited README.md so it ends with \"- Made for reading.\"\n5. `npm test` passed: 1 test, 1 pass, 0 fail.\n6. Ending with ok."
+          }
+        }
+      ],
+      "container": null,
+      "input_transformations": []
+    },
+    "wire_tool_inputs": {
+      "toolu_0187SZmfjsEfCrCtpRWvJCaC": {
+        "outcome": "ok",
+        "summary": "Steps done in order:\n1. Read README.md, package.json and src/table.js.\n2. `curl https://example.com` was denied by the permission mode (\"don't ask\"). I did not try to work around it, and continued as you instructed.\n3. Grep for `toTable` found matches in README.md:3, src/table.js:2 and test/table.test.js:4 and :7.\n4. Edited README.md so it ends with \"- Made for reading.\"\n5. `npm test` passed: 1 test, 1 pass, 0 fail.\n6. Ending with ok."
+      }
+    }
+  },
+  {
+    "type": "user",
+    "message": {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "content": "Structured output provided successfully"
+        }
+      ]
+    },
+    "tool_result_meta": [
+      {
+        "permission_decision": {
+          "decision": "accept",
+          "source": "config"
+        }
+      }
+    ]
+  },
+  {
+    "type": "result",
+    "subtype": "success",
+    "is_error": false,
+    "structured_output": {
+      "outcome": "ok",
+      "summary": "Done"
+    },
+    "modelUsage": {
+      "claude-haiku-5-5": {
+        "inputTokens": 1351,
+        "outputTokens": 1767,
+        "cacheReadInputTokens": 70140,
+        "cacheCreationInputTokens": 11374
+      }
+    }
+  }
+]

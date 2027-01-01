@@ -45,7 +45,7 @@ const askOf = (job: Job): Ask | null => {
     : { kind: 'question', ask: `${definition.name} has a question` };
 };
 
-export const summaryOf = ({ job, startedAt, last }: Progress): JobSummary => {
+export const summaryOf = ({ job, startedAt, tokens, last }: Progress): JobSummary => {
   const { id, status, currentStep, commit, template, rounds } = job;
   const [source = null] = inputsOf(job);
   return {
@@ -59,6 +59,7 @@ export const summaryOf = ({ job, startedAt, last }: Progress): JobSummary => {
     round: Math.max(1, ...Object.values(rounds)),
     maxRounds: template.limits.max_rounds,
     waitingOn: askOf(job),
+    tokens,
     startedAt,
     updatedAt: last.at,
     seq: last.seq,
