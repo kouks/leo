@@ -1,3 +1,4 @@
+import { type Answered, ruleIn } from './ask';
 import { invariant, must } from './assert';
 import type { Job, JobStatus, WaitReason } from './job';
 import type { JobEvent } from './jobEvent';
@@ -89,12 +90,20 @@ const stepAfter = (job: Job, event: JobEvent): Partial<Job> => {
   };
 };
 
+const allowedAfter = (job: Job, answered: Answered): Job['allowed'] => {
+  const rule = ruleIn(answered);
+  const id = job.template.steps[job.currentStep ?? '']?.use.id;
+  if (rule === null || id === undefined) return job.allowed;
+  return { ...job.allowed, [id]: [...(job.allowed[id] ?? []), rule] };
+};
+
 /** What the job asks after an event, and what it was told. */
-const askAfter = ({ ask, answers }: Job, event: JobEvent): Partial<Job> => {
+const askAfter = (job: Job, event: JobEvent): Partial<Job> => {
+  const { ask, answers } = job;
   if (event.type === 'waiting') return { ask: event.ask };
   if (event.type !== 'answered') return { ask: null };
   const answer = { ask: must(ask, 'A job that waits has an ask'), answer: event.answer };
-  return { ask: null, answer, answers: [...answers, answer] };
+  return { ask: null, answer, answers: [...answers, answer], allowed: allowedAfter(job, answer) };
 };
 
 /** The job after an event. Throws if the event cannot happen to the job as it is. */
@@ -105,7 +114,7 @@ export const applyEvent = (job: Job | undefined, event: JobEvent): Job => {
     const { template, inputs } = event;
     const position = { currentStep: null, queued: false, session: null, outcome: null, rounds: {} };
     const handover = { note: null, checks: [], commit: null };
-    const halt = { reason: null, ...NOTHING_ASKED };
+    const halt = { reason: null, ...NOTHING_ASKED, allowed: {} };
     return { id, template, inputs, status: 'running', ...halt, ...position, ...handover };
   }
   invariant(

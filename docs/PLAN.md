@@ -150,7 +150,7 @@ Use the Agent SDK's `query()` with streaming input, one session per step.
 - An allowed command must not run twice, so an answer counts as heard once the session speaks. If Leo stops between that and the command, the agent asks again.
 - The SDK can also keep a request open (`canUseTool` has no time limit) or put a call off with a `PreToolUse` hook that returns `defer`. Leo uses neither: an open request needs a live process, and the hook runs before Claude Code decides whether a call needs asking at all.
 - Some calls are not worth the owner's time. Leo turns them down and tells the agent why, and it goes on: a `cd` into the clone it is in already, a look outside the clone and the inputs folder, and more than one question in a call.
-- "Always allow" applies to the step: for the rest of the job, and saved to the step's `access.commands` as a new revision.
+- "Always allow" applies to the step: for the rest of the job, and saved to the step's `access.commands` as a new revision. The rule is the program and its subcommand (`npm install`), and the owner sees it. It is not offered where a rule would allow more than it seems to: for a command with shell operators, for programs that run whatever they are given (`node`, `bash`, `sudo`, `rm`), and for other tools.
 - Messages sent while the agent works are read after its current tool calls finish. Offer `interrupt()` as a separate button.
 - Subagents cannot ask the owner questions, so each step is its own top-level session.
 - Auth: the owner runs `claude setup-token` once; the engine passes the result as `CLAUDE_CODE_OAUTH_TOKEN`. Never set `ANTHROPIC_API_KEY`: it takes precedence and bills separately. Do not use `--bare`, which ignores the subscription token.

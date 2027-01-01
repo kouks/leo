@@ -33,6 +33,8 @@ export type Job = {
   readonly answer: Answered | null;
   /** All that the owner has answered since the current step started, or since it ended if it has. */
   readonly answers: readonly Answered[];
+  /** The commands that the owner allowed a step for good since the job started, by the step's id. */
+  readonly allowed: Readonly<Record<string, readonly string[]>>;
   /** The step the job is in, as a key of `template.steps`. Null until the first one starts. */
   readonly currentStep: string | null;
   /** Whether the current step is waiting for a free slot. The job still counts as running. */

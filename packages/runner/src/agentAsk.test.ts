@@ -78,8 +78,10 @@ describe('a call that needs the owner', () => {
         prompt: 'Run this command?',
         code: 'npm install left-pad',
         reason: 'Pad the ids',
+        rule: 'npm install',
         choices: [
           { id: 'once', label: 'Allow once' },
+          { id: 'always', label: 'Always allow' },
           { id: 'deny', label: 'Deny' },
         ],
       },
@@ -111,6 +113,15 @@ describe('a call that needs the owner', () => {
       ],
       takesText: true,
     });
+  });
+
+  it.each<Call>([
+    ['Bash', { command: 'npm install left-pad && id' }],
+    ['Write', { file_path: '/tmp/a', content: 'b' }],
+  ])('cannot always be allowed when it is %s %o', async (...call) => {
+    const ask = askIn((await play([call])).last);
+    expect(ask).not.toHaveProperty('rule');
+    expect(ask.choices.map(({ id }) => id)).toEqual(['once', 'deny']);
   });
 
   it('has to be one question', async () => {
@@ -189,6 +200,11 @@ describe('a step that was answered', () => {
       QUESTION,
       { text: 'The last 90 days' },
       'You asked the owner: Which rows?\nTheir answer: The last 90 days\n\nCarry on with the step.',
+    ],
+    [
+      INSTALL,
+      { choice: 'always' },
+      'The owner allowed this, and `npm install` from now on:\nRun this command?\nnpm install left-pad\n\nMake the very same call again, and carry on with the step.',
     ],
   ])('hears what the owner said', async (call, answer, said) => {
     const ask = askIn((await play([call])).last);

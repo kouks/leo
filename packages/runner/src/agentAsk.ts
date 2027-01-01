@@ -1,7 +1,9 @@
 import { isDeepStrictEqual } from 'node:util';
 
-import type { Answered, Ask } from '@leo/core/ask';
+import { ALWAYS, type Answered, type Ask, ruleIn } from '@leo/core/ask';
 import { z } from 'zod';
+
+import { ruleOf } from './commandRule';
 
 /** What an agent's call asks the owner, and what the agent hears of their answer. */
 
@@ -32,34 +34,39 @@ export const questionOf = (input: unknown): Ask | null => {
   return { kind: 'question', prompt: first.question, choices, takesText: true };
 };
 
-const ALLOW = 'once';
+const ONCE = 'once';
 
 /** The input of `Bash`. */
 export const COMMAND = z.object({ command: z.string(), description: z.string().optional() });
 
-const subjectOf = (tool: string, input: unknown): Pick<Ask, 'prompt' | 'code' | 'reason'> => {
+type Subject = Pick<Ask, 'prompt' | 'code' | 'reason' | 'rule'>;
+
+const subjectOf = (tool: string, input: unknown): Subject => {
   if (tool === 'Bash') {
     const { command, description } = COMMAND.parse(input);
     const reason = description !== undefined && { reason: description };
-    return { prompt: 'Run this command?', code: command, ...reason };
+    const rule = ruleOf(command);
+    const always = rule !== null && { rule };
+    return { prompt: 'Run this command?', code: command, ...reason, ...always };
   }
   return { prompt: `Use the ${tool} tool?`, code: JSON.stringify(input, null, 2) };
 };
 
-export const permissionOf = (tool: string, input: unknown): Ask => ({
-  kind: 'permission',
-  ...subjectOf(tool, input),
-  choices: [
-    { id: ALLOW, label: 'Allow once' },
-    { id: 'deny', label: 'Deny' },
-  ],
-});
+export const permissionOf = (tool: string, input: unknown): Ask => {
+  const subject = subjectOf(tool, input);
+  const always = subject.rule === undefined ? [] : [{ id: ALWAYS, label: 'Always allow' }];
+  return {
+    kind: 'permission',
+    ...subject,
+    choices: [{ id: ONCE, label: 'Allow once' }, ...always, { id: 'deny', label: 'Deny' }],
+  };
+};
 
 /** Whether the owner allowed this very call. Why the agent wants it may be in other words now. */
 export const isAllowed = (ask: Ask, { ask: asked, answer }: Answered): boolean =>
   asked.kind === 'permission' &&
   'choice' in answer &&
-  answer.choice === ALLOW &&
+  [ONCE, ALWAYS].includes(answer.choice) &&
   isDeepStrictEqual([ask.prompt, ask.code], [asked.prompt, asked.code]);
 
 const saidOf = ({ ask, answer }: Answered): string => {
@@ -75,6 +82,8 @@ export const told = (answered: Answered): string => {
     return `You asked the owner: ${ask.prompt}\nTheir answer: ${saidOf(answered)}`;
   }
   const about = `${ask.prompt}\n${ask.code}`;
+  const rule = ruleIn(answered);
+  if (rule !== null) return `The owner allowed this, and \`${rule}\` from now on:\n${about}`;
   return isAllowed(ask, answered)
     ? `The owner allowed this once:\n${about}`
     : `The owner did not allow this:\n${about}\nTheir answer: ${saidOf(answered)}`;

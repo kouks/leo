@@ -1,4 +1,5 @@
-import type { Answer, InboxItem } from './ask';
+import { type Answer, type InboxItem, ruleIn } from './ask';
+import { must } from './assert';
 import type { EventLog, LoggedEvent } from './eventLog';
 import type { Executors } from './executor';
 import { itemFor, openItems } from './inbox';
@@ -7,12 +8,13 @@ import { createJobRuns } from './jobRuns';
 import { isOver, jobState } from './jobState';
 import { STOP } from './nextTransition';
 import type { RecordEvent } from './runJob';
+import { allowCommands } from './step';
 import type { StepLibrary } from './stepLibrary';
 import type { Template } from './template';
 
 export type EngineOptions = {
   readonly log: EventLog;
-  readonly steps: Pick<StepLibrary, 'resolveStep'>;
+  readonly steps: Pick<StepLibrary, 'resolveStep' | 'saveStep'>;
   readonly executors: Executors;
   /** How many agent steps may run at once. */
   readonly agentSlots?: number;
@@ -46,6 +48,17 @@ const snapshot = (template: Template, { resolveStep }: EngineOptions['steps']): 
     ]),
   ),
 });
+
+/** Lets later jobs run these commands in the job's step too: they start with its newest revision. */
+const allowForGood = (library: EngineOptions['steps'], job: Job, rule: string): void => {
+  const { id } = must(job.template.steps[job.currentStep ?? ''], `Job ${job.id} is in no step`).use;
+  const { definition } = library.resolveStep({ id, tag: 'latest' });
+  library.saveStep(allowCommands(definition, [rule]));
+};
+
+/** Whether the owner gives up on a job that is out of rounds. */
+const isStop = ({ reason }: Job, answer: Answer): boolean =>
+  reason === 'round_limit' && 'choice' in answer && answer.choice === STOP;
 
 const IN_LINE = { running: 0, queued: 1, neither: 2 } as const;
 
@@ -97,10 +110,11 @@ export const createEngine = (options: EngineOptions): Engine => {
     stop,
     inbox: () => openItems(log),
     resolve: (itemId, answer) => {
-      const { jobId } = itemFor(log, itemId, answer);
+      const { jobId, ask } = itemFor(log, itemId, answer);
       const job = jobState(log.eventsOf(jobId));
-      const isStop = job.reason === 'round_limit' && 'choice' in answer && answer.choice === STOP;
-      if (isStop) stop(jobId);
+      const rule = ruleIn({ ask, answer });
+      if (rule !== null) allowForGood(steps, job, rule);
+      if (isStop(job, answer)) stop(jobId);
       else runs.start(record(job, structuredClone({ jobId, type: 'answered', answer })));
     },
     queue: runs.queue,
