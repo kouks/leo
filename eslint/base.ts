@@ -18,6 +18,7 @@ const TSCONFIGS = [
   'packages/{core,runner,server}/tsconfig.json',
   'packages/integrations/*/tsconfig.json',
   'packages/web/tsconfig.app.json',
+  'tests/e2e/tsconfig.json',
   'tools/tsconfig.json',
 ];
 

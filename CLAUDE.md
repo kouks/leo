@@ -53,12 +53,13 @@ pnpm format               # Prettier write  (format:check in CI)
 pnpm typecheck            # tsc -b across the workspace, tools last
 pnpm test                 # Vitest: every package, plus tools
 pnpm test:coverage        # core's tests again, with coverage; fails if packages/core drops below 90%
+pnpm test:e2e             # builds the web, then Playwright and axe on a running Leo (`pnpm exec playwright install chromium` once)
 pnpm deps:audit           # known vulnerabilities in the dependencies (fails on high or critical)
 pnpm commit:check <file>  # Conventional Commits and Linear ID check (`--text "…"` for a string)
 pnpm branch:check         # the current branch name against the Linear pattern
 ```
 
-Before you call any change done, run `pnpm lint && pnpm typecheck && pnpm test`.
+Before you call any change done, run `pnpm lint && pnpm typecheck && pnpm test`, and `pnpm test:e2e` if it touches the server or the web.
 
 ## Toolchain and version pins
 
@@ -73,7 +74,7 @@ Before you call any change done, run `pnpm lint && pnpm typecheck && pnpm test`.
 | Styling    | vanilla-extract                                                             |                                                                               |
 | Workshop   | Storybook 11                                                                | `packages/web/.storybook`, with the a11y addon.                               |
 | Lint       | ESLint 10 flat config, typescript-eslint, import-x, check-file, react-hooks |                                                                               |
-| Tests      | Vitest 5, Testing Library                                                   | Components run in jsdom.                                                      |
+| Tests      | Vitest 5, Testing Library, Playwright 1, axe                                | Components run in jsdom, the whole app in a browser.                          |
 
 Add a dependency to the package that uses it, when it first uses it. pnpm lets a package import only what its own `package.json` or the root's lists, which is what keeps React out of `core` and the Agent SDK in `runner`.
 
@@ -90,6 +91,7 @@ packages/
   web/            React UI
 steps/            the built-in steps as YAML, one file per step, named after its id
 templates/        the built-in templates as YAML
+tests/e2e/        end-to-end tests of the running app
 tools/            architecture test, ESLint config test, git checks
 eslint/           ESLint config modules, composed by eslint.config.ts
 docs/PLAN.md      the build plan
@@ -158,6 +160,9 @@ Split long files by concern, extract helpers, and use early returns and lookup t
 - **Vitest**, one project per package (the integrations share one), plus `tools`. Tests sit beside the code as `foo.test.ts`. Coverage of `packages/core` must stay at or above 90%.
 - **The engine is tested with fake executors** behind the `StepExecutor` interface, never a real agent or a real service.
 - **A test must be able to fail.** Change what it checks and watch it go red before trusting it.
+- **End-to-end tests** (`tests/e2e/*.spec.ts`, Playwright) use Leo as the owner does: `leo serve` as its own process, the built web UI and a browser, on a desktop and a phone.
+  - A ticket that adds something the owner relies on adds its end-to-end test, as complete as it can be: no mocks between the browser and the database. Only agents are fake, since a real one uses the owner's subscription. Once there are containers, the tests start real ones.
+  - `leoTest.ts` has the fixtures. `leo` is a Leo with an empty data folder of its own, and `ownersPage` a page signed in to it, which fails the test on any error in the browser's console. Each screen gets `expectAccessible`.
 - **Component tests** (`Foo.test.tsx`): query by role and name, as a user finds things.
 
 ## Linear, branches and pull requests
@@ -180,7 +185,7 @@ Split long files by concern, extract helpers, and use early returns and lookup t
 
 ## CI (GitHub Actions)
 
-- `ci.yml`, on every pull request and push to `main`: format, lint, typecheck, tests, core's coverage, build, Storybook's build.
+- `ci.yml`, on every pull request and push to `main`: `checks` (format, lint, typecheck, tests, core's coverage, build, Storybook's build) and `e2e` (the end-to-end tests; a failed run uploads the Playwright report and traces).
 - `pull-request-title.yml` checks the title and its ticket ID against the branch.
 - `audit.yml`: `pnpm deps:audit` on pull requests, pushes to `main` and weekly. Fails on high or critical.
 - **Dependabot**: npm, weekly, minor and patch only, grouped into one pull request, and only for releases a week old. Majors are done by hand.

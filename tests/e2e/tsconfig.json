@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "incremental": true,
+    "noEmit": true,
+    "tsBuildInfoFile": "../../node_modules/.cache/e2e.tsbuildinfo"
+  },
+  "include": ["**/*.ts"]
+}

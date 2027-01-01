@@ -33,4 +33,5 @@ The React app in `packages/web`. The root `CLAUDE.md` has what every task needs,
   - `global.ts`: the fonts and base styles, which the app and Storybook load once.
 - **Form controls** take `FieldProps` (`src/ui/field.ts`) and put their control in `Field`, which draws the label, the error and the note. They are controlled: a `value` and an `onChange`.
 - **Accessibility:** everything keyboard-operable with a visible focus ring; colour never the only signal, so a job waiting for the owner says so in more than orange; a control can't be disabled without saying why (`disabledReason`, which shows as its tooltip). The a11y addon shows axe's violations on every story.
+- **A new screen** gets an end-to-end test in `tests/e2e` with real data from a running server; see Testing in the root `CLAUDE.md`.
 - **Copy:** minimal labels, sentence case, no exclamation marks. No helper sentences or captions unless a control is unusable without one. Buttons start with a verb and say exactly what happens.

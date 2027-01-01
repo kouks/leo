@@ -1,0 +1,47 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import { AxeBuilder } from '@axe-core/playwright';
+import { expect, type Page, test as base } from '@playwright/test';
+
+import { type RunningLeo, serveLeo } from './leoProcess';
+
+type Fixtures = {
+  /** An empty data folder. */
+  readonly home: string;
+  /** A Leo of the test's own. */
+  readonly leo: RunningLeo;
+  /** A page signed in to it. An error in its console fails the test. */
+  readonly ownersPage: Page;
+};
+
+export const test = base.extend<Fixtures>({
+  home: async ({ browserName }, provide) => {
+    const folder = mkdtempSync(path.join(tmpdir(), `leo-${browserName}-`));
+    await provide(path.join(folder, 'home'));
+    rmSync(folder, { recursive: true });
+  },
+  leo: async ({ home }, provide) => {
+    const leo = await serveLeo(home, '--port', '0');
+    await provide(leo);
+    await leo.stop();
+  },
+  ownersPage: async ({ leo, page }, provide) => {
+    const problems: string[] = [];
+    page.on('console', (message) => {
+      if (['error', 'warning'].includes(message.type())) problems.push(message.text());
+    });
+    page.on('pageerror', (error) => problems.push(error.message));
+    await page.goto(leo.link);
+    await provide(page);
+    expect(problems).toEqual([]);
+  },
+});
+
+/** Scans the screen for WCAG 2.2 AA. */
+export const expectAccessible = async (page: Page): Promise<void> => {
+  const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+  const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze();
+  expect(violations).toEqual([]);
+};

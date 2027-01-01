@@ -7,7 +7,14 @@ import { limits } from './eslint/limits.ts';
 import { naming } from './eslint/naming.ts';
 
 export default defineConfig(
-  globalIgnores(['**/dist/', '**/coverage/', '**/node_modules/', '**/storybook-static/']),
+  globalIgnores([
+    '**/dist/',
+    '**/coverage/',
+    '**/node_modules/',
+    '**/storybook-static/',
+    '**/playwright-report/',
+    '**/test-results/',
+  ]),
   base,
   limits,
   naming,
