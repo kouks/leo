@@ -1,21 +1,20 @@
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
-import {
-  activityOf,
-  FAILED_RUN,
-  SENT_BACK_RUN,
-  SENT_BACK_TWICE,
-  SPEC_RUN,
-  WORKING_RUN,
-} from '@/data/activityFixture';
+import { activityOf, FAILED_RUN, SENT_BACK_RUN, WORKING_RUN } from '@/data/activityFixture';
 import { CONTROLS } from '@/data/controlsFixture';
 import { fixtureStore, jobOf, TEMPLATE } from '@/data/leoFixture';
-import { LOGIN, LOGIN_DIFFS, LOGIN_OPENED, LOGIN_UNREAD } from '@/data/loginFixture';
+import {
+  LOGIN,
+  LOGIN_DIFFS,
+  LOGIN_OPENED,
+  LOGIN_SPEC_RUN,
+  LOGIN_UNREAD,
+} from '@/data/loginFixture';
+import { THEME_DONE } from '@/data/themeFixture';
 import { LeoContext } from '@/data/useLeo';
 
-import { StepCards } from '../StepCards/StepCards';
 import { ActivityList, type ActivityListProps } from './ActivityList';
 
 const Demo = (props: ActivityListProps) => {
@@ -31,44 +30,22 @@ const Demo = (props: ActivityListProps) => {
   );
 };
 
-/** As the Job screen has them: the run that the pointer or the focus is on lights its step's card. */
-const WithCards = (props: ActivityListProps) => {
-  const [lit, setLit] = useState<string | null>(null);
-  return (
-    <>
-      <StepCards
-        steps={props.steps}
-        job={{ status: 'running', currentStep: 'review' }}
-        runs={{ spec: 1, build: 2, checks: 2, review: 1 }}
-        lit={lit}
-      />
-      <Demo
-        {...props}
-        onLight={(step, isLit) => {
-          // A run that the focus leaves must not put out the one that the pointer is on.
-          setLit((current) => (isLit ? step : current === step ? null : current));
-        }}
-      />
-    </>
-  );
-};
-
-const inLeo = (view: ReactNode) => (
-  <LeoContext value={fixtureStore({ runDiffs: LOGIN_DIFFS })}>{view}</LeoContext>
-);
-
 const meta = {
   title: 'Jobs/ActivityList',
   component: ActivityList,
   args: {
-    activity: SENT_BACK_TWICE,
+    activity: LOGIN,
     steps: TEMPLATE.steps,
     job: jobOf(),
     opened: {},
     onOpenChange: () => undefined,
   },
   parameters: { layout: 'fullscreen' },
-  render: (args) => inLeo(<Demo {...args} />),
+  render: (args) => (
+    <LeoContext value={fixtureStore({ runDiffs: LOGIN_DIFFS })}>
+      <Demo {...args} />
+    </LeoContext>
+  ),
 } satisfies Meta<typeof ActivityList>;
 
 export default meta;
@@ -78,21 +55,16 @@ type Story = StoryObj<typeof meta>;
 /** A job with all that its runs made. The agent at work takes a message. */
 export const WholeStory: Story = {
   args: {
-    activity: LOGIN,
     opened: LOGIN_OPENED,
-    controls: CONTROLS.running,
+    message: { controls: CONTROLS.running, text: '', onTextChange: () => undefined },
     unread: LOGIN_UNREAD,
   },
-  render: (args) => inLeo(<WithCards {...args} />),
 };
 
 export const WholeStoryPhone: Story = {
   ...WholeStory,
   globals: { viewport: { value: 'mobile1' } },
 };
-
-/** By its checks, and then by its review. */
-export const SentBackTwice: Story = {};
 
 export const OneRun: Story = {
   args: { activity: activityOf([{ run: ['spec', 1], said: [['Read the ticket']] }]) },
@@ -101,27 +73,18 @@ export const OneRun: Story = {
 /** What happens to the job stands between the runs. */
 export const AboutTheJob: Story = {
   args: {
-    activity: activityOf([SPEC_RUN, WORKING_RUN, 'Paused by you', 'Resumed', 'Paused by you']),
+    activity: activityOf([
+      LOGIN_SPEC_RUN,
+      WORKING_RUN,
+      'Paused by you',
+      'Resumed',
+      'Paused by you',
+    ]),
     job: jobOf({ status: 'paused' }),
   },
 };
 
-export const Done: Story = {
-  args: {
-    activity: activityOf([
-      SPEC_RUN,
-      'Paused by you',
-      'Resumed',
-      {
-        run: ['watch_ci', 1],
-        said: [['Waiting for CI']],
-        end: ['Passed', { outcome: 'pass', to: null, isBack: false, note: null }],
-      },
-      'Done',
-    ]),
-    job: jobOf({ status: 'done' }),
-  },
-};
+export const Done: Story = { args: { activity: THEME_DONE, job: jobOf({ status: 'done' }) } };
 
 export const Long: Story = {
   args: {

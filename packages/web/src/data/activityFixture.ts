@@ -1,5 +1,7 @@
 import type { Activity, RunEnd } from '@leo/core/activity';
 
+import { FAILED, PASSED } from './changesFixture';
+
 /** What jobs did, for stories and tests. */
 
 type Said = readonly [text: string, code?: string];
@@ -42,7 +44,8 @@ export const activityOf = (tales: readonly (Tale | string)[]): readonly Activity
     }))
     .reverse();
 
-const on = (outcome: string, to: string | null, note: string | null = null): RunEnd => ({
+/** How a run ended that sent the job on. */
+export const on = (outcome: string, to: string | null, note: string | null = null): RunEnd => ({
   ...{ outcome, to, note },
   isBack: false,
 });
@@ -70,7 +73,7 @@ const BUILD: Tale = {
 export const FAILED_RUN: Tale = {
   run: ['checks', 1],
   said: [TESTS, LINT],
-  end: ['Failed', back('fail', '1 of 212 tests failed')],
+  end: ['Failed', { ...back('fail', '1 of 212 tests failed'), checks: FAILED }],
 };
 
 export const SENT_BACK_RUN: Tale = {
@@ -90,7 +93,11 @@ export const SENT_BACK_TWICE = activityOf([
     said: [['Edited', 'test/limiter.test.ts'], TESTS],
     end: ['Done', on('ok', 'checks', 'Fixed the window of the limiter')],
   },
-  { run: ['checks', 2], said: [TESTS, LINT], end: ['Passed', on('pass', 'review')] },
+  {
+    run: ['checks', 2],
+    said: [TESTS, LINT],
+    end: ['Passed', { ...on('pass', 'review'), checks: PASSED }],
+  },
   SENT_BACK_RUN,
   WORKING_RUN,
 ]);

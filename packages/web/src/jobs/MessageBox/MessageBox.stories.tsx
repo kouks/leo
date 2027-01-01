@@ -1,16 +1,30 @@
+import { useState } from 'react';
+
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent } from 'storybook/test';
 
-import { CONTROLS, IN_SCRIPT } from '@/data/controlsFixture';
+import { CONTROLS } from '@/data/controlsFixture';
 import { fixtureStore } from '@/data/leoFixture';
 import { LeoContext } from '@/data/useLeo';
 
-import { MessageBox } from './MessageBox';
+import { MessageBox, type MessageBoxProps } from './MessageBox';
+
+const Demo = (props: MessageBoxProps) => {
+  const [text, setText] = useState(props.text);
+  return <MessageBox {...props} text={text} onTextChange={setText} />;
+};
 
 const meta = {
   title: 'Jobs/MessageBox',
   component: MessageBox,
-  args: { jobId: '14', controls: CONTROLS.running, to: 'Review' },
+  args: {
+    jobId: '14',
+    controls: CONTROLS.running,
+    to: 'Review',
+    text: '',
+    onTextChange: () => undefined,
+  },
+  render: (args) => <Demo {...args} />,
   decorators: [
     (StoryView) => (
       <LeoContext value={fixtureStore()}>
@@ -35,7 +49,5 @@ export const TwoLines: Story = {
   },
 };
 
-export const InScript: Story = { args: { controls: IN_SCRIPT } };
-export const Waiting: Story = { args: { controls: CONTROLS.waiting } };
+/** There is nothing to interrupt. */
 export const Paused: Story = { args: { controls: CONTROLS.paused } };
-export const Over: Story = { args: { controls: CONTROLS.done } };

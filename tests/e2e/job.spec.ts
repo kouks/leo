@@ -1,6 +1,6 @@
 import { expect, type Locator } from '@playwright/test';
 
-import { activityOf, runOf } from './activityTab';
+import { activityOf, cardOf, runOf } from './activity';
 import { expectAccessible, test } from './leoTest';
 
 test.use({ leoArgs: ['--fake'] });
@@ -13,7 +13,7 @@ test('a job can be opened, followed and left again', async ({ ownersPage: page }
     page.getByRole('main').locator('header').getByText(word, { exact: true });
   await expect(status('Working')).toBeVisible();
   await expect(page.getByText('11 · LIN-482 · acme/web')).toBeVisible();
-  await expect(page.getByRole('listitem').filter({ hasText: /^Spec, working$/ })).toBeVisible();
+  await expect(cardOf(page, 'Spec')).toHaveAttribute('aria-current', 'step');
   await expectAccessible(page);
 
   // It goes on by itself, until it needs the owner.
@@ -37,6 +37,8 @@ test('a job that was sent back says so at a glance', async ({ leo, ownersPage: p
   await expect(page.getByText('8 · LIN-471 · acme/web · round 3 of 3')).toBeVisible();
   await expect(activityOf(page).getByRole('button')).toHaveText([
     /^Build round 3 Working/,
+    'Interrupt',
+    '',
     /^Checks round 2 Failed Back to Build ?1 of 212 tests failed/,
     /^Build round 2 Done/,
     /^Review Changes requested Back to Build ?The limiter also counts successful logins/,
@@ -44,13 +46,20 @@ test('a job that was sent back says so at a glance', async ({ leo, ownersPage: p
     /^Build round 1 Done/,
     /^Spec Done/,
   ]);
+  await expect(cardOf(page, 'Build')).toContainText('3×');
+  await expect(cardOf(page, 'Checks')).toContainText('2×');
+  await expect(cardOf(page, 'Review')).not.toContainText('×');
   const working = runOf(page, 'Build round 3 Working');
   await expect(working.header).toHaveAttribute('aria-expanded', 'true');
   await expect(working.lines.first()).toContainText('Edited src/auth/limiter.ts');
 
   const review = runOf(page, 'Review Changes requested Back to Build');
   await expect(review.header).toHaveAttribute('aria-expanded', 'false');
+  const reviewsCard = () =>
+    cardOf(page, 'Review').evaluate((card) => getComputedStyle(card).boxShadow);
+  const before = await reviewsCard();
   await review.header.focus();
+  await expect.poll(reviewsCard).not.toBe(before);
   await page.keyboard.press('Enter');
   await expect(review.header).toHaveAttribute('aria-expanded', 'true');
   await expect(review.lines).toHaveText([
@@ -59,6 +68,8 @@ test('a job that was sent back says so at a glance', async ({ leo, ownersPage: p
     /Read the diff/,
     /Started/,
   ]);
+  // On a phone it opens below the message box of the run at work.
+  await review.lines.first().scrollIntoViewIfNeeded();
   await expect(review.lines.first()).toBeInViewport();
   const checks = runOf(page, 'Checks round 2 Failed Back to Build');
   await checks.header.click();
@@ -84,27 +95,27 @@ test('a job that was sent back says so at a glance', async ({ leo, ownersPage: p
   await expect(review.header).toHaveAttribute('aria-expanded', 'true');
 });
 
-test('a job has its spec', async ({ leo, ownersPage: page }) => {
+test('a job has its spec in the run that wrote it', async ({ leo, ownersPage: page }) => {
   await page.goto(new URL('/jobs/8', leo.link).href);
-  await page.getByRole('tab', { name: 'Activity' }).focus();
-  await page.keyboard.press('ArrowRight');
-  const spec = page.getByRole('tabpanel', { name: 'Spec' });
-  await expect(spec).toContainText('Limit sign-in attempts to 5 per 15 minutes');
-  await expect(spec.getByRole('listitem')).toHaveCount(3);
+  const { run, header } = runOf(page, 'Spec Done');
+  await header.click();
+  await expect(run.getByText('Limit sign-in attempts to 5 per 15 minutes')).toBeInViewport();
+  await expect(run.getByRole('list').first().getByRole('listitem')).toHaveCount(3);
   await expectAccessible(page);
 });
 
-test('what a job changed can be read file by file', async ({ leo, ownersPage: page }) => {
+test('what a run changed can be read file by file', async ({ leo, ownersPage: page }) => {
   await page.goto(new URL('/jobs/8', leo.link).href);
-  await page.getByRole('tab', { name: 'Diff' }).click();
-  const files = page.getByRole('list', { name: 'Changed files' }).getByRole('button');
+  const { run, header } = runOf(page, 'Build round 1 Done');
+  await header.click();
+  const files = run.getByRole('list', { name: 'Changed files' }).getByRole('button');
   await expect(files).toHaveText([
-    'src/auth/limiter.ts+6 −2',
-    'src/routes/login.ts+3',
-    'test/limiter.test.ts+2 −1',
+    'src/auth/limiter.ts +6 −2',
+    'src/routes/login.ts +3',
+    'test/limiter.test.ts +2 −1',
   ]);
-  await expect(files.first()).toHaveAttribute('aria-pressed', 'true');
-  const lines = page.getByRole('region', { name: 'src/auth/limiter.ts' });
+  await files.first().click();
+  const lines = run.getByRole('region', { name: 'src/auth/limiter.ts' });
   await expect(lines.getByRole('row').nth(1)).toHaveText("- 2import { config } from '../config';");
   await expect(lines.getByRole('row').nth(2)).toContainText('+ 2import { ATTEMPTS');
   // A long line stays in the box, on a phone too.
@@ -114,32 +125,26 @@ test('what a job changed can be read file by file', async ({ leo, ownersPage: pa
 
   await files.nth(1).focus();
   await page.keyboard.press('Enter');
-  await expect(files.nth(1)).toHaveAttribute('aria-pressed', 'true');
-  await expect(files.first()).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.getByRole('region', { name: 'src/routes/login.ts' })).toContainText('429');
+  await expect(run.getByRole('region', { name: 'src/routes/login.ts' })).toContainText('429');
+  await files.first().click();
+  await expect(lines).toHaveCount(0);
 });
 
-test('a failed check opens to its output, until the next ones pass', async ({
+test('a failed check shows its output, and the next run has its own', async ({
   leo,
   ownersPage: page,
 }) => {
   await page.goto(new URL('/jobs/8', leo.link).href);
-  await page.getByRole('tab', { name: 'Checks' }).click();
-  const checks = page.getByRole('tabpanel', { name: 'Checks' });
-  await checks.getByRole('button', { name: 'Tests 1 of 212 failed' }).click();
-  await expect(checks.getByText('expected 200 to be 429')).toBeVisible();
+  const failed = runOf(page, 'Checks round 2 Failed Back to Build');
+  await failed.header.click();
+  await expect(failed.run.getByText('expected 200 to be 429')).toBeVisible();
   await expectAccessible(page);
 
-  const all = ['Tests 212 passed', 'Lint Passed', 'Types Passed'];
-  await expect(checks.getByRole('listitem')).toHaveText(all, { timeout: 25_000 });
-});
-
-test('a job that only began has nothing to show yet', async ({ leo, ownersPage: page }) => {
-  await page.goto(new URL('/jobs/11', leo.link).href);
-  await page.getByRole('tab', { name: 'Diff' }).click();
-  await expect(page.getByText('No changes yet')).toBeVisible();
-  await page.getByRole('tab', { name: 'Checks' }).click();
-  await expect(page.getByText('Not run yet')).toBeVisible();
+  const passed = runOf(page, 'Checks round 3 Passed');
+  await passed.header.click({ timeout: 25_000 });
+  const checks = passed.run.getByRole('list').first().getByRole('listitem');
+  await expect(checks).toHaveText(['Tests 212 passed', 'Lint Passed', 'Types Passed']);
+  await expect(failed.run.getByText('expected 200 to be 429')).toBeAttached();
 });
 
 test('what a job was given leads to its page', async ({ leo, ownersPage: page }) => {

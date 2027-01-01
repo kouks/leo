@@ -57,7 +57,7 @@ const withFinished = (finished: FinishedJobs, job: JobSummary): FinishedJobs =>
 
 const withNews = (
   detail: JobDetail,
-  { job, item, controls, unread, activity, spec, checks }: JobMessage,
+  { job, item, controls, unread, activity }: JobMessage,
 ): JobDetail =>
   detail.summary.seq >= job.seq
     ? detail
@@ -68,8 +68,6 @@ const withNews = (
         controls,
         unread,
         activity: activity === null ? detail.activity : [activity, ...detail.activity],
-        spec: spec ?? detail.spec,
-        checks: checks ?? detail.checks,
       };
 
 /** The state after a message. What the message is not about stays the same object. */

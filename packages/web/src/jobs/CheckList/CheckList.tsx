@@ -8,13 +8,9 @@ import { Icon } from '@/ui/Icon/Icon';
 import { resultOf } from '../checkResult';
 import * as css from './CheckList.css';
 
-export type CheckListProps = {
-  readonly checks: readonly CheckResult[];
-  /** Whether what failed shows its output from the start. */
-  readonly isOpen?: boolean;
-};
+export type CheckListProps = { readonly checks: readonly CheckResult[] };
 
-const row = (check: CheckResult, isOpen: boolean) => {
+const row = (check: CheckResult) => {
   const { name, exitCode, output } = check;
   const isFailed = exitCode !== 0;
   const chip = <Chip tone={isFailed ? 'bad' : 'plain'}>{resultOf(check)}</Chip>;
@@ -25,7 +21,7 @@ const row = (check: CheckResult, isOpen: boolean) => {
       </div>
     );
   return (
-    <Disclosure defaultExpanded={isOpen}>
+    <Disclosure defaultExpanded>
       <Button slot="trigger" className={css.trigger}>
         <span className={css.name}>
           {name}
@@ -40,11 +36,11 @@ const row = (check: CheckResult, isOpen: boolean) => {
   );
 };
 
-/** How checks went. One that failed opens to the end of what it printed. */
-export const CheckList = ({ checks, isOpen = false }: CheckListProps) => (
+/** How checks went. One that failed has the end of what it printed, which can be shut. */
+export const CheckList = ({ checks }: CheckListProps) => (
   <ul>
     {checks.map((check, index) => (
-      <li key={index}>{row(check, isOpen)}</li>
+      <li key={index}>{row(check)}</li>
     ))}
   </ul>
 );

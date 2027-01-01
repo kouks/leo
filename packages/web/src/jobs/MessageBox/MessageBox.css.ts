@@ -23,7 +23,6 @@ export const box = style({
       borderColor: colour.go,
       boxShadow: `0 0 0 3px ${colour.goSoft}`,
     },
-    '&:has(textarea:disabled)': { borderColor: colour.line, background: colour.fill },
   },
 });
 
@@ -43,6 +42,5 @@ export const words = style({
   resize: 'none',
   selectors: {
     '&::placeholder': { color: colour.ink3, opacity: 1 },
-    '&:disabled': { color: colour.ink3, cursor: 'not-allowed' },
   },
 });

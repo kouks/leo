@@ -1,20 +1,19 @@
-import { type KeyboardEvent, type SubmitEvent, useState } from 'react';
+import type { KeyboardEvent, SubmitEvent } from 'react';
 
 import { offBecause } from '../offBecause';
 import { useSteering } from '../useSteering';
 import type { MessageBoxProps } from './MessageBox';
 
-export const useMessageBox = ({ jobId, controls, to }: MessageBoxProps) => {
+export const useMessageBox = (props: MessageBoxProps) => {
+  const { jobId, controls, to, text: value, onTextChange } = props;
   const steer = useSteering(jobId);
-  const [value, setValue] = useState('');
   const text = value.trim();
-  const problem = controls.message ?? (text === '' ? 'Type a message first' : null);
 
   const handleSubmit = async (event: SubmitEvent) => {
     event.preventDefault();
-    if (problem !== null || !(await steer('message', { text }))) return;
+    if (text === '' || !(await steer('message', { text }))) return;
     // What the owner has typed in the meantime stays.
-    setValue((current) => (current === value ? '' : current));
+    onTextChange((current) => (current === value ? '' : current));
   };
   const handleKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
     if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
@@ -23,10 +22,8 @@ export const useMessageBox = ({ jobId, controls, to }: MessageBoxProps) => {
   };
   return {
     label: `Message ${to}`,
-    // An agent may be at work again by the time the message is written, unless the job is over.
-    field: { value, onChange: setValue, isDisabled: controls.stop !== null },
-    notes: offBecause(controls.stop),
-    send: offBecause(problem),
+    field: { value, onChange: onTextChange },
+    send: offBecause(text === '' ? 'Type a message first' : null),
     interrupt: { onPress: () => void steer('interrupt'), ...offBecause(controls.interrupt) },
     handleSubmit: (event: SubmitEvent) => void handleSubmit(event),
     handleKeyDown,

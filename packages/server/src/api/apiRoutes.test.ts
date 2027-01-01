@@ -124,34 +124,26 @@ describe('the list of jobs', () => {
 
 describe('one job', () => {
   it('has its inputs in the template’s order, and its own steps', async () => {
-    const { inputs, steps, summary, spec } = await detail(await api.run({}));
+    const { inputs, steps, summary } = await detail(await api.run({}));
     expect(inputs).toEqual([
       TICKET,
       { type: 'github.repository', ref: 'acme/web', title: 'acme/web' },
     ]);
     expect(steps[0]).toEqual({ key: 'spec', name: 'Spec', type: 'agent', about: 'Opus' });
     expect(summary).toMatchObject({ id: '1', status: 'done', waitingOn: null });
-    expect(spec).toBeNull();
   });
 
-  it('has the results of the last checks, and the diff to its last commit', async () => {
-    const check = { name: 'Lint', exitCode: 1, durationMs: 900, output: 'No semicolon' };
-    const found = [
-      { checks: [check], commit: 'abc1' },
-      { checks: [{ ...check, exitCode: 0, output: '' }], commit: 'abc2' },
-    ];
+  it('has the diff to its last commit', async () => {
+    const found = [{ commit: 'abc1' }, { commit: 'abc2' }];
     const id = await api.run(FAKE_SCENARIOS['checks-fail'], { found });
-    const { checks, summary } = await detail(id);
-    expect(checks).toEqual(found[1]?.checks);
-    expect(summary.commit).toBe('abc2');
+    expect((await detail(id)).summary.commit).toBe('abc2');
     // The stand-in names the commits that it was asked for.
     const { files } = await api.get<JobDiff>(`/api/jobs/${id}/diff`);
     expect(files[0]?.path).toBe('1: null to abc2');
   });
 
-  it('has no checks and no changes before the first', async () => {
+  it('has no changes before the first', async () => {
     const id = await api.run({ spec: [null] });
-    expect((await detail(id)).checks).toEqual([]);
     expect(await api.get(`/api/jobs/${id}/diff`)).toEqual({ files: [], isCut: false });
     expect((await api.ask('/api/jobs/99/diff')).status).toBe(404);
   });
@@ -194,7 +186,8 @@ describe('one job', () => {
     api.log.append({ jobId: id, type: 'answered', answer: { choice: 'Yes' } });
     const left = { outcome: 'ok', spec: 'Export the table.', note: '- not the spec' };
     api.log.append({ jobId: id, type: 'step_ended', step: 'spec', ...left });
-    expect((await detail(id)).spec).toEqual([{ kind: 'text', text: 'Export the table.' }]);
+    const [end] = (await detail(id)).activity;
+    expect(end?.end?.spec).toEqual([{ kind: 'text', text: 'Export the table.' }]);
   });
 
   it('names the step that took too long', async () => {

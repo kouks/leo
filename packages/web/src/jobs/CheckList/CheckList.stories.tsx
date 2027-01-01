@@ -16,6 +16,4 @@ type Story = StoryObj<typeof meta>;
 
 export const OneFailed: Story = {};
 
-export const WithOutput: Story = { args: { isOpen: true } };
-
 export const Passed: Story = { args: { checks: PASSED } };

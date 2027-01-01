@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { expect } from '@playwright/test';
 
-import { activityOf, runOf } from './activityTab';
+import { activityOf, cardOf, expectSpec, runOf } from './activity';
 import { runLeo, serveLeo } from './leoProcess';
 import { expectAccessible, test } from './leoTest';
 import { leoEnv, poster, prepare, startJobWith, startLongJob, status } from './realJob';
@@ -36,15 +36,19 @@ test('a job takes a task to a reviewed commit', async ({ home, leo, ownersPage: 
   // Two rounds of build and one each of spec and review, a thousand tokens every time.
   await expect(about).toContainText('Usage4k tokens');
   await expectAccessible(page);
-  await page.getByRole('tab', { name: 'Spec' }).click();
-  const spec = page.getByRole('tabpanel', { name: 'Spec' });
-  await expect(spec).toContainText('Make sum add.');
-  await expect(spec.getByRole('listitem')).toHaveText(['sum(1, 2) is 3']);
-  await expectAccessible(page);
+  await expect(cardOf(page, 'Build')).toContainText('2×');
+  await expect(cardOf(page, 'Checks')).toContainText('2×');
+  await expectSpec(page, 'Make sum add.');
+  const points = runOf(page, 'Spec Done').run.getByRole('list').first();
+  await expect(points.getByRole('listitem')).toHaveText(['sum(1, 2) is 3']);
 
-  await page.getByRole('tab', { name: 'Checks' }).click();
-  const checks = page.getByRole('tabpanel', { name: 'Checks' }).getByRole('listitem');
+  await failed.header.click();
+  await expect(failed.run.getByText('sum.js: no semicolon')).toBeVisible();
+  const passed = runOf(page, 'Checks round 2 Passed');
+  await passed.header.click();
+  const checks = passed.run.getByRole('list').first().getByRole('listitem');
   await expect(checks).toHaveText(['Tests 1 passed', 'Lint Passed', 'Types Passed']);
+  await expectAccessible(page);
 
   const mirrors = path.join(home, 'mirrors');
   const mirror = path.join(mirrors, readdirSync(mirrors)[0] ?? '');
@@ -55,21 +59,24 @@ test('a job takes a task to a reviewed commit', async ({ home, leo, ownersPage: 
   expect(git(toy, 'status', '--short')).toBe('');
 });
 
-test('the changes of a job follow it', async ({ home, leo, ownersPage: page }) => {
+test('each build of a job shows what it changed', async ({ home, leo, ownersPage: page }) => {
   await runLeo(home, ['token'], 'sk-ant-oat01-fake\n');
   const { command } = prepare(home, '# Fix sum\n\n- sum(1, 2) is 3\n');
   await runLeo(home, command);
   await page.goto(new URL('/jobs/1', leo.link).href);
-  await page.getByRole('tab', { name: 'Diff' }).click();
 
-  // The tab stays open while the agent commits, and commits again after the failed lint.
-  const rows = page.getByRole('region', { name: 'sum.js' }).getByRole('row');
-  const after = [
-    '- 1export const sum = (a, b) => a - b;',
-    '+ 1export const sum = (a, b) => a + b;',
-  ];
-  await expect(rows).toHaveText(after, { timeout: 25_000 });
-  await expect(page.getByRole('button', { name: 'sum.js' })).toHaveText('sum.js+1 −1');
+  // The first one is open while the job goes on. Its lint fails, and the second puts that right.
+  const expectChange = async (round: number, before: string, after: string) => {
+    const { run, header } = runOf(page, `Build round ${round} Done`);
+    await header.click({ timeout: 25_000 });
+    await expect(header).toContainText('1 file, +1 −1');
+    await run.getByRole('button', { name: 'sum.js' }).click();
+    const rows = run.getByRole('region', { name: 'sum.js' }).getByRole('row');
+    const sum = 'export const sum = (a, b) =>';
+    await expect(rows).toHaveText([`- 1${sum} ${before}`, `+ 1${sum} ${after}`]);
+  };
+  await expectChange(1, 'a - b;', 'a + b');
+  await expectChange(2, 'a + b', 'a + b;');
   await expectAccessible(page);
 });
 
@@ -82,9 +89,8 @@ test('an agent goes on with its session after Leo was stopped', async ({ home, l
   await page.goto(next.link);
   await page.goto(new URL('/jobs/1', next.link).href);
   await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('tab', { name: 'Spec' }).click();
   // Only the session that had begun knows its task.
-  await expect(page.getByRole('tabpanel')).toContainText('After a break, make sum add.');
+  await expectSpec(page, 'After a break, make sum add.');
   await next.stop();
 });
 
@@ -132,9 +138,8 @@ test('an answer over the API moves a job on, once', async ({ home, leo, ownersPa
   // The agent goes on with what it was told.
   await page.getByRole('link', { name: /Fix sum/ }).click();
   await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole('tabpanel')).toContainText('You: Text too');
-  await page.getByRole('tab', { name: 'Spec' }).click();
-  await expect(page.getByRole('tabpanel')).toContainText('It takes: Text too.');
+  await expect(activityOf(page)).toContainText('You: Text too');
+  await expectSpec(page, 'It takes: Text too.');
 });
 
 test('a command is allowed once, and then for good', async ({ home, leo, ownersPage: page }) => {
@@ -162,8 +167,9 @@ test('a command is allowed once, and then for good', async ({ home, leo, ownersP
   await page.goto(new URL('/jobs/2', leo.link).href);
   await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
   await expect(asked).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Diff' }).click();
-  await expect(page.getByRole('button', { name: 'NOTES.md' })).toBeVisible();
+  const built = runOf(page, 'Build round 1 Done');
+  await built.header.click();
+  await expect(built.run.getByRole('button', { name: 'NOTES.md' })).toBeVisible();
 });
 
 test('a job needs a running Leo', async ({ home, leo }) => {

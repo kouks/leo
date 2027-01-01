@@ -32,3 +32,12 @@ export const partsOf = (activity: readonly Activity[]): readonly (Run | Activity
     return { id: line.seq, step, round: isOnly ? null : round, lines, ending };
   });
 };
+
+/** How many times each step ran, by its key. */
+export const runCounts = (activity: readonly Activity[]): Readonly<Record<string, number>> => {
+  const counts: Record<string, number> = {};
+  for (const { run } of activity) {
+    if (run !== undefined) counts[run.step] = Math.max(counts[run.step] ?? 0, run.round);
+  }
+  return counts;
+};

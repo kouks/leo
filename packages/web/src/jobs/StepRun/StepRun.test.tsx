@@ -6,6 +6,7 @@ import type { ChangeCount } from '@leo/core/executor';
 import {
   activityOf,
   FAILED_RUN,
+  on,
   SENT_BACK_RUN,
   SPEC_RUN,
   WORKING_RUN,
@@ -57,6 +58,11 @@ it.each<[string, Tale, readonly [name: string, gist: string]]>([
       end: ['Passed', { outcome: 'pass', to: 'review', isBack: false, note: null }],
     },
     ['Checks Passed', 'Running npm test'],
+  ],
+  [
+    'checks that passed',
+    { run: ['checks', 1], end: ['Passed', { ...on('pass', 'review'), checks: PASSED }] },
+    ['Checks Passed', '212 tests, lint and types passed'],
   ],
   ['a run at work', { run: ['build', 1], said: [['Read it']] }, ['Build Working', 'Read it']],
 ])('has a name and the gist of %s', (_, tale, [name, gist]) => {
@@ -148,7 +154,7 @@ describe('what the run made', () => {
 describe('a message', () => {
   const box = () => screen.queryByRole('textbox', { name: 'Message Build' });
   const talk = (name: string, tale: Tale, controls = CONTROLS.running) =>
-    show(name, tale, { controls, isOpen: true });
+    show(name, tale, { message: { controls, text: '', onTextChange: vi.fn() }, isOpen: true });
 
   it('can be sent to the agent at work', () => {
     talk('Build round 3 Working', WORKING_RUN);

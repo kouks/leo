@@ -1,7 +1,7 @@
 import type { Activity } from './activity';
 import type { AskKind, InboxItem } from './ask';
 import type { ControlProblems } from './controls';
-import type { CheckResult, PlanUsage } from './executor';
+import type { PlanUsage } from './executor';
 import type { ResolvedInput } from './integration';
 import type { Job, JobTemplate } from './job';
 import type { Step } from './step';
@@ -77,9 +77,6 @@ export type JobDetail = {
   readonly activity: readonly Activity[];
   /** What the owner said that no agent has read yet: the `seq` of each line. */
   readonly unread: readonly number[];
-  readonly spec: Spec | null;
-  /** How the last commands went. None before the first ones. */
-  readonly checks: readonly CheckResult[];
   readonly inputs: readonly JobInput[];
   /** What it waits for. Null while it needs nothing. */
   readonly item: InboxItem | null;
@@ -131,8 +128,6 @@ export type JobMessage = {
   readonly activity: Activity | null;
   /** All that the owner said and no agent has read yet, as in `JobDetail`. */
   readonly unread: readonly number[];
-  readonly spec: Spec | null;
-  readonly checks: readonly CheckResult[] | null;
   /** What the job waits for now. */
   readonly item: InboxItem | null;
   readonly controls: ControlProblems;

@@ -27,7 +27,7 @@ export const Empty: Story = { args: { placeholder: 'Anything the agent should kn
 
 /** The placeholder says it already. */
 export const LabelHidden: Story = {
-  args: { label: 'Message the agent', isLabelHidden: true, placeholder: 'Message the agent' },
+  args: { label: 'What should change', isLabelHidden: true, placeholder: 'What should change' },
 };
 
 export const Invalid: Story = {
