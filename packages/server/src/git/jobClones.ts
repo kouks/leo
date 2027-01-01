@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
+import type { JobDiff } from '@leo/core/api';
 import type { Workspace } from '@leo/runner/workspace';
 
 import { type Mirror, openMirror } from './mirror';
@@ -23,6 +24,8 @@ export type JobClones = {
   readonly open: (source: JobSource) => Promise<Workspace>;
   /** Copies the job's commits into Leo's mirror and returns the last one. */
   readonly collect: (source: JobSource) => Promise<string>;
+  /** What the job changed up to one of its commits that `collect` returned. */
+  readonly diff: (source: JobSource, commit: string) => Promise<JobDiff>;
 };
 
 const MAX_SLUG = 40;
@@ -92,4 +95,5 @@ export const createJobClones = (dataDir: string): JobClones => ({
     await mirror.fetch(foldersOf(dataDir, source.jobId).dir, { [ref]: ref });
     return mirror.commitOf(ref);
   },
+  diff: (source, commit) => mirrorOf(dataDir, source.repository).diff(baseRefOf(source), commit),
 });

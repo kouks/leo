@@ -1,6 +1,6 @@
-import type { NewJob } from '@leo/core/api';
+import type { JobDiff, NewJob } from '@leo/core/api';
 import { createEngine } from '@leo/core/engine';
-import type { StepContext, StepEvent } from '@leo/core/executor';
+import type { CheckResult, Executors, StepEvent } from '@leo/core/executor';
 import { type FakeScript, fakeExecutors } from '@leo/core/fakeExecutors';
 import type { Job } from '@leo/core/job';
 
@@ -19,6 +19,32 @@ type RunOptions = {
   readonly inputs?: Job['inputs'];
   /** What each agent says before it ends. */
   readonly said?: readonly StepEvent[];
+  /** What the commands of each round leave. */
+  readonly found?: readonly {
+    readonly checks: readonly CheckResult[];
+    readonly commit: string;
+  }[];
+};
+
+/** Executors that end as scripted, with more to tell than the plain fake ones. */
+const actors = (outcomes: FakeScript, { said = [], found = [] }: RunOptions): Executors => {
+  const fake = fakeExecutors(outcomes);
+  return {
+    ...fake,
+    agent: {
+      async *run(context) {
+        yield* said;
+        yield* fake.agent.run(context);
+      },
+    },
+    script: {
+      async *run(context) {
+        for await (const event of fake.script.run(context)) {
+          yield event.type === 'ended' ? { ...event, ...found[context.round - 1] } : event;
+        }
+      },
+    },
+  };
 };
 
 /** Signs in, and asks as the web does. */
@@ -52,18 +78,14 @@ export const startApi = async () => {
     jobs.push(job);
     return '1';
   };
-  const routes = apiRoutes({ ...leo, startJob });
+  const diffOf = (job: Job, commit: string): Promise<JobDiff> =>
+    Promise.resolve({ files: [], isCut: `${job.id} ${commit}` === '1 abc2' });
+  const routes = apiRoutes({ ...leo, startJob, diffOf });
   const server = await startHttpServer({ port: 0, webDir: '', routes, complain });
   /** Runs a job until it is over or needs the owner. Returns its id. */
-  const run = async (script: FakeScript, { inputs = INPUTS, said = [] }: RunOptions = {}) => {
-    const fake = fakeExecutors(script);
-    const agent = {
-      async *run(context: StepContext) {
-        yield* said;
-        yield* fake.agent.run(context);
-      },
-    };
-    const engine = createEngine({ ...leo, executors: { ...fake, agent } });
+  const run = async (outcomes: FakeScript, { inputs = INPUTS, ...told }: RunOptions = {}) => {
+    const executors = actors(outcomes, told);
+    const engine = createEngine({ ...leo, executors });
     const id = engine.startJob(readTemplate('implement-feature'), inputs);
     await engine.idle();
     return id;

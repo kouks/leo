@@ -3,9 +3,11 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 
 import { createEngine } from '@leo/core/engine';
+import type { Job } from '@leo/core/job';
 
 import { apiRoutes } from './api/apiRoutes';
 import { openFakeLeo } from './fake/fakeLeo';
+import { createJobClones } from './git/jobClones';
 import { type HttpServer, startHttpServer } from './http/httpServer';
 import { Refusal } from './http/request';
 import { leoHome, openLeo, readTemplate, WEB_DIR } from './leo';
@@ -13,7 +15,7 @@ import type { Output } from './output';
 import type { ServeArgs } from './serveArgs';
 import { forgetLink, saveLink } from './serverFile';
 import { hasToken, NO_TOKEN } from './work/claudeToken';
-import { inputsFor } from './work/newJob';
+import { inputsFor, sourceOf } from './work/newJob';
 import { realExecutors } from './work/realExecutors';
 
 export type LeoOptions = ServeArgs & {
@@ -25,11 +27,13 @@ export type LeoOptions = ServeArgs & {
 /** The owner's jobs. */
 const openOwnLeo = (home: string) => {
   mkdirSync(home, { recursive: true, mode: 0o700 });
-  const executors = realExecutors({ home, env: process.env });
+  const clones = createJobClones(home);
+  const executors = realExecutors({ clones, home, env: process.env });
   const leo = openLeo(path.join(home, 'leo.db'));
   // Keeps a second Leo out until this one is gone: both would run the same jobs.
   leo.db.exec('pragma locking_mode = exclusive; begin exclusive; commit');
-  return { ...leo, executors };
+  const diffOf = (job: Job, commit: string) => clones.diff(sourceOf(job), commit);
+  return { ...leo, executors, diffOf };
 };
 
 /** Says why no job can start, or null. */

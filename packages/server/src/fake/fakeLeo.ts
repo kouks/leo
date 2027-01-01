@@ -47,5 +47,7 @@ export const openFakeLeo = async (paceMs = PACE_MS) => {
   past = null;
 
   const executors = fakeActors(({ signal }) => setTimeout(paceMs, undefined, { signal }));
-  return { ...leo, executors };
+  // Made-up jobs commit nothing.
+  const diffOf = () => Promise.resolve({ files: [], isCut: false });
+  return { ...leo, executors, diffOf };
 };

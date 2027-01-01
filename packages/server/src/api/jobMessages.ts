@@ -16,6 +16,7 @@ export const messageOf = (
   job: summaryOf(after),
   activity: activityOf(before?.job, event),
   spec: specOf(after.job, event),
+  checks: event.type === 'step_ended' ? (event.checks ?? null) : null,
 });
 
 /** One message for each of a job's events, of which it needs all. */

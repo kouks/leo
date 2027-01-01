@@ -36,6 +36,8 @@ export type Job = {
   readonly note: string | null;
   /** What the last step to end found, if it ran commands. */
   readonly checks: readonly CheckResult[];
+  /** The last commit on its branch, as the engine fetched it. */
+  readonly commit: string | null;
   /** How many times the job has entered each step, by key. */
   readonly rounds: Readonly<Record<string, number>>;
 };

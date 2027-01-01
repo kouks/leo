@@ -154,8 +154,17 @@ describe('jobState', () => {
       outcome: null,
       note: null,
       checks: [],
+      commit: null,
       rounds: {},
     });
+  });
+
+  it('keeps the last commit until there is another', () => {
+    const commitAfter = (...events: readonly JobEvent[]) => jobState(events).commit;
+    const built = { ...end('build', 'ok'), commit: 'abc1' };
+    expect(commitAfter(...IN_STEP)).toBeNull();
+    expect(commitAfter(...IN_STEP, built)).toBe('abc1');
+    expect(commitAfter(...IN_STEP, built, enter('checks'), end('checks', 'fail'))).toBe('abc1');
   });
 
   it('needs a started event', () => {

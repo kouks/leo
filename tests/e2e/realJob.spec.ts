@@ -49,6 +49,12 @@ test('a job takes a task to a reviewed commit', async ({ home, leo, ownersPage: 
   await expect(about.getByRole('listitem')).toHaveText([/^task Fix sum$/, `${toy} toy`]);
   await expectAccessible(page);
 
+  const diff = await page.request.get(`${origin}/api/jobs/1/diff`);
+  expect(await diff.json()).toMatchObject({
+    files: [{ path: 'sum.js', status: 'modified', added: 1, removed: 1 }],
+    isCut: false,
+  });
+
   const mirrors = path.join(home, 'mirrors');
   const mirror = path.join(mirrors, readdirSync(mirrors)[0] ?? '');
   expect(git(mirror, 'log', '--format=%an: %s', 'leo/1-fix-sum', '--not', 'refs/leo/base/1')).toBe(

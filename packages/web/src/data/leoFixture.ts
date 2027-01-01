@@ -42,6 +42,7 @@ export const jobOf = (changes: Partial<JobSummary> = {}): JobSummary => ({
   template: { name: TEMPLATE.name, title: TEMPLATE.title },
   status: 'running',
   currentStep: 'build',
+  commit: null,
   round: 1,
   maxRounds: 3,
   waitingOn: null,
@@ -65,6 +66,7 @@ export const detailOf = (changes: Partial<JobDetail> = {}): JobDetail => ({
     { seq: 8, at: '2026-01-05T12:36:00.000Z', text: 'Spec done' },
   ],
   spec: null,
+  checks: [],
   inputs: [
     ticketOf('LIN-482'),
     {
@@ -80,7 +82,14 @@ export const detailOf = (changes: Partial<JobDetail> = {}): JobDetail => ({
 export const messageOf = (
   job: Partial<JobSummary>,
   news: Partial<Omit<JobMessage, 'type' | 'job'>> = {},
-): JobMessage => ({ type: 'job', job: jobOf(job), activity: null, spec: null, ...news });
+): JobMessage => ({
+  type: 'job',
+  job: jobOf(job),
+  activity: null,
+  spec: null,
+  checks: null,
+  ...news,
+});
 
 /** A store that never changes. */
 export const fixtureStore = (state: Partial<LeoState> = {}): LeoStore => {

@@ -4,7 +4,7 @@ import type { Job } from '@leo/core/job';
 import { createAgentExecutor } from '@leo/runner/agentExecutor';
 import { createScriptExecutor } from '@leo/runner/scriptExecutor';
 
-import { createJobClones } from '../git/jobClones';
+import type { JobClones } from '../git/jobClones';
 import { withCommit } from '../git/withCommit';
 import { readToken } from './claudeToken';
 import { sourceOf } from './newJob';
@@ -18,14 +18,14 @@ const skipped: StepExecutor = {
 };
 
 export type RealExecutorsOptions = {
+  readonly clones: JobClones;
   readonly home: string;
   /** Leo's own environment. */
   readonly env: NodeJS.ProcessEnv;
 };
 
 /** Runs steps for real, each job in its own clone. Throws if `env` has an API key. */
-export const realExecutors = ({ home, env }: RealExecutorsOptions): Executors => {
-  const clones = createJobClones(home);
+export const realExecutors = ({ clones, home, env }: RealExecutorsOptions): Executors => {
   const options = { env, workspaceOf: (job: Job) => clones.open(sourceOf(job)) };
   const collect = (job: Job) => clones.collect(sourceOf(job));
   const agent = createAgentExecutor({
