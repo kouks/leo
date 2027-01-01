@@ -156,13 +156,13 @@ describe('one job', () => {
     const said = { type: 'output', text: 'Running', code: 'npm test' } as const;
     const id = await api.run(
       { spec: [null] },
-      { said: [said, { type: 'output', text: 'Read it' }] },
+      { said: [{ type: 'session', id: 'abc' }, said, { type: 'output', text: 'Read it' }] },
     );
     const at = expect.any(String) as string;
     expect((await detail(id)).activity).toEqual([
-      { seq: 5, at, text: 'Spec: waiting for you' },
-      { seq: 4, at, text: 'Read it' },
-      { seq: 3, at, text: 'Running', code: 'npm test' },
+      { seq: 6, at, text: 'Spec: waiting for you' },
+      { seq: 5, at, text: 'Read it' },
+      { seq: 4, at, text: 'Running', code: 'npm test' },
       { seq: 2, at, text: 'Spec, round 1' },
     ]);
   });

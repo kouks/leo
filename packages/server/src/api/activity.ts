@@ -47,10 +47,11 @@ const waiting = (job: Job, { step, reason }: EventOf<'waiting'>): Line => {
   return { text: reason === 'human' ? `${name}: waiting for you` : `${name} is out of rounds` };
 };
 
-const said = ({ event: { text, code } }: EventOf<'step_event'>): Line => ({
-  text,
-  ...(code !== undefined && { code }),
-});
+const said = ({ event }: EventOf<'step_event'>): Line | null => {
+  if (event.type === 'session') return null;
+  const { text, code } = event;
+  return { text, ...(code !== undefined && { code }) };
+};
 
 const stepLine = (job: Job, event: Extract<LoggedEvent, { readonly step: string }>) => {
   switch (event.type) {

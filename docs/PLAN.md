@@ -137,6 +137,10 @@ Use the Agent SDK's `query()` with streaming input, one session per step.
 - Messages sent while the agent works are read after its current tool calls finish. Offer `interrupt()` as a separate button.
 - Subagents cannot ask the owner questions, so each step is its own top-level session.
 - Auth: the owner runs `claude setup-token` once; the engine passes the result as `CLAUDE_CODE_OAUTH_TOKEN`. Never set `ANTHROPIC_API_KEY`: it takes precedence and bills separately. Do not use `--bare`, which ignores the subscription token.
+- The SDK's `env` option replaces the process's whole environment, so an agent gets an allowlist: `PATH`, `LANG`, its token and a `HOME` of its own, which keeps it off the owner's settings and logins. The commands it runs do not see the token.
+- Until the inbox exists, `permissionMode: 'dontAsk'` refuses whatever would ask, without calling `canUseTool`. An entry in `access.commands` allows the commands that start with it: `git diff` allows `git diff main`, not `git -C <path> diff`. Edits stay inside the workspace and out of its `.git`.
+- The outcome comes back through `outputFormat`, as JSON Schema draft 7. A refused token or an unknown model is a result with `subtype: 'success'` and `is_error: true`, so check both.
+- Leaving the message loop, or aborting, ends the session and every command it left running, in about two seconds.
 
 ## Isolation
 
@@ -245,9 +249,9 @@ Each one ends with something runnable.
 
 ## Checked and unchecked
 
-Checked by hand before writing this plan: the git worktree and hook behaviour, the arguments the SDK passes to `spawnClaudeCodeProcess`, and that an in-process SDK tool runs in the engine process (with a simulated agent).
+Checked by hand before writing this plan: the git worktree and hook behaviour, the arguments the SDK passes to `spawnClaudeCodeProcess`, and that an in-process SDK tool runs in the engine process (with a simulated agent). Since then, with Agent SDK 0.3.358: a real agent session on the subscription token (`pnpm smoke:agent` runs one), and everything under "Running agents" except what belongs to the inbox.
 
-Not yet run: a real agent session on the subscription token, the Docker launcher, the proxy, and the Linear and Notion calls. The Agent SDK and Claude Code change often, so read the current docs before relying on any option named here:
+Not yet run: `canUseTool` and `resume`, the Docker launcher, the proxy, and the Linear and Notion calls. The Agent SDK and Claude Code change often, so read the current docs before relying on any option named here:
 
 - https://code.claude.com/docs/en/agent-sdk/overview
 - https://code.claude.com/docs/en/agent-sdk/user-input

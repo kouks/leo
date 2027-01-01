@@ -4,7 +4,7 @@ A personal tool that runs software development loops with Claude Code agents and
 
 `docs/PLAN.md` is the brief: the domain model, the engine, isolation, the screens and the milestones. Read the parts your task touches before starting. This file has the conventions every task needs. When a convention changes, update the nearest `CLAUDE.md` in the same commit.
 
-**State:** milestones 1 and 2 of the plan are done: `packages/core` runs a template with fake steps, `pnpm leo run` shows it, and `pnpm leo serve` serves the web UI with the Dashboard, Job and History screens, which only read. `--fake` fills it with made-up jobs. No step does real work yet, so a job in a real database fails at its next step. The other packages are shells.
+**State:** milestones 1 and 2 of the plan are done: `packages/core` runs a template with fake steps, `pnpm leo run` shows it, and `pnpm leo serve` serves the web UI with the Dashboard, Job and History screens, which only read. `--fake` fills it with made-up jobs. Milestone 3 is under way: `packages/runner` runs agent steps, but the server does not use it yet, so a job in a real database fails at its next step. The integrations are shells.
 
 ## Where the rest is
 
@@ -55,6 +55,7 @@ pnpm typecheck            # tsc -b across the workspace, tools last
 pnpm test                 # Vitest: every package, plus tools
 pnpm test:coverage        # core's tests again, with coverage; fails if packages/core drops below 90%
 pnpm test:e2e             # builds the web, then Playwright and axe on a running Leo (`pnpm exec playwright install chromium` once)
+pnpm smoke:agent          # one real agent step in a temporary folder, on the owner's subscription: not in CI
 pnpm deps:audit           # known vulnerabilities in the dependencies (fails on high or critical)
 pnpm commit:check <file>  # Conventional Commits and Linear ID check (`--text "…"` for a string)
 pnpm branch:check         # the current branch name against the Linear pattern
@@ -69,7 +70,7 @@ Before you call any change done, run `pnpm lint && pnpm typecheck && pnpm test`,
 | Node       | 24 LTS                                                                      | Pinned in `package.json#devEngines.runtime`; `.nvmrc` matches.                |
 | pnpm       | 11                                                                          | `pnpm-workspace.yaml` blocks new releases for 24 h and all install scripts.   |
 | TypeScript | **`~6.0` (pinned)**                                                         | `latest` is 7.x, but typescript-eslint supports `<6.1`. Don't bump the major. |
-| Agent SDK  | not installed yet                                                           | Pin the exact version when `runner` adds it: patch releases can break things. |
+| Agent SDK  | 0.3.358 (exact)                                                             | In `runner`. Any release can break it: bump by hand, then `pnpm smoke:agent`. |
 | Build      | Vite 8 (web), `tsc -b` (packages)                                           |                                                                               |
 | React      | 19                                                                          | No React Compiler; see `packages/web/CLAUDE.md`.                              |
 | Styling    | vanilla-extract                                                             |                                                                               |

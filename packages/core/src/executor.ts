@@ -11,9 +11,15 @@ export type StepContext = {
   readonly signal: AbortSignal;
 };
 
+/** What a step says while it works. */
+export type StepReport =
+  | { readonly type: 'output'; readonly text: string; readonly code?: string }
+  /** The Claude session an agent step runs in. */
+  | { readonly type: 'session'; readonly id: string };
+
 /** A run is over at its first `ended` or `waiting`. */
 export type StepEvent =
-  | { readonly type: 'output'; readonly text: string; readonly code?: string }
+  | StepReport
   /** The step needs the owner. It is run again once the job carries on. */
   | { readonly type: 'waiting' }
   | { readonly type: 'ended'; readonly outcome: string; readonly note?: string };
