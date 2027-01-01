@@ -12,6 +12,9 @@ const WIDE = '(min-width: 600px)';
 /** Where the words begin, right of the badge. */
 const INDENT = 38;
 
+/** How far the header's ground reaches past the run, on both sides. */
+const BLEED = 12;
+
 export const root = style({ containerType: 'inline-size' });
 
 export const header = style({
@@ -21,9 +24,10 @@ export const header = style({
   gridTemplateColumns: 'minmax(0, 1fr) auto 16px',
   alignItems: 'center',
   gap: '4px 10px',
-  width: '100%',
+  width: `calc(100% + ${2 * BLEED}px)`,
   minHeight: 48,
-  padding: `14px 0 10px ${INDENT}px`,
+  margin: `0 -${BLEED}px`,
+  padding: `14px ${BLEED}px 10px ${INDENT + BLEED}px`,
   border: 0,
   borderRadius: radius.control,
   background: 'none',
@@ -31,11 +35,13 @@ export const header = style({
   color: 'inherit',
   textAlign: 'left',
   cursor: 'pointer',
+  transition: `background-color ${duration.press}`,
+  selectors: { '&[data-hovered]': { background: colour.fill } },
   '@container': {
     [WIDE]: {
       gridTemplateAreas: '"name result time chevron"',
       gridTemplateColumns: '140px minmax(0, 1fr) auto 16px',
-      padding: `4px 0 4px ${INDENT}px`,
+      padding: `4px ${BLEED}px 4px ${INDENT + BLEED}px`,
     },
   },
 });
@@ -44,9 +50,16 @@ export const header = style({
 export const badge = style({
   position: 'absolute',
   top: 10,
-  left: 0,
+  left: BLEED,
   borderRadius: radius.control,
   boxShadow: `0 4px ${colour.ground}, 0 -4px ${colour.ground}`,
+});
+
+/** The badge stands out from the ground that the header has now, and that hides the line. */
+globalStyle(`${header}[data-hovered] ${badge}`, { boxShadow: 'none' });
+globalStyle(`${header}[data-hovered] ${badge} > *`, {
+  background: colour.ground,
+  boxShadow: `inset 0 0 0 1px ${colour.line}`,
 });
 
 export const name = style({ gridArea: 'name', fontWeight: 500 });
@@ -94,11 +107,14 @@ export const chevron = style({
 globalStyle(`${header}[aria-expanded="true"] ${chevron}`, { rotate: '180deg' });
 globalStyle(`${header}[data-hovered] ${chevron}`, { color: colour.ink });
 
-export const lines = style({
-  padding: `0 26px 10px ${INDENT}px`,
-  fontSize: 13,
-  color: colour.ink2,
+export const body = style({
+  padding: `4px 0 10px ${INDENT}px`,
+  '@container': { [WIDE]: { paddingRight: 26 } },
 });
+
+export const message = style({ paddingBottom: 6 });
+
+export const lines = style({ fontSize: 13, color: colour.ink2 });
 
 export const line = style({ padding: '4px 0' });
 export const newLine = style([line, enter]);

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 
 import { APPROVAL, itemOf, PERMISSION } from '@/data/askFixture';
 import { fixtureStore } from '@/data/leoFixture';
+import { THEME_ASK, THEME_DIFF, THEME_WORK } from '@/data/themeFixture';
 import { LeoContext } from '@/data/useLeo';
 import { Toaster } from '@/ui/Toaster/Toaster';
 
@@ -15,7 +16,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   decorators: [
     (StoryView) => (
-      <LeoContext value={fixtureStore()}>
+      <LeoContext value={fixtureStore({ diff: { jobId: '14', changes: THEME_DIFF } })}>
         <StoryView />
         <p style={{ flex: 1, minHeight: 120, padding: 24 }}>The rest of the page</p>
         <Toaster />
@@ -67,4 +68,11 @@ export const LongCommand: Story = {
 
 export const Approval: Story = { args: { item: itemOf(APPROVAL) } };
 
-export const Phone: Story = { globals: { viewport: { value: 'mobile1' } } };
+/** With what is being approved. */
+export const ApprovalOfWork: Story = { args: { item: itemOf(THEME_ASK), work: THEME_WORK } };
+
+const PHONE = { globals: { viewport: { value: 'mobile1' } } };
+
+export const Phone: Story = PHONE;
+
+export const ApprovalOfWorkPhone: Story = { ...ApprovalOfWork, ...PHONE };

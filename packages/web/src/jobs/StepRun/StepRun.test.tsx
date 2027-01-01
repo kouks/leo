@@ -1,5 +1,7 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+import type { ChangeCount } from '@leo/core/activity';
 
 import {
   activityOf,
@@ -8,19 +10,29 @@ import {
   SPEC_RUN,
   WORKING_RUN,
 } from '@/data/activityFixture';
-import { jobOf, TEMPLATE } from '@/data/leoFixture';
+import { PASSED } from '@/data/changesFixture';
+import { CONTROLS, IN_SCRIPT } from '@/data/controlsFixture';
+import { fixtureStore, jobOf, TEMPLATE } from '@/data/leoFixture';
+import { LeoContext } from '@/data/useLeo';
 
 import { partsOf } from '../activityParts';
 import { StepRun, type StepRunProps } from './StepRun';
 
 type Tale = Parameters<typeof activityOf>[0][number];
 
-/** Shows the run that this tells of, and returns its header, which has to have that name. */
-const show = (name: string, tale: Tale, props: Partial<StepRunProps> = {}) => {
+const view = (tale: Tale, props: Partial<StepRunProps> = {}) => {
   const [run] = partsOf(activityOf([tale]));
   if (run === undefined || !('lines' in run)) throw new Error('This is no run');
   const more = { steps: TEMPLATE.steps, job: jobOf(), seen: Infinity, isOpen: false };
-  render(<StepRun run={run} {...more} onOpenChange={vi.fn()} {...props} />);
+  return (
+    <LeoContext value={fixtureStore()}>
+      <StepRun run={run} {...more} onOpenChange={vi.fn()} {...props} />
+    </LeoContext>
+  );
+};
+/** Shows the run that this tells of, and returns its header, which has to have that name. */
+const show = (name: string, tale: Tale, props: Partial<StepRunProps> = {}) => {
+  render(view(tale, props));
   return screen.getByRole('button', { name });
 };
 
@@ -93,6 +105,91 @@ it('is described by the note and the time, which are no part of its name', () =>
   expect(described).toEqual([
     'Counts per account and per IP address',
     expect.stringMatching(/:31 – \d\d:34$/),
+  ]);
+});
+
+it('says how much a run changed in place of its note', () => {
+  const end = { outcome: 'ok', to: 'checks', isBack: false, note: 'Added a limiter' };
+  const built = (changes: ChangeCount): Tale => ({
+    run: ['build', 1],
+    end: ['Done', { ...end, changes }],
+  });
+  const gist = (tale: Tale) => show('Build Done', tale).textContent;
+  expect(gist(built({ files: 3, added: 57, removed: 9 }))).toContain('3 files, +57 −9');
+  cleanup();
+  expect(gist(built({ files: 1, added: 0, removed: 0 }))).toMatch(/1 file\d\d:/);
+});
+
+it('says what its agent did last, not what the owner said', () => {
+  const tale: Tale = { run: ['build', 1], said: [['Read the spec'], ['You: Keep it small']] };
+  expect(show('Build Working', tale).textContent).toContain('Read the spec');
+});
+
+describe('what the run made', () => {
+  const end = { outcome: 'ok', to: 'checks', isBack: false, note: null };
+  const tale: Tale = { run: ['build', 1], end: ['Done', { ...end, checks: PASSED }] };
+  const label = () => screen.queryByRole('heading', { name: 'Checks' });
+
+  it('is there when it is open', () => {
+    show('Build Done', tale, { isOpen: true });
+    expect(label()).not.toBeNull();
+  });
+
+  it('waits until it opens, and stays while it shuts', () => {
+    const { rerender, container } = render(view(tale));
+    expect(container.querySelector('h2')).toBeNull();
+    rerender(view(tale, { isOpen: true }));
+    expect(label()).not.toBeNull();
+    rerender(view(tale));
+    expect(container.querySelector('h2')).not.toBeNull();
+  });
+});
+
+describe('a message', () => {
+  const box = () => screen.queryByRole('textbox', { name: 'Message Build' });
+  const talk = (name: string, tale: Tale, controls = CONTROLS.running) =>
+    show(name, tale, { controls, isOpen: true });
+
+  it('can be sent to the agent at work', () => {
+    talk('Build round 3 Working', WORKING_RUN);
+    expect(box()).not.toBeNull();
+  });
+
+  it('can not be sent when nobody hears it', () => {
+    talk('Build round 3 Working', WORKING_RUN, IN_SCRIPT);
+    expect(box()).toBeNull();
+  });
+
+  it('can not be sent to a run that is over', () => {
+    const over = { outcome: 'ok', to: 'checks', isBack: false, note: null };
+    talk('Build Done', { run: ['build', 1], end: ['Done', over] });
+    expect(box()).toBeNull();
+  });
+
+  it('says that no agent has read it', () => {
+    const tale: Tale = { run: ['build', 1], said: [['You: Smaller'], ['You: And fast']] };
+    show('Build Working', tale, { isOpen: true, unread: [3] });
+    const lines = screen.getAllByRole('listitem').map(({ textContent }) => textContent.slice(5));
+    expect(lines).toEqual(['You: And fast · not read yet', 'You: Smaller ', 'Started ']);
+  });
+});
+
+it('tells when the pointer or the keyboard is on it', () => {
+  const onLight = vi.fn();
+  const header = show('Spec Done', SPEC_RUN, { onLight });
+  fireEvent.pointerEnter(header, { pointerType: 'mouse' });
+  fireEvent.pointerLeave(header, { pointerType: 'mouse' });
+  act(() => {
+    header.focus();
+  });
+  act(() => {
+    header.blur();
+  });
+  expect(onLight.mock.calls).toEqual([
+    ['spec', true],
+    ['spec', false],
+    ['spec', true],
+    ['spec', false],
   ]);
 });
 

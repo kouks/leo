@@ -34,7 +34,7 @@ export const link = style({
   textDecoration: 'none',
   transition: `background-color ${duration.press}, color ${duration.press}`,
   selectors: {
-    '&[data-hovered]': { background: colour.shellHover, color: colour.ink },
+    '&[data-hovered]': { background: colour.hover, color: colour.ink },
     '&[aria-current]': {
       background: colour.ground,
       color: colour.ink,

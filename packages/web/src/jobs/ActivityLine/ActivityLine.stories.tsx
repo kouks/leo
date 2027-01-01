@@ -16,6 +16,10 @@ export const Default: Story = {};
 
 export const WithCode: Story = { args: { text: 'Edited', code: 'src/export/csv.ts' } };
 
+export const FromTheOwner: Story = {
+  args: { text: 'You: Keep it small', isFromOwner: true, isUnread: true },
+};
+
 export const Long: Story = {
   args: {
     text: 'Running',

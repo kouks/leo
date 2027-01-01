@@ -8,7 +8,6 @@ const meta = {
   title: 'Jobs/SpecText',
   component: SpecText,
   args: { spec: SPEC },
-  parameters: { layout: 'fullscreen' },
 } satisfies Meta<typeof SpecText>;
 
 export default meta;

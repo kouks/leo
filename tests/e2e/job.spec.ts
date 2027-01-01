@@ -93,7 +93,7 @@ test('what a job changed can be read file by file', async ({ leo, ownersPage: pa
   const files = page.getByRole('list', { name: 'Changed files' }).getByRole('button');
   await expect(files).toHaveText([
     'src/auth/limiter.ts+6 −2',
-    'src/routes/login.ts+3 −0',
+    'src/routes/login.ts+3',
     'test/limiter.test.ts+2 −1',
   ]);
   await expect(files.first()).toHaveAttribute('aria-pressed', 'true');
@@ -123,7 +123,7 @@ test('a failed check opens to its output, until the next ones pass', async ({
   await expect(checks.getByText('expected 200 to be 429')).toBeVisible();
   await expectAccessible(page);
 
-  const all = ['Tests Passed', 'Lint Passed', 'Types Passed'];
+  const all = ['Tests 212 passed', 'Lint Passed', 'Types Passed'];
   await expect(checks.getByRole('listitem')).toHaveText(all, { timeout: 25_000 });
 });
 

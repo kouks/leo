@@ -13,6 +13,8 @@ export type StepSummary = {
   readonly key: string;
   readonly name: string;
   readonly type: Step['type'];
+  /** A few words about it: an agent's model, a script's commands. */
+  readonly about?: string;
 };
 
 export type TemplateSummary = Pick<JobTemplate, 'name' | 'title'> & {

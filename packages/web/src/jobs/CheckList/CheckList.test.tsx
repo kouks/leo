@@ -20,6 +20,12 @@ it('has a row per check, and opens the one that failed to its output', () => {
   expect(screen.getByRole('group').textContent).toContain('expected 200 to be 429');
 });
 
+it('can show what failed from the start', () => {
+  render(<CheckList checks={FAILED} isOpen />);
+  expect(isOpen()).toBe(true);
+  expect(screen.getByRole('group').textContent).toContain('expected 200 to be 429');
+});
+
 it('has nothing to open when a check printed nothing', () => {
   render(<CheckList checks={[{ name: 'Lint', exitCode: 2, durationMs: 1, output: '' }]} />);
   expect(screen.getByRole('listitem').textContent).toBe('Lint Failed');

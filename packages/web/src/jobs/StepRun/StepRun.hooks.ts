@@ -1,6 +1,7 @@
-import { useId } from 'react';
+import { type FocusEvent, useId, useState } from 'react';
 
 import type { Activity } from '@leo/core/activity';
+import type { StepSummary } from '@leo/core/api';
 import { must } from '@leo/core/assert';
 
 import type { Run } from '../activityParts';
@@ -15,10 +16,10 @@ const chipOf = (ending: Activity | null, job: StepRunProps['job']): StatusChip =
 };
 
 /** What the run handed over, or else the last thing it did. Its start and its end say nothing new. */
-const gistOf = ({ lines, ending }: Run): Pick<Activity, 'text' | 'code'> | null => {
+const saidOf = ({ lines, ending }: Run): Pick<Activity, 'text' | 'code'> | null => {
   const note = ending?.end?.note ?? null;
   if (note !== null) return { text: note };
-  return lines.slice(0, -1).find((line) => line !== ending) ?? null;
+  return lines.slice(0, -1).find((line) => line !== ending && !line.isFromOwner) ?? null;
 };
 
 /** `16:31 – 16:38`, or one time when that is all it took. A job that was cut short cuts its run. */
@@ -33,34 +34,70 @@ const timeOf = ({ lines, ending }: Run, { status, updatedAt }: StepRunProps['job
 /** The end of a run with all it had to say, which the header may have no room for. */
 const wholeText = ({ text, end }: Activity): string => (end?.note ? `${text}: ${end.note}` : text);
 
-export const useStepRun = ({ run, steps, job, seen, isOpen, onOpenChange }: StepRunProps) => {
+/** What a run made is only put on the page, and loaded, once the owner opens the run. */
+const useHasOpened = (isOpen: boolean): boolean => {
+  const [hasOpened, setHasOpened] = useState(isOpen);
+  if (isOpen && !hasOpened) setHasOpened(true);
+  return hasOpened;
+};
+
+const handlersOf = ({ run, isOpen, onOpenChange, onLight }: StepRunProps) => ({
+  onPress: () => {
+    onOpenChange(!isOpen);
+  },
+  onHoverStart: () => onLight?.(run.step, true),
+  onHoverEnd: () => onLight?.(run.step, false),
+  onFocus: ({ target }: FocusEvent) => {
+    // A press leaves the focus on the run too, and then it goes by the pointer.
+    if (target.matches(':focus-visible')) onLight?.(run.step, true);
+  },
+  onBlur: () => onLight?.(run.step, false),
+});
+
+/** What the run comes to in one line: how it ended, where that led, and what it changed or said. */
+const resultOf = ({ run, job }: StepRunProps, stepOf: (key: string) => StepSummary) => {
+  const end = run.ending?.end;
+  return {
+    chip: chipOf(run.ending, job),
+    back: end?.isBack && end.to !== null ? `Back to ${stepOf(end.to).name}` : null,
+    gist: end?.changes ?? saidOf(run),
+  };
+};
+
+/** What the open run has above its lines: what it made, or else a way to talk to its agent. */
+const bodyOf = ({ run, job, controls }: StepRunProps, name: string) => {
+  const { ending } = run;
+  if (ending !== null) return { made: { jobId: job.id, ending }, message: null };
+  const isHeard = controls?.message === null;
+  return { made: null, message: isHeard ? { jobId: job.id, controls, to: name } : null };
+};
+
+export const useStepRun = (props: StepRunProps) => {
+  const { run, steps, job, seen, unread = [], isOpen } = props;
   const id = useId();
+  const hasOpened = useHasOpened(isOpen);
   const ids = { gist: `${id}-gist`, time: `${id}-time` };
-  const gist = gistOf(run);
   const stepOf = (wanted: string) =>
     must(
       steps.find(({ key }) => key === wanted),
       `The job has no step "${wanted}"`,
     );
   const { name, type } = stepOf(run.step);
-  const end = run.ending?.end;
-  const round = run.round === null ? null : `round ${run.round}`;
-  const chip = chipOf(run.ending, job);
-  const back = end?.isBack && end.to !== null ? `Back to ${stepOf(end.to).name}` : null;
+  const result = resultOf(props, stepOf);
+  const { made, message } = bodyOf(props, name);
   return {
-    ...{ name, type, round, chip, back },
-    gist,
-    ids,
-    describedBy: gist === null ? ids.time : `${ids.gist} ${ids.time}`,
+    ...{ name, type, ids, result, message },
+    round: run.round === null ? null : `round ${run.round}`,
+    describedBy: result.gist === null ? ids.time : `${ids.gist} ${ids.time}`,
     time: timeOf(run, job),
+    made: hasOpened ? made : null,
     lines: run.lines.map((line) => ({
       ...line,
       text: wholeText(line),
+      isUnread: unread.includes(line.seq),
       // The first line comes with the run itself.
       isNew: line.seq > seen && line.seq !== run.id,
     })),
-    handlePress: () => {
-      onOpenChange(!isOpen);
-    },
+    handlers: handlersOf(props),
   };
 };

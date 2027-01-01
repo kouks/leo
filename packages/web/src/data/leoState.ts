@@ -26,6 +26,8 @@ export type LeoState = {
   readonly plan: PlanUsage | null;
   /** What one job changed. Null until somebody looks at it. */
   readonly diff: { readonly jobId: string; readonly changes: JobDiff | 'failed' } | null;
+  /** What runs of steps changed, by the `seq` of the line that ended each. */
+  readonly runDiffs: Readonly<Record<number, JobDiff | 'failed'>>;
 };
 
 export const EMPTY: LeoState = {
@@ -36,6 +38,7 @@ export const EMPTY: LeoState = {
   details: {},
   plan: null,
   diff: null,
+  runDiffs: {},
 };
 
 const ACTIVE: ReadonlySet<JobStatus> = new Set(['running', 'waiting', 'paused']);

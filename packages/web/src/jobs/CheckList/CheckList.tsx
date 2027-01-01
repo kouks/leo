@@ -8,39 +8,43 @@ import { Icon } from '@/ui/Icon/Icon';
 import { resultOf } from '../checkResult';
 import * as css from './CheckList.css';
 
-export type CheckListProps = { readonly checks: readonly CheckResult[] };
+export type CheckListProps = {
+  readonly checks: readonly CheckResult[];
+  /** Whether what failed shows its output from the start. */
+  readonly isOpen?: boolean;
+};
 
-const row = (check: CheckResult, index: number) => {
+const row = (check: CheckResult, isOpen: boolean) => {
   const { name, exitCode, output } = check;
   const isFailed = exitCode !== 0;
   const chip = <Chip tone={isFailed ? 'bad' : 'plain'}>{resultOf(check)}</Chip>;
   if (!isFailed || output === '')
     return (
-      <li key={index} className={css.item}>
-        <div className={css.row}>
-          {name} {chip}
-        </div>
-      </li>
+      <div className={css.row}>
+        {name} {chip}
+      </div>
     );
   return (
-    <li key={index} className={css.item}>
-      <Disclosure>
-        <Button slot="trigger" className={css.trigger}>
-          <span className={css.name}>
-            {name}
-            <Icon name="chevron" />
-          </span>{' '}
-          {chip}
-        </Button>
-        <DisclosurePanel>
-          <pre className={css.output}>{output}</pre>
-        </DisclosurePanel>
-      </Disclosure>
-    </li>
+    <Disclosure defaultExpanded={isOpen}>
+      <Button slot="trigger" className={css.trigger}>
+        <span className={css.name}>
+          {name}
+          <Icon name="chevron" />
+        </span>{' '}
+        {chip}
+      </Button>
+      <DisclosurePanel>
+        <pre className={css.output}>{output}</pre>
+      </DisclosurePanel>
+    </Disclosure>
   );
 };
 
-/** How a job's last checks went. One that failed opens to the end of what it printed. */
-export const CheckList = ({ checks }: CheckListProps) => (
-  <ul className={css.root}>{checks.map(row)}</ul>
+/** How checks went. One that failed opens to the end of what it printed. */
+export const CheckList = ({ checks, isOpen = false }: CheckListProps) => (
+  <ul>
+    {checks.map((check, index) => (
+      <li key={index}>{row(check, isOpen)}</li>
+    ))}
+  </ul>
 );

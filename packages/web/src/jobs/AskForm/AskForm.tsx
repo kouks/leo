@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 import type { Answer, Ask, Choice } from '@leo/core/ask';
 
@@ -13,6 +13,8 @@ export type AskFormProps = {
   /** Its question is the heading above this. */
   readonly ask: Ask;
   readonly onAnswer: (answer: Answer) => void;
+  /** What it is about, under the reason. */
+  readonly children?: ReactNode;
 };
 
 const hintList = (hints: readonly Choice[]) => (
@@ -35,6 +37,7 @@ export const AskForm = (props: AskFormProps) => {
       {code !== undefined && <code className={css.code}>{code}</code>}
       {reason !== undefined && <p className={css.reason}>{reason}</p>}
       {hints.length > 0 && hintList(hints)}
+      {props.children}
       {note !== null && (
         <div className={css.note}>
           <TextArea {...note} isLabelHidden />
