@@ -17,7 +17,9 @@ const spawnLeo = (home: string, args: readonly string[], env: Env = {}) => {
     detached: true,
   });
   // A test that fails halfway leaves no Leo behind.
-  process.once('exit', () => leo.kill());
+  const kill = () => leo.kill();
+  process.once('exit', kill);
+  leo.once('exit', () => process.off('exit', kill));
   return leo;
 };
 
