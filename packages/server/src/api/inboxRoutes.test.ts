@@ -34,7 +34,7 @@ it('lists what waits, oldest first, with what a panel shows', async () => {
       prompt: 'Approve this change?',
       choices: [
         { id: 'approve', label: 'Approve' },
-        { id: 'changes', label: 'Changes', needsNote: true },
+        { id: 'changes', label: 'Send back to Build', needsNote: true },
       ],
     },
   });
@@ -79,8 +79,8 @@ describe('an answer', () => {
 
   it.each([
     [{ choice: 'always' }, 'There is no choice "always".'],
-    [{ choice: 'changes' }, '"Changes" needs a note.'],
-    [{ choice: 'changes', note: ' ' }, '"Changes" needs a note.'],
+    [{ choice: 'changes' }, '"Send back to Build" needs a note.'],
+    [{ choice: 'changes', note: ' ' }, '"Send back to Build" needs a note.'],
     [{ text: 'Fine' }, 'This takes one of its choices, not free text.'],
     [{}, 'Invalid input'],
     [{ choice: 'approve', text: 'Both' }, 'Invalid input'],

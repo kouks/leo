@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 
 import type { JobSummary } from '@leo/core/api';
 
+import { itemOf } from '@/data/askFixture';
 import { detailOf, fixtureStore, jobOf, SPEC } from '@/data/leoFixture';
 import type { LeoState } from '@/data/leoState';
 import { LeoContext } from '@/data/useLeo';
@@ -33,10 +34,16 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Working: Story = withSummary({ round: 2 });
-export const Waiting: Story = withSummary({
-  status: 'waiting',
-  waitingOn: { kind: 'question', ask: 'Should the export include archived rows?' },
-});
+export const Waiting: Story = withJob(
+  detailOf({
+    summary: jobOf({
+      status: 'waiting',
+      waitingOn: { kind: 'question', ask: 'Should the export include archived rows?' },
+    }),
+    spec: SPEC,
+    item: itemOf(),
+  }),
+);
 export const Paused: Story = withSummary({ status: 'paused' });
 export const Stopped: Story = withSummary({ status: 'stopped' });
 export const Failed: Story = withSummary({ status: 'failed' });

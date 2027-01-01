@@ -230,6 +230,8 @@ The panel on the Job screen depends on what the job waits for:
 - **Review:** why it stopped (rule hits, second opinion), with the Diff tab open and the flagged files first. Approve and open PR, or send back with a note. There is no separate Review screen.
 - **Plan:** the ordered list. Approve, or send back with a note.
 
+An answer can be taken back for 5 seconds, from its toast. The web sends it only after that, or as soon as the owner leaves the screen: the server has no undo.
+
 Navigation: the brand with a `+` for New job, Dashboard with the count of waiting items, then Templates, Steps, Integrations and History. A small plan-usage meter sits at the bottom.
 
 The `human` step type is shown as "you".

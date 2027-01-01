@@ -190,6 +190,34 @@ test('an answer over the API moves a job on, once', async ({ home, leo, ownersPa
   await expect(page.getByRole('tabpanel')).toContainText('It takes: Text too.');
 });
 
+test('a command is allowed once, and then for good', async ({ home, leo, ownersPage: page }) => {
+  test.slow();
+  await runLeo(home, ['token'], 'sk-ant-oat01-fake\n');
+  const { command } = prepare(home, '# Fix sum\n\nAsk to run.\n');
+  await runLeo(home, command);
+  await page.goto(new URL('/jobs/1', leo.link).href);
+  const needsYou = page.getByRole('region', { name: 'Needs you' });
+  const allow = async (name: string) => {
+    await needsYou.getByRole('button', { name }).click({ timeout: 20_000 });
+    await expect(status(page, 'Working')).toBeVisible({ timeout: 10_000 });
+  };
+  await expect(needsYou).toContainText('truncate --size=0 NOTES.md', { timeout: 20_000 });
+  await expect(needsYou).toContainText('“Start the notes”');
+  await allow('Allow once');
+  // The lint sends the job back to the step, which has to ask again.
+  await allow('Always allow truncate');
+  await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
+  const asked = page.getByRole('listitem').filter({ hasText: 'Build: Run this command?' });
+  await expect(asked).toHaveCount(2);
+
+  await runLeo(home, command);
+  await page.goto(new URL('/jobs/2', leo.link).href);
+  await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
+  await expect(asked).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Diff' }).click();
+  await expect(page.getByRole('button', { name: 'NOTES.md' })).toBeVisible();
+});
+
 test('a job needs a running Leo', async ({ home, leo }) => {
   await leo.stop();
   writeFileSync(path.join(path.dirname(home), 'task.md'), 'Anything');

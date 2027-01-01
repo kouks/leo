@@ -42,7 +42,7 @@ export const useJob = ({ id }: JobProps) => {
   const now = useNow();
   if (detail === null || detail === 'missing')
     return { isMissing: detail === 'missing', back, job: null };
-  const { summary, steps, activity, spec, checks, inputs } = detail;
+  const { summary, steps, item, activity, spec, checks, inputs } = detail;
   return {
     isMissing: false,
     back,
@@ -52,6 +52,7 @@ export const useJob = ({ id }: JobProps) => {
       meta: metaOf(detail),
       position: { status: summary.status, currentStep: summary.currentStep },
       steps,
+      item,
       activity,
       spec,
       checks,

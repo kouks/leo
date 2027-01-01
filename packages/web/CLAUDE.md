@@ -26,6 +26,7 @@ The React app in `packages/web`. The root `CLAUDE.md` has what every task needs,
 - **Hooks orchestrate; they don't compute.** No React Compiler: don't add `useMemo`, `useCallback` or `memo` for performance; use them only for a stable identity, with a comment saying why.
 - **The web decides nothing about a job.** It sends commands to the server and draws what comes back.
 - **Data:** one store outside React loads everything once and then follows `/api/events`. A screen reads it in its own hook, through the hooks in `src/data/useLeo.ts`; nothing else calls `fetch`. Stories and tests put a `LeoContext` with a `fixtureStore({ … })` from `leoFixture.ts` around the component. `leoServerFixture.ts` stands in for the server where the store itself is tested.
+- **Undo is a delayed send.** Leo can't take back what it was told, so the web waits with an answer until its toast is gone (`onEnd` in `ui/toasts.ts`), and sends it at once when the owner leaves the screen or hides the page.
 - **React Aria Components** for anything with behaviour. Style its states with its data attributes (`[data-pressed]`, `[data-focus-visible]`, `[data-hovered]`, `[data-disabled]`). Never pass `isInvalid={false}` (lint).
 - **Styling:** vanilla-extract. Raw colours (`#hex`, `rgb()`, `hsl()`) are banned outside `src/theme/` (lint). The theme holds:
   - `Theme.css.ts`: the tokens as CSS variables, named by role (`ink`, `wait`), never by hue. Their values are in `tokens.ts`.

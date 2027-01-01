@@ -20,7 +20,7 @@ export const FAKE_ASKS: Readonly<Record<string, Ask>> = {
     rule: 'npm install',
     choices: [
       { id: 'once', label: 'Allow once' },
-      { id: 'always', label: 'Always allow' },
+      { id: 'always', label: 'Always allow npm install' },
       { id: 'deny', label: 'Deny' },
     ],
   },
