@@ -54,7 +54,8 @@ export const createTalk = (context: StepContext, workspace: Workspace) => {
     },
     /** What a message from the session tells of how far the agent has listened. */
     heard: (message: SDKMessage): readonly StepReport[] => {
-      if (message.type === 'assistant' && !hasSpoken) {
+      // An error is Claude Code's own, and not the agent speaking.
+      if (message.type === 'assistant' && message.error === undefined && !hasSpoken) {
         hasSpoken = true;
         const session = { type: 'session', id: message.session_id } as const;
         return [session, ...read(unreadOf(context).length)];

@@ -34,7 +34,10 @@ export const waits = (step: string, reason: 'human' | 'round_limit') =>
 export const FRESH = [started()];
 export const IN_STEP = [...FRESH, enter('build')];
 export const BETWEEN = [...IN_STEP, end('build', 'ok')];
-export const PAUSED = [...IN_STEP, on({ type: 'paused', reason: 'usage_limit' })];
+export const PAUSED = [
+  ...IN_STEP,
+  on({ type: 'paused', reason: 'usage_limit', until: '2026-01-05T14:10:00.000Z' }),
+];
 export const ONE_ROUND = [
   enter('build'),
   end('build', 'ok'),

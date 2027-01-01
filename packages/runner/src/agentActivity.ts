@@ -47,7 +47,8 @@ export const linesOf = (message: SDKMessage, folders: Folders): readonly Line[] 
   if (message.type === 'system' && message.subtype === 'permission_denied') {
     return [{ type: 'output', text: 'That was not allowed' }];
   }
-  if (message.type !== 'assistant') return [];
+  // An error ends the run, and what ends it says why.
+  if (message.type !== 'assistant' || message.error !== undefined) return [];
   return message.message.content
     .flatMap((block) => lineOf(block) ?? [])
     .map(({ type, text, code }) => ({

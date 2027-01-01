@@ -1,6 +1,6 @@
 import type { AskKind, InboxItem } from './ask';
 import type { ControlProblems } from './controls';
-import type { CheckResult } from './executor';
+import type { CheckResult, PlanUsage } from './executor';
 import type { ResolvedInput } from './integration';
 import type { Job, JobTemplate } from './job';
 import type { Step } from './step';
@@ -139,6 +139,8 @@ export type JobMessage = {
   /** What the job waits for now. */
   readonly item: InboxItem | null;
   readonly controls: ControlProblems;
+  /** What it tells of the owner's plan. Null when it tells nothing. */
+  readonly plan: PlanUsage | null;
 };
 
 /** What `/api/events` sends. Each message's id is the `seq` of the event it tells of. */

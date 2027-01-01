@@ -25,6 +25,9 @@ export type JobRunner = {
 
 const MINUTE_MS = 60_000;
 
+/** What an executor says last. */
+const ENDS: ReadonlySet<StepEvent['type']> = new Set(['ended', 'waiting', 'limited']);
+
 /** The step as the job started with it, and what the owner has allowed it since. */
 const stepOf = ({ allowed }: Job, step: StepRevision): StepRevision => {
   const { id, definition } = step;
@@ -47,17 +50,14 @@ const contextOf = (
 
 /** The job event for what an executor said. */
 const eventOf = (jobId: string, step: string, event: StepEvent): JobEvent => {
-  switch (event.type) {
-    case 'output':
-    case 'read':
-    case 'session':
-    case 'usage':
-      return { jobId, type: 'step_event', step, event };
-    case 'waiting':
-      return { jobId, type: 'waiting', step, reason: 'human', ask: event.ask };
-    case 'ended':
-      return { ...event, jobId, type: 'step_ended', step };
+  if (event.type === 'waiting') {
+    return { jobId, type: 'waiting', step, reason: 'human', ask: event.ask };
   }
+  if (event.type === 'limited') {
+    return { jobId, type: 'paused', reason: 'usage_limit', until: event.until };
+  }
+  if (event.type === 'ended') return { ...event, jobId, type: 'step_ended', step };
+  return { jobId, type: 'step_event', step, event };
 };
 
 const failure = (jobId: string, error: unknown): JobEvent => ({
@@ -92,7 +92,7 @@ const runExecutor = async (job: Job, runner: JobRunner): Promise<Job> => {
     for await (const event of executors[type].run({ ...context, signal, messages })) {
       timer.signal.throwIfAborted();
       const after = record(eventOf(job.id, key, event));
-      if (event.type === 'ended' || event.type === 'waiting') return after;
+      if (ENDS.has(event.type)) return after;
     }
     return record(failure(job.id, `Step "${key}" stopped without an outcome`));
   } catch (error) {

@@ -44,7 +44,7 @@ const EVENTS: readonly JobEvent[] = [
   { jobId: 'one', type: 'step_event', step: 'ask', event: { type: 'output', text: 'hm' } },
   { jobId: 'one', type: 'waiting', step: 'ask', reason: 'human', ask: ASK },
   { jobId: 'one', type: 'answered', answer: { text: 'The active ones' } },
-  { jobId: 'one', type: 'paused', reason: 'usage_limit' },
+  { jobId: 'one', type: 'paused', reason: 'usage_limit', until: '2026-01-05T14:10:00.000Z' },
   { jobId: 'one', type: 'resumed' },
   { jobId: 'one', type: 'step_ended', step: 'ask', outcome: 'approve' },
   { jobId: 'one', type: 'stopped' },

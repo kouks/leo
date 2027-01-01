@@ -1,6 +1,7 @@
 import type { JobSummary, TemplateSummary } from '@leo/core/api';
 import type { Answer } from '@leo/core/ask';
 import type { Control } from '@leo/core/controls';
+import type { PlanUsage } from '@leo/core/executor';
 
 import { type ApiError, command, get, post } from './api';
 import { type Cell, createCell } from './cell';
@@ -43,6 +44,7 @@ export const createLeoStore = (): LiveStore => {
   const loadAll = (): void => {
     void load(get<readonly TemplateSummary[]>('/api/templates'), (templates) => ({ templates }));
     void load(get<readonly JobSummary[]>('/api/jobs'), (jobs) => ({ jobs }));
+    void load(get<PlanUsage | null>('/api/usage'), (plan) => ({ plan }));
     watched.reload();
     finished.reload();
     void diff.reload();

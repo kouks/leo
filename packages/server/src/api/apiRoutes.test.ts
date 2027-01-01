@@ -206,13 +206,13 @@ describe('one job', () => {
     api.log.append({ jobId: id, type: 'step_started', step: 'checks' });
     step('checks', 'fail', { note: '1 of 212 tests failed' });
     api.log.append({ jobId: id, type: 'step_started', step: 'build' });
-    api.log.append({ jobId: id, type: 'paused', reason: 'usage_limit' });
+    api.log.append({ jobId: id, type: 'paused', reason: 'owner' });
 
     const { spec } = await detail(id);
     expect(spec).toEqual([{ kind: 'text', text: 'Export the table.' }]);
     expect((await lines(id)).slice(-2)).toEqual([
       'Build, round 2. From Checks: 1 of 212 tests failed',
-      'Paused at the usage limit',
+      'Paused by you',
     ]);
   });
 

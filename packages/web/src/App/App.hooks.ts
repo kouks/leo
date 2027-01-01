@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { useConnection, useWaitingCount } from '@/data/useLeo';
+import { useConnection, usePlan, useWaitingCount } from '@/data/useLeo';
 import { navigate } from '@/navigation';
 import { routeAt } from '@/routes';
 
@@ -12,6 +12,7 @@ const focus = (screen: HTMLElement | null) => {
 export const useApp = () => {
   const connection = useConnection();
   const waitingCount = useWaitingCount();
+  const plan = usePlan();
   const [{ path, isFirst }, setVisit] = useState({ path: location.pathname, isFirst: true });
 
   useEffect(() => {
@@ -24,5 +25,5 @@ export const useApp = () => {
     };
   }, []);
 
-  return { connection, waitingCount, path, route: routeAt(path), isFirst, navigate, focus };
+  return { connection, waitingCount, plan, path, route: routeAt(path), isFirst, navigate, focus };
 };

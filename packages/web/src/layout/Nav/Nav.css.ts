@@ -47,13 +47,9 @@ export const link = style({
 export const count = style({ display: 'flex', marginLeft: 'auto' });
 
 /** At the bottom of the window, however long the page is. */
-export const status = style({
-  ...text.meta,
-  position: 'sticky',
-  bottom: 12,
-  marginTop: 'auto',
-  padding: '0 8px',
-});
+export const foot = style({ position: 'sticky', bottom: 4, marginTop: 'auto' });
+
+export const status = style({ ...text.meta, padding: '0 8px' });
 
 /** Most drops are over within a second, and not worth a word. */
 export const late = style({ animation: `${fadeIn} ${duration.enter} 1s both` });

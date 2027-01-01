@@ -12,6 +12,16 @@ const TESTS: Line = ['Running', 'npm test'];
 /** What an agent uses in a step. */
 const TOKENS = 41_000;
 
+/** What an agent is told of the owner's plan. */
+const planUsage = (): StepEvent => ({
+  type: 'plan',
+  usage: {
+    used: 0.62,
+    resetsAt: new Date(Date.now() + 2 * 3_600_000).toISOString(),
+    isReached: false,
+  },
+});
+
 /** What happens in each step, by its key. A step that isn't here has nothing to say. */
 const LINES: Readonly<Record<string, (files: FakeJob['files']) => readonly Line[]>> = {
   spec: (files) => [['Read the ticket'], ...files.map((file): Line => ['Read', file])],
@@ -55,6 +65,7 @@ export const fakeActors = (pause: (context: StepContext) => Promise<void>): Exec
       }
       await pause(context);
       if (context.step.definition.type === 'agent') {
+        yield planUsage();
         yield {
           type: 'usage',
           session: `${context.job.currentStep} ${context.round}`,
