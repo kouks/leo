@@ -43,6 +43,7 @@ Keep the list in step with `package.json`.
 ```bash
 pnpm install              # pnpm runs scripts on Node 24 (devEngines.runtime); `nvm use` for a bare shell
 pnpm leo serve            # Leo on port 5360 (`--port <n>`); open the link it prints. Needs `pnpm build` once
+pnpm leo serve --fake     # the same with made-up jobs that move by themselves, kept nowhere
 pnpm dev                  # the web UI with live reload, on a running `leo serve`: open its link first
 pnpm leo run <template> --fake <scenario>  # a job with fake steps; `--db <path>` keeps it
 pnpm build                # every package, then the web into packages/web/dist

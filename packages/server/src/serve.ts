@@ -6,6 +6,7 @@ import { createEngine } from '@leo/core/engine';
 import type { Executors } from '@leo/core/executor';
 
 import { apiRoutes } from './api/apiRoutes';
+import { openFakeLeo } from './fake/fakeLeo';
 import { type HttpServer, startHttpServer } from './http/httpServer';
 import { openLeo, WEB_DIR } from './leo';
 import type { Output } from './output';
@@ -32,30 +33,36 @@ export type LeoOptions = ServeArgs & {
   readonly complain: Output['complain'];
 };
 
+/** The owner's jobs. */
+const openOwnLeo = (home: string) => {
+  mkdirSync(home, { recursive: true, mode: 0o700 });
+  const leo = openLeo(path.join(home, 'leo.db'));
+  // Keeps a second Leo out until this one is gone: both would run the same jobs.
+  leo.db.exec('pragma locking_mode = exclusive; begin exclusive; commit');
+  return { ...leo, executors: EXECUTORS };
+};
+
 /** Opens the database, starts the server and carries on with the unfinished jobs. */
 export const startLeo = async (options: LeoOptions): Promise<HttpServer> => {
-  const { home, port, complain } = options;
-  mkdirSync(home, { recursive: true, mode: 0o700 });
-  const { db, log, steps } = openLeo(path.join(home, 'leo.db'));
-  // Keeps a second Leo out until this one is gone: both would run the same jobs.
-  db.exec('pragma locking_mode = exclusive; begin exclusive; commit');
+  const { home, port, isFake, complain } = options;
+  const leo = isFake ? await openFakeLeo() : openOwnLeo(home);
   try {
     const server = await startHttpServer({
       port,
       complain,
       webDir: WEB_DIR,
-      routes: apiRoutes({ log, steps }),
+      routes: apiRoutes(leo),
     });
-    createEngine({ log, steps, executors: EXECUTORS }).resume();
+    createEngine(leo).resume();
     return {
       ...server,
       close: async () => {
         await server.close();
-        db.close();
+        leo.db.close();
       },
     };
   } catch (error) {
-    db.close();
+    leo.db.close();
     throw error;
   }
 };
