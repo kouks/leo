@@ -15,6 +15,14 @@ const ANSWER = (outcomes: readonly string[]) =>
 export const answerSchema = (outcomes: readonly string[]): JsonSchema =>
   z.toJSONSchema(ANSWER(outcomes), { target: 'draft-7' });
 
+/** What a session used, across its models. What it read from the cache it had sent before. */
+export const tokensOf = ({ modelUsage }: Pick<SDKResultMessage, 'modelUsage'>): number =>
+  Object.values(modelUsage).reduce(
+    (sum, { inputTokens, cacheCreationInputTokens, outputTokens }) =>
+      sum + inputTokens + cacheCreationInputTokens + outputTokens,
+    0,
+  );
+
 /** How a session's result ends the step. Throws if the session failed or named no outcome. */
 export const endOf = (result: SDKResultMessage, outcomes: readonly string[]): StepEvent => {
   if (result.subtype !== 'success') {

@@ -37,6 +37,7 @@ const eventOf = (jobId: string, step: string, event: StepEvent): JobEvent => {
   switch (event.type) {
     case 'output':
     case 'session':
+    case 'usage':
       return { jobId, type: 'step_event', step, event };
     case 'waiting':
       return { jobId, type: 'waiting', step, reason: 'human' };

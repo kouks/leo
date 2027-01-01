@@ -10,6 +10,7 @@ const meta = {
   args: {
     template: { title: 'Implement a feature', href: '#templates/implement-feature' },
     started: '12:31',
+    usage: '184k tokens',
     inputs: detailOf().inputs,
   },
   decorators: [
@@ -26,7 +27,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
-export const NoInputs: Story = { args: { started: '4 Jan, 12:31', inputs: [] } };
+export const NoInputs: Story = { args: { started: '4 Jan, 12:31', usage: null, inputs: [] } };
 
 /** Long names are cut, and a job from an old log has no addresses. */
 export const LongAndOld: Story = {

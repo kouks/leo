@@ -1,21 +1,41 @@
-import type { Spec } from '@leo/core/api';
+import { Fragment } from 'react';
+
+import type { Spec, SpecBlock } from '@leo/core/api';
 
 import * as css from './SpecText.css';
 
 export type SpecTextProps = { readonly spec: Spec };
 
+/** What is between two backticks is code. */
+const inline = (text: string) =>
+  text.split('`').map((part, index) => (index % 2 === 0 ? part : <code key={index}>{part}</code>));
+
+const block = (content: SpecBlock) => {
+  switch (content.kind) {
+    case 'heading':
+      return <h2 className={css.heading}>{inline(content.text)}</h2>;
+    case 'text':
+      return <p>{inline(content.text)}</p>;
+    case 'code':
+      return <pre className={css.code}>{content.text}</pre>;
+    case 'points':
+      return (
+        <ul>
+          {content.points.map((point, index) => (
+            <li key={index} className={css.point}>
+              {inline(point)}
+            </li>
+          ))}
+        </ul>
+      );
+  }
+};
+
 /** What a job sets out to build. */
-export const SpecText = ({ spec: { lead, points } }: SpecTextProps) => (
+export const SpecText = ({ spec }: SpecTextProps) => (
   <div className={css.root}>
-    {lead !== '' && <p>{lead}</p>}
-    {points.length > 0 && (
-      <ul>
-        {points.map((point) => (
-          <li key={point} className={css.point}>
-            {point}
-          </li>
-        ))}
-      </ul>
-    )}
+    {spec.map((content, index) => (
+      <Fragment key={index}>{block(content)}</Fragment>
+    ))}
   </div>
 );

@@ -10,9 +10,10 @@ import {
 import { invariant, must } from '@leo/core/assert';
 import type { StepExecutor } from '@leo/core/executor';
 
+import { createActivity } from './agentActivity';
 import { agentEnv, type AgentEnvOptions, refuseApiKey } from './agentEnv';
 import { agentOptions } from './agentOptions';
-import { endOf } from './agentOutcome';
+import { endOf, tokensOf } from './agentOutcome';
 import { agentTask } from './agentTask';
 import type { WorkspaceOf } from './workspace';
 
@@ -71,17 +72,22 @@ export const createAgentExecutor = (options: AgentExecutorOptions): StepExecutor
           ...(claudePath !== undefined && { pathToClaudeCodeExecutable: claudePath }),
         },
       });
+      const activity = createActivity(workspace);
       let result: SDKResultMessage | undefined;
       for await (const message of session) {
         if (message.type === 'system' && message.subtype === 'init') {
           yield { type: 'session', id: message.session_id };
         }
+        yield* activity.take(message);
         if (message.type !== 'result') continue;
         result = message;
         // Leaving the loop ends the process and whatever the agent left running.
         break;
       }
-      yield endOf(must(result, 'The agent stopped without an answer'), step.outcomes);
+      yield* activity.rest();
+      const end = must(result, 'The agent stopped without an answer');
+      yield { type: 'usage', tokens: tokensOf(end) };
+      yield endOf(end, step.outcomes);
     },
   };
 };

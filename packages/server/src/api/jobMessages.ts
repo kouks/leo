@@ -15,7 +15,7 @@ export const messageOf = (
   type: 'job',
   job: summaryOf(after),
   activity: activityOf(before?.job, event),
-  spec: specOf(after.job, event),
+  spec: specOf(event),
   checks: event.type === 'step_ended' ? (event.checks ?? null) : null,
 });
 

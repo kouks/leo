@@ -46,16 +46,21 @@ export const jobOf = (changes: Partial<JobSummary> = {}): JobSummary => ({
   round: 1,
   maxRounds: 3,
   waitingOn: null,
+  tokens: 0,
   startedAt: '2026-01-05T12:31:00.000Z',
   updatedAt: '2026-01-05T12:38:00.000Z',
   seq: 10,
   ...changes,
 });
 
-export const SPEC: Spec = {
-  lead: 'Export the current table view as CSV.',
-  points: ['Stream large exports instead of buffering', 'Columns follow the visible order'],
-};
+export const SPEC: Spec = [
+  { kind: 'text', text: 'Export the current table view as CSV.' },
+  { kind: 'heading', text: 'Done when' },
+  {
+    kind: 'points',
+    points: ['`toCsv(rows)` streams large exports', 'Columns follow the visible order'],
+  },
+];
 
 export const detailOf = (changes: Partial<JobDetail> = {}): JobDetail => ({
   summary: jobOf(),

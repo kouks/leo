@@ -87,7 +87,13 @@ it('has the activity open, newest on top, and its code apart', () => {
 
 it('shows the spec, and says what is not there yet', () => {
   open(detailOf({ spec: SPEC }));
-  expect(choose('Spec')).toBe([SPEC.lead, ...SPEC.points].join(''));
+  expect(choose('Spec')).toContain('Export the current table view as CSV.');
+  const spec = within(screen.getByRole('tabpanel', { name: 'Spec' }));
+  expect(spec.getByRole('heading', { level: 2 }).textContent).toBe('Done when');
+  const [first, ...others] = spec.getAllByRole('listitem');
+  expect(first?.textContent).toBe('toCsv(rows) streams large exports');
+  expect(first?.querySelector('code')?.textContent).toBe('toCsv(rows)');
+  expect(others).toHaveLength(1);
   expect(choose('Diff')).toBe('No changes yet');
   expect(choose('Checks')).toBe('Not run yet');
 });
@@ -104,6 +110,18 @@ it('lists what the job was given beside it', () => {
   expect(facts).toEqual(['Implement a feature', expect.stringMatching(/^5 Jan, \d\d:31$/)]);
   const inputs = aside.getAllByRole('listitem').map(({ textContent }) => textContent);
   expect(inputs).toEqual(['Linear: LIN-482 CSV export', 'GitHub: acme/web']);
+});
+
+it('says what its agents have used, once they have', () => {
+  open(detailOf({ summary: jobOf({ tokens: 184_321 }) }));
+  expect(screen.getByText('Usage').nextSibling?.textContent).toBe('184k tokens');
+});
+
+it('shows no mark for an input without a page', () => {
+  const inputs = [{ type: 'github.repository', ref: '/home/me/jot', title: 'jot' }];
+  open(detailOf({ inputs }));
+  const aside = within(screen.getByRole('complementary', { name: 'About the job' }));
+  expect(aside.getByRole('listitem').textContent).toBe('/home/me/jot jot');
 });
 
 const TICKET = 'https://linear.app/acme/issue/LIN-482';
@@ -154,6 +172,6 @@ it('follows the job while it is open, and only new lines move in', async () => {
   expect(second).toBe(before);
   expect(newest?.className).toContain('newLine');
   expect(second?.className).not.toContain('newLine');
-  expect(choose('Spec')).toContain(SPEC.lead);
+  expect(choose('Spec')).toContain('Export the current table view as CSV.');
   disconnect();
 });

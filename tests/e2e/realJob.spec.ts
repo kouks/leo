@@ -42,11 +42,19 @@ test('a job takes a task to a reviewed commit', async ({ home, leo, ownersPage: 
   await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
   const activity = page.getByRole('tabpanel', { name: 'Activity' });
   await expect(activity).toContainText('Running npm run lint');
+  await expect(activity).toContainText('Edited sum.js');
   await expect(activity).toContainText('Build, round 2. From Checks: Lint failed');
   await expect(activity).toContainText('Review, round 1');
   await expect(activity).toContainText('Evaluate: skipped');
   const about = page.getByRole('complementary', { name: 'About the job' });
   await expect(about.getByRole('listitem')).toHaveText([/^task Fix sum$/, `${toy} toy`]);
+  // Two rounds of build and one each of spec and review, a thousand tokens every time.
+  await expect(about).toContainText('Usage4k tokens');
+  await expectAccessible(page);
+  await page.getByRole('tab', { name: 'Spec' }).click();
+  const spec = page.getByRole('tabpanel', { name: 'Spec' });
+  await expect(spec).toContainText('Make sum add.');
+  await expect(spec.getByRole('listitem')).toHaveText(['sum(1, 2) is 3']);
   await expectAccessible(page);
 
   const diff = await page.request.get(`${origin}/api/jobs/1/diff`);

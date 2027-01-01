@@ -1,11 +1,14 @@
+import path from 'node:path';
+
 import { must } from '@leo/core/assert';
-import type { Executors, StepExecutor } from '@leo/core/executor';
+import type { Executors, StepContext, StepExecutor } from '@leo/core/executor';
 import type { Job } from '@leo/core/job';
 import { createAgentExecutor } from '@leo/runner/agentExecutor';
 import { createScriptExecutor } from '@leo/runner/scriptExecutor';
 
 import type { JobClones } from '../git/jobClones';
-import { withCommit } from '../git/withCommit';
+import { withResults } from '../git/withResults';
+import { readAgentFile } from './agentFile';
 import { readToken } from './claudeToken';
 import { sourceOf } from './newJob';
 
@@ -27,7 +30,14 @@ export type RealExecutorsOptions = {
 /** Runs steps for real, each job in its own clone. Throws if `env` has an API key. */
 export const realExecutors = ({ clones, home, env }: RealExecutorsOptions): Executors => {
   const options = { env, workspaceOf: (job: Job) => clones.open(sourceOf(job)) };
-  const collect = (job: Job) => clones.collect(sourceOf(job));
+  const collect = async ({ job, step }: StepContext) => {
+    const source = sourceOf(job);
+    const commit = await clones.collect(source);
+    if (step.id !== 'spec') return { commit };
+    const { inputs } = await clones.open(source);
+    const spec = readAgentFile(path.join(inputs, 'SPEC.md'));
+    return { commit, ...(spec !== null && { spec }) };
+  };
   const agent = createAgentExecutor({
     ...options,
     readToken: () => readToken(home),
@@ -35,8 +45,8 @@ export const realExecutors = ({ clones, home, env }: RealExecutorsOptions): Exec
     claudePath: env['LEO_CLAUDE_PATH'],
   });
   return {
-    agent: withCommit(agent, collect),
-    script: withCommit(createScriptExecutor(options), collect),
+    agent: withResults(agent, collect),
+    script: withResults(createScriptExecutor(options), collect),
     gate: skipped,
     action: skipped,
     human: skipped,

@@ -8,15 +8,20 @@ import { LEO_ENV } from './stepFixture';
 const DONE = result({ structured_output: { outcome: 'changes', summary: 'The export is empty' } });
 
 describe('an agent step', () => {
-  it('reports its session, and then its outcome once the session is over', async () => {
+  it('reports what it does, and then its outcome once the session is over', async () => {
+    const content = [{ type: 'tool_use', name: 'Read', input: { file_path: '/jobs/1/work/a.ts' } }];
+    const read = message({ type: 'assistant', message: { content } });
     const { events } = await runAgent(await reviewContext(), [
       INIT,
-      message({ type: 'assistant' }),
+      read,
       DONE,
       message({ type: 'system', subtype: 'task_notification' }),
     ]);
     expect(events).toEqual([
       { event: { type: 'session', id: 'abc' }, sessionIsOver: false },
+      { event: { type: 'output', text: 'Read', code: 'a.ts' }, sessionIsOver: true },
+      // Without what came from the cache.
+      { event: { type: 'usage', tokens: 603 }, sessionIsOver: true },
       {
         event: { type: 'ended', outcome: 'changes', note: 'The export is empty' },
         sessionIsOver: true,
@@ -129,6 +134,14 @@ describe('an agent step fails', () => {
     ['when the session says nothing', [INIT], 'The agent stopped without an answer'],
   ])('%s', async (_name, messages, error) => {
     await expect(runAgent(await reviewContext(), messages)).rejects.toThrow(error);
+  });
+
+  it('and still says what it used', async () => {
+    const context = await reviewContext();
+    const failed = result({ is_error: true, result: '529 Overloaded' });
+    const seen: unknown[] = [];
+    await expect(runAgent(context, [failed], (event) => seen.push(event))).rejects.toThrow('529');
+    expect(seen).toEqual([{ type: 'usage', tokens: 603 }]);
   });
 
   it('when it needs a skill', async () => {
