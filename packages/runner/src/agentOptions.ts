@@ -3,6 +3,7 @@ import { invariant } from '@leo/core/assert';
 import type { AgentStep } from '@leo/core/step';
 
 import { answerSchema } from './agentOutcome';
+import type { Workspace } from './workspace';
 
 const TOOLS = ['Bash', 'Read', 'Edit', 'Write', 'Grep', 'Glob'];
 
@@ -13,14 +14,20 @@ const instructionsOf = ({ id, instructions }: AgentStep): string => {
 };
 
 /** What a step tells its agent, and what the agent may do. Anything else is refused. */
-export const agentOptions = (step: AgentStep): Options => ({
+export const agentOptions = (step: AgentStep, { dir, inputs }: Workspace): Options => ({
   model: step.model,
+  cwd: dir,
+  additionalDirectories: [inputs],
   systemPrompt: { type: 'preset', preset: 'claude_code', append: instructionsOf(step) },
   // Nothing in a repository may change how its agents run.
   settingSources: [],
   tools: TOOLS,
   permissionMode: 'dontAsk',
-  // `/**` is the workspace, without its `.git`. Reading the workspace needs no rule.
-  allowedTools: ['Edit(/**)', ...step.access.commands.map((command) => `Bash(${command} *)`)],
+  allowedTools: [
+    // `/**` is the clone, without its `.git`, and `//` starts an absolute path. Reading needs no rule.
+    'Edit(/**)',
+    `Edit(/${inputs}/**)`,
+    ...step.access.commands.map((command) => `Bash(${command} *)`),
+  ],
   outputFormat: { type: 'json_schema', schema: answerSchema(step.outcomes) },
 });

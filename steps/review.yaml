@@ -4,7 +4,11 @@ type: agent
 outcomes: [ok, changes]
 model: opus
 instructions:
-  prompt: Review the diff against the spec with fresh eyes.
+  prompt: |
+    Review the job's change against SPEC.md in the inputs folder, with fresh eyes. Run `git diff` with the commit the branch started at to see all of it.
+    Look for what the spec asks for and the change lacks, for bugs, and for tests that would not notice one. Matters of taste are not findings.
+    Leo runs the checks, and your message says how they went: you need not run them. Do not change the repository.
+    If something has to change, write each finding to REVIEW.md in the inputs folder, with its file and line, and end with changes. Otherwise end with ok.
 access:
   integrations: { linear: off, notion: off, github: read }
   mcpServers: {}

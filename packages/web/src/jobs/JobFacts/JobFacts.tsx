@@ -36,7 +36,8 @@ export const JobFacts = ({ template, started, inputs }: JobFactsProps) => (
               <Pill
                 label={title}
                 reference={ref === title ? undefined : ref}
-                integration={type.split('.')[0]}
+                // Without a page it is only on this computer, and in no integration.
+                integration={url === undefined ? undefined : type.split('.')[0]}
                 href={url}
               />
             </li>

@@ -4,7 +4,13 @@ type: agent
 outcomes: [ok]
 model: opus
 instructions:
-  prompt: Turn the ticket and pages into a short spec. Ask when something is unclear.
+  prompt: |
+    Turn the job's task into a short spec for the agent that will build it.
+    Read the files in the inputs folder, then the parts of the repository they concern.
+    Write SPEC.md in the inputs folder: one paragraph on what changes and why, then a list of what has to be true when it is done, naming the files involved. Leave out what nobody asked for.
+    Nobody can answer questions. Where the task is unclear, pick the simplest reading and say so in the spec.
+    Do not change the repository.
+    End with ok once SPEC.md is written.
 access:
   integrations: { linear: read, notion: read, github: off }
   mcpServers: {}

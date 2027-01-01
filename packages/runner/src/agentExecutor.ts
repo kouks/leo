@@ -1,3 +1,5 @@
+import { readdirSync } from 'node:fs';
+
 import {
   type Options,
   query as startSession,
@@ -16,8 +18,12 @@ import type { WorkspaceOf } from './workspace';
 
 type Session = { readonly prompt: AsyncIterable<SDKUserMessage>; readonly options: Options };
 
-export type AgentExecutorOptions = Omit<AgentEnvOptions, 'home'> & {
+export type AgentExecutorOptions = Pick<AgentEnvOptions, 'env'> & {
   readonly workspaceOf: WorkspaceOf;
+  /** Reads what `claude setup-token` printed. Throws if the owner has not saved it. */
+  readonly readToken: () => string;
+  /** Another Claude Code than the SDK's own. */
+  readonly claudePath?: string | undefined;
   /** Tests pass a stand-in: a real session uses the owner's subscription. */
   readonly query?: (session: Session) => AsyncIterable<SDKMessage>;
 };
@@ -46,21 +52,23 @@ const conversation = (task: string): AsyncIterable<SDKUserMessage> => ({
 
 /** Runs an agent step as one Claude session of its own. Throws if `env` has an API key. */
 export const createAgentExecutor = (options: AgentExecutorOptions): StepExecutor => {
-  const { env, token, workspaceOf, query = startSession } = options;
+  const { env, readToken, workspaceOf, claudePath, query = startSession } = options;
   refuseApiKey(env);
 
   return {
     async *run(context) {
       const { definition: step } = context.step;
       invariant(step.type === 'agent', `"${step.id}" is not an agent step`);
-      const { dir, home } = workspaceOf(context.job);
+      const workspace = await workspaceOf(context.job);
+      const { home, inputs } = workspace;
+      const files = readdirSync(inputs).sort();
       const session = query({
-        prompt: conversation(agentTask(context)),
+        prompt: conversation(agentTask(context, { ...workspace, files })),
         options: {
-          ...agentOptions(step),
-          cwd: dir,
-          env: agentEnv({ env, token, home }),
+          ...agentOptions(step, workspace),
+          env: agentEnv({ env, token: readToken(), home }),
           abortController: following(context.signal),
+          ...(claudePath !== undefined && { pathToClaudeCodeExecutable: claudePath }),
         },
       });
       let result: SDKResultMessage | undefined;

@@ -83,7 +83,7 @@ describe('leo serve', () => {
     const { db } = openLeo(file);
     const job = jobState(createEventLog(db, () => new Date()).eventsOf('1'));
     db.close();
-    expect(job).toMatchObject({ status: 'failed', reason: 'Leo cannot run real steps yet' });
+    expect(job).toMatchObject({ status: 'failed', reason: 'Job 1 has no repository' });
   });
 
   it('says when another Leo has the data folder', async () => {
@@ -92,6 +92,17 @@ describe('leo serve', () => {
       code: 1,
       complaints: [`Another Leo is using ${home}.`],
     });
+  });
+
+  it('does not start with an API key around', async () => {
+    process.env['ANTHROPIC_API_KEY'] = 'sk-ant-api03-key';
+    try {
+      const { code, complaints } = await complaintOf(0);
+      expect(code).toBe(1);
+      expect(complaints).toEqual([expect.stringMatching(/^ANTHROPIC_API_KEY is set/)]);
+    } finally {
+      delete process.env['ANTHROPIC_API_KEY'];
+    }
   });
 
   it('says when the port is taken, and lets go of the data folder', async () => {

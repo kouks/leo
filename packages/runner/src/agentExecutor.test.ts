@@ -25,26 +25,48 @@ describe('an agent step', () => {
   });
 
   it('gives the agent the step, the job and what the step before said', async () => {
-    const { options, session } = await runAgent(await reviewContext(), [DONE]);
+    const { options, session, inputs } = await runAgent(await reviewContext(), [DONE]);
     expect(options).toMatchObject({
       model: 'opus',
       cwd: WORKSPACE.dir,
-      systemPrompt: { append: 'Review the diff against the spec with fresh eyes.' },
+      additionalDirectories: [inputs],
+      pathToClaudeCodeExecutable: '/opt/claude',
+      systemPrompt: { append: expect.stringMatching(/^Review the job's change/) as string },
     });
     expect(session.said).toEqual([
-      'Do the step "Review", round 1.\n\n' +
-        'The job\'s inputs:\n- ticket: LIN-482, "CSV export"\n\n' +
+      [
+        'Do the step "Review", round 1.',
+        "You are in the job's own clone of the repository, on its own branch. The branch started at commit abc123.",
+        `The inputs folder is ${inputs}. It has:\n- SPEC.md\n- ticket.md`,
         'The step before says:\nAll 12 tests pass',
+      ].join('\n\n'),
     ]);
   });
 
+  it('tells the agent how the checks went, with the output of those that failed', async () => {
+    const context = await reviewContext();
+    const check = { durationMs: 1, output: '12 passed' };
+    const checks = [
+      { ...check, name: 'Tests', exitCode: 0 },
+      { ...check, name: 'Lint', exitCode: 2, output: 'add.js:1 no semicolon' },
+    ];
+    const { session } = await runAgent({ ...context, job: { ...context.job, checks } }, [DONE]);
+    expect(session.said[0]).toMatch(
+      /Lint ended with exit code 2\. .*\n<output>\nadd\.js:1 no semicolon\n<\/output>$/,
+    );
+    expect(session.said[0]).toContain(
+      '\n\nTests passed when Leo ran it after the last change.\n\n',
+    );
+    expect(session.said[0]).not.toContain('12 passed');
+  });
+
   it('allows the commands of the step and edits in the workspace, and asks nobody', async () => {
-    const { options } = await runAgent(await reviewContext(), [DONE]);
+    const { options, inputs } = await runAgent(await reviewContext(), [DONE]);
     expect(options).toMatchObject({
       permissionMode: 'dontAsk',
       settingSources: [],
       tools: ['Bash', 'Read', 'Edit', 'Write', 'Grep', 'Glob'],
-      allowedTools: ['Edit(/**)', 'Bash(git diff *)', 'Bash(rg *)'],
+      allowedTools: ['Edit(/**)', `Edit(/${inputs}/**)`, 'Bash(git diff *)', 'Bash(rg *)'],
     });
   });
 
@@ -121,6 +143,9 @@ describe('an agent step fails', () => {
 
 it('refuses to start with an API key around', () => {
   const env = { ...LEO_ENV, ANTHROPIC_API_KEY: 'sk-ant-api' };
-  const start = () => createAgentExecutor({ env, token: '', workspaceOf: () => WORKSPACE });
+  const never = () => {
+    throw new Error('It started');
+  };
+  const start = () => createAgentExecutor({ env, readToken: never, workspaceOf: never });
   expect(start).toThrow('ANTHROPIC_API_KEY is set');
 });

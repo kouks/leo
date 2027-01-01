@@ -1,0 +1,44 @@
+import { must } from '@leo/core/assert';
+import type { Executors, StepExecutor } from '@leo/core/executor';
+import type { Job } from '@leo/core/job';
+import { createAgentExecutor } from '@leo/runner/agentExecutor';
+import { createScriptExecutor } from '@leo/runner/scriptExecutor';
+
+import { createJobClones } from '../git/jobClones';
+import { withCommit } from '../git/withCommit';
+import { readToken } from './claudeToken';
+import { sourceOf } from './newJob';
+
+/** shortcut: a step Leo can't do yet ends with its first outcome. M4, M6 and M8 replace these. */
+const skipped: StepExecutor = {
+  async *run({ step: { definition } }) {
+    yield await Promise.resolve({ type: 'output' as const, text: `${definition.name}: skipped` });
+    yield { type: 'ended', outcome: must(definition.outcomes[0], 'A step has outcomes') };
+  },
+};
+
+export type RealExecutorsOptions = {
+  readonly home: string;
+  /** Leo's own environment. */
+  readonly env: NodeJS.ProcessEnv;
+};
+
+/** Runs steps for real, each job in its own clone. Throws if `env` has an API key. */
+export const realExecutors = ({ home, env }: RealExecutorsOptions): Executors => {
+  const clones = createJobClones(home);
+  const options = { env, workspaceOf: (job: Job) => clones.open(sourceOf(job)) };
+  const collect = (job: Job) => clones.collect(sourceOf(job));
+  const agent = createAgentExecutor({
+    ...options,
+    readToken: () => readToken(home),
+    // The end-to-end tests have a stand-in for Claude.
+    claudePath: env['LEO_CLAUDE_PATH'],
+  });
+  return {
+    agent: withCommit(agent, collect),
+    script: withCommit(createScriptExecutor(options), collect),
+    gate: skipped,
+    action: skipped,
+    human: skipped,
+  };
+};

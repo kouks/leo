@@ -1,3 +1,4 @@
+import type { CheckResult } from './executor';
 import type { ResolvedInput } from './integration';
 import type { StepRevision } from './step';
 import type { Template, TemplateStep } from './template';
@@ -33,6 +34,8 @@ export type Job = {
   readonly outcome: string | null;
   /** What the last step to end had to say to the next one. */
   readonly note: string | null;
+  /** What the last step to end found, if it ran commands. */
+  readonly checks: readonly CheckResult[];
   /** How many times the job has entered each step, by key. */
   readonly rounds: Readonly<Record<string, number>>;
 };

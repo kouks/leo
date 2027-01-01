@@ -1,3 +1,5 @@
+import { setTimeout } from 'node:timers/promises';
+
 import { createEngine } from '@leo/core/engine';
 
 import { openLeo, readTemplate } from '../leo';
@@ -44,14 +46,6 @@ export const openFakeLeo = async (paceMs = PACE_MS) => {
   for (const job of CAST) await play(job);
   past = null;
 
-  const executors = fakeActors(
-    () =>
-      new Promise((resolve) => {
-        setTimeout(() => {
-          // Once Leo is closed, its jobs stand still.
-          if (leo.db.isOpen) resolve();
-        }, paceMs);
-      }),
-  );
+  const executors = fakeActors(({ signal }) => setTimeout(paceMs, undefined, { signal }));
   return { ...leo, executors };
 };

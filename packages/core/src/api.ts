@@ -22,7 +22,7 @@ export type AskKind = 'question' | 'permission' | 'review' | 'plan';
 export type Ask = { readonly kind: AskKind; readonly ask: string };
 
 /** Something a job was given, such as a ticket. */
-export type JobInput = ResolvedInput & {
+export type JobInput = Omit<ResolvedInput, 'markdown'> & {
   /** `github.repository` */
   readonly type: string;
 };
@@ -70,6 +70,17 @@ export type JobDetail = {
   readonly activity: readonly Activity[];
   readonly spec: Spec | null;
   readonly inputs: readonly JobInput[];
+};
+
+/** What `POST /api/jobs` takes. It answers with the `id` of the job it started. */
+export type NewJob = {
+  /** The template's slug. */
+  readonly template: string;
+  /** The folder of a git repository on this machine. */
+  readonly repository: string;
+  readonly name: string;
+  /** What to do, in Markdown. */
+  readonly task: string;
 };
 
 /** Something happened to a job: what it is now, and what the event adds to its screen. */

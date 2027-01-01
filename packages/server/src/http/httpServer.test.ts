@@ -5,9 +5,11 @@ import path from 'node:path';
 import { text } from 'node:stream/consumers';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { type HttpServer, startHttpServer } from './httpServer';
 import { sendJson } from './reply';
+import { readJson } from './request';
 
 const folder = mkdtempSync(path.join(tmpdir(), 'leo-'));
 const webDir = path.join(folder, 'dist');
@@ -29,6 +31,9 @@ beforeAll(async () => {
     routes: {
       '/api/jobs/:id': ({ response, params, url }) => {
         sendJson(response, 200, { id: params['id'], page: url.searchParams.get('page') });
+      },
+      'POST /api/jobs': async ({ request, response }) => {
+        sendJson(response, 201, await readJson(request, z.strictObject({ name: z.string() })));
       },
       '/api/broken': () => {
         throw new Error('It broke');
@@ -61,6 +66,38 @@ describe('signing in', () => {
     const response = await ask(link, {});
     expect(response.status).toBe(401);
     expect(response.headers.get('set-cookie')).toBeNull();
+  });
+});
+
+describe('a request to do something', () => {
+  const post = (body: string, headers: Record<string, string> = {}) =>
+    fetch(`${origin}/api/jobs`, {
+      method: 'POST',
+      headers: { cookie, origin, 'content-type': 'application/json', ...headers },
+      body,
+    });
+
+  it('is read and answered', async () => {
+    const response = await post('{"name":"CSV export"}');
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual({ name: 'CSV export' });
+  });
+
+  it.each([
+    { name: 'no JSON', body: '{', status: 400, problem: 'That is not JSON.' },
+    { name: 'the wrong JSON', body: '{"name":1}', status: 400, problem: 'expected string' },
+    { name: 'too much', body: 'a'.repeat(1_000_001), status: 413, problem: 'That is too long.' },
+  ])('is refused with $name, and Leo says nothing of it', async ({ body, status, problem }) => {
+    const response = await post(body);
+    expect(response.status).toBe(status);
+    expect(((await response.json()) as { error: string }).error).toContain(problem);
+    expect(complaints).toEqual([]);
+  });
+
+  it('is refused from a form, or a page that is not Leo’s', async () => {
+    expect((await post('{"name":"a"}', { 'content-type': 'text/plain' })).status).toBe(415);
+    expect((await post('{"name":"a"}', { origin: 'http://127.0.0.1:1' })).status).toBe(403);
+    expect((await post('{"name":"a"}', { cookie: '' })).status).toBe(401);
   });
 });
 
