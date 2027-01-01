@@ -1,10 +1,12 @@
 import { setTimeout } from 'node:timers/promises';
 
 import { createEngine } from '@leo/core/engine';
+import type { Job } from '@leo/core/job';
 
 import { openLeo, readTemplate } from '../leo';
-import { CAST, type FakeJob } from './cast';
+import { CAST, castOf, type FakeJob } from './cast';
 import { fakeActors } from './fakeActors';
+import { fakeDiff } from './fakeChange';
 
 const MINUTE_MS = 60_000;
 
@@ -52,7 +54,6 @@ export const openFakeLeo = async (paceMs = PACE_MS) => {
   past = null;
 
   const executors = fakeActors(({ signal }) => setTimeout(paceMs, undefined, { signal }));
-  // Made-up jobs commit nothing.
-  const diffOf = () => Promise.resolve({ files: [], isCut: false });
+  const diffOf = (job: Job) => Promise.resolve(fakeDiff(castOf(job).files));
   return { ...leo, executors, diffOf };
 };

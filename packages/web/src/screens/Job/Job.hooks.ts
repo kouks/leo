@@ -42,7 +42,7 @@ export const useJob = ({ id }: JobProps) => {
   const now = useNow();
   if (detail === null || detail === 'missing')
     return { isMissing: detail === 'missing', back, job: null };
-  const { summary, steps, activity, spec, inputs } = detail;
+  const { summary, steps, activity, spec, checks, inputs } = detail;
   return {
     isMissing: false,
     back,
@@ -54,6 +54,8 @@ export const useJob = ({ id }: JobProps) => {
       steps,
       activity,
       spec,
+      checks,
+      summary,
       facts: {
         template: {
           title: summary.template.title,

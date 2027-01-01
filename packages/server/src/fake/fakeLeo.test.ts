@@ -74,3 +74,24 @@ it('stands still once it is closed', async () => {
   expect(leo.log.eventsSince(0)).toHaveLength(before);
   leo.db.close();
 });
+
+it('has changes and checks to show', async () => {
+  const leo = await openFakeLeo();
+  const limit = jobState(leo.log.eventsOf('8'));
+  expect(limit.commit).toBe('made-up-1');
+  const { files } = await leo.diffOf(limit);
+  expect(files.map(({ path, added, removed }) => [path, added, removed])).toEqual([
+    ['src/auth/limiter.ts', 6, 2],
+    ['src/routes/login.ts', 3, 0],
+    ['test/limiter.test.ts', 2, 1],
+  ]);
+  const checks = leo.log
+    .eventsOf('8')
+    .flatMap((event) => (event.type === 'step_ended' ? (event.checks ?? []) : []));
+  expect(checks.map(({ name, exitCode }) => [name, exitCode])).toEqual([
+    ['Tests', 1],
+    ['Lint', 0],
+    ['Types', 0],
+  ]);
+  leo.db.close();
+});

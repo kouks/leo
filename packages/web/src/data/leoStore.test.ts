@@ -56,6 +56,7 @@ describe('loading', () => {
       jobs: JOBS,
       finished: null,
       details: {},
+      diff: null,
     });
   });
 
@@ -133,6 +134,51 @@ describe('one job', () => {
     await settle();
     expect(store.get().details).toEqual({ '99': 'missing' });
     expect(store.get().connection).toBe('live');
+  });
+});
+
+describe('what a job changed', () => {
+  const DIFF = '/api/jobs/14/diff';
+  const diffOf = (isCut: boolean) => ({ files: [], isCut });
+  const changes = () => store.get().diff?.changes;
+
+  it('is loaded when it is opened, and again when the stream starts over', async () => {
+    answers[DIFF] = diffOf(false);
+    await connect();
+    expect(leo.asked).not.toContain(DIFF);
+    store.openDiff('14');
+    await settle();
+    expect(store.get().diff).toEqual({ jobId: '14', changes: diffOf(false) });
+
+    answers[DIFF] = diffOf(true);
+    leo.refuse();
+    await vi.advanceTimersByTimeAsync(2000);
+    leo.open();
+    await settle();
+    expect(changes()).toEqual(diffOf(true));
+  });
+
+  it('is the newest one, in whatever order the answers come', async () => {
+    await connect();
+    const { promise, resolve } = Promise.withResolvers<unknown>();
+    answers[DIFF] = promise;
+    store.openDiff('14');
+    answers[DIFF] = diffOf(true);
+    store.openDiff('14');
+    await settle();
+    resolve(diffOf(false));
+    await settle();
+    expect(changes()).toEqual(diffOf(true));
+  });
+
+  it('may fail without the rest', async () => {
+    await connect();
+    answers[DIFF] = 500;
+    store.openDiff('14');
+    await settle();
+    expect(changes()).toBe('failed');
+    expect(store.get().connection).toBe('live');
+    expect(leo.streams).toHaveLength(1);
   });
 });
 

@@ -36,7 +36,8 @@ const KINDS: Readonly<Record<string, DiffLine['kind']>> = {
   '-': 'delete',
 };
 
-const readHunk = (hunk: string): readonly DiffLine[] => {
+/** One `@@` part of a patch, from after that first mark. */
+export const readHunk = (hunk: string): readonly DiffLine[] => {
   const [range = '', ...lines] = hunk.split('\n');
   const [, before, after] = /^-(\d+)\S* \+(\d+)/.exec(range) ?? [];
   let old = Number(before);

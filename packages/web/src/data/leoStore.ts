@@ -5,6 +5,7 @@ import { type Cell, createCell } from './cell';
 import { createFinishedJobs } from './finishedJobs';
 import { EMPTY, type LeoState } from './leoState';
 import { createLoader } from './loader';
+import { createOpenedDiff } from './openedDiff';
 import { openStream, type Stream } from './stream';
 import { createWatchedJobs } from './watchedJobs';
 
@@ -12,6 +13,8 @@ import { createWatchedJobs } from './watchedJobs';
 export type LeoStore = Pick<Cell<LeoState>, 'get' | 'subscribe'> & {
   /** Keeps a job's detail loaded and current. Returns the way to stop. */
   readonly watchJob: (id: string) => () => void;
+  /** Loads what a job changed. Ask again when the job has another commit. */
+  readonly openDiff: (id: string) => void;
   /** Loads the newest finished jobs, once. They stay current from then on. */
   readonly openHistory: () => void;
   /** Loads the page after the last finished job there is. */
@@ -29,18 +32,21 @@ export const createLeoStore = (): LiveStore => {
   const { load, receive } = createLoader(state, () => stream?.restart());
   const watched = createWatchedJobs(state, load);
   const finished = createFinishedJobs(state, load);
+  const diff = createOpenedDiff(state);
 
   const loadAll = (): void => {
     void load(get<readonly TemplateSummary[]>('/api/templates'), (templates) => ({ templates }));
     void load(get<readonly JobSummary[]>('/api/jobs'), (jobs) => ({ jobs }));
     watched.reload();
     finished.reload();
+    void diff.reload();
   };
 
   return {
     get: state.get,
     subscribe: state.subscribe,
     watchJob: watched.watchJob,
+    openDiff: diff.openDiff,
     openHistory: finished.openHistory,
     loadOlder: finished.loadOlder,
     connect: () => {

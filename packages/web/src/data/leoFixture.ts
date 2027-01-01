@@ -104,6 +104,7 @@ export const fixtureStore = (state: Partial<LeoState> = {}): LeoStore => {
     get: () => whole,
     subscribe: () => stop,
     watchJob: () => stop,
+    openDiff: stop,
     openHistory: stop,
     loadOlder: stop,
   };

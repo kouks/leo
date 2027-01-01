@@ -57,11 +57,9 @@ test('a job takes a task to a reviewed commit', async ({ home, leo, ownersPage: 
   await expect(spec.getByRole('listitem')).toHaveText(['sum(1, 2) is 3']);
   await expectAccessible(page);
 
-  const diff = await page.request.get(`${origin}/api/jobs/1/diff`);
-  expect(await diff.json()).toMatchObject({
-    files: [{ path: 'sum.js', status: 'modified', added: 1, removed: 1 }],
-    isCut: false,
-  });
+  await page.getByRole('tab', { name: 'Checks' }).click();
+  const checks = page.getByRole('tabpanel', { name: 'Checks' }).getByRole('listitem');
+  await expect(checks).toHaveText(['Tests Passed', 'Lint Passed', 'Types Passed']);
 
   const mirrors = path.join(home, 'mirrors');
   const mirror = path.join(mirrors, readdirSync(mirrors)[0] ?? '');
@@ -88,6 +86,24 @@ const startLongJob = async (home: string) => {
     }
   };
 };
+
+test('the changes of a job follow it', async ({ home, leo, ownersPage: page }) => {
+  await runLeo(home, ['token'], 'sk-ant-oat01-fake\n');
+  const { command } = prepare(home, '# Fix sum\n\n- sum(1, 2) is 3\n');
+  await runLeo(home, command);
+  await page.goto(new URL('/jobs/1', leo.link).href);
+  await page.getByRole('tab', { name: 'Diff' }).click();
+
+  // The tab stays open while the agent commits, and commits again after the failed lint.
+  const rows = page.getByRole('region', { name: 'sum.js' }).getByRole('row');
+  const after = [
+    '- 1export const sum = (a, b) => a - b;',
+    '+ 1export const sum = (a, b) => a + b;',
+  ];
+  await expect(rows).toHaveText(after, { timeout: 25_000 });
+  await expect(page.getByRole('button', { name: 'sum.js' })).toHaveText('sum.js+1 −1');
+  await expectAccessible(page);
+});
 
 test('a job that is stopped ends its agent', async ({ home, leo, ownersPage: page }) => {
   const isAtWork = await startLongJob(home);

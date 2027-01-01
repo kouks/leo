@@ -1,6 +1,8 @@
 import { Fragment } from 'react';
 
 import { ActivityList } from '@/jobs/ActivityList/ActivityList';
+import { CheckList } from '@/jobs/CheckList/CheckList';
+import { JobChanges } from '@/jobs/JobChanges/JobChanges';
 import { JobFacts } from '@/jobs/JobFacts/JobFacts';
 import { SpecText } from '@/jobs/SpecText/SpecText';
 import { StepRail } from '@/jobs/StepRail/StepRail';
@@ -24,12 +26,32 @@ const metaPart = ({ text, href }: MetaPart, index: number) => (
   </Fragment>
 );
 
+const tabsOf = ({
+  activity,
+  spec,
+  summary,
+  checks,
+}: NonNullable<ReturnType<typeof useJob>['job']>) => [
+  { id: 'activity', label: 'Activity', content: <ActivityList activity={activity} /> },
+  {
+    id: 'spec',
+    label: 'Spec',
+    content: spec === null ? none('Not written yet') : <SpecText spec={spec} />,
+  },
+  { id: 'diff', label: 'Diff', content: <JobChanges job={summary} /> },
+  {
+    id: 'checks',
+    label: 'Checks',
+    content: checks.length === 0 ? none('Not run yet') : <CheckList checks={checks} />,
+  },
+];
+
 /** One job in full: where it is, what it did and what it was given. */
 export const Job = (props: JobProps) => {
   const { isMissing, back, job } = useJob(props);
   if (isMissing) return <NotFound title="Job not found" />;
   if (job === null) return <Bar title={`Job ${props.id}`} back={back} />;
-  const { name, status, meta, position, steps, activity, spec, facts } = job;
+  const { name, status, meta, position, steps, facts } = job;
   return (
     <>
       <Bar title={name} back={back}>
@@ -41,19 +63,7 @@ export const Job = (props: JobProps) => {
       </div>
       <div className={css.body}>
         <div className={css.main}>
-          <Tabs
-            label="Job"
-            tabs={[
-              { id: 'activity', label: 'Activity', content: <ActivityList activity={activity} /> },
-              {
-                id: 'spec',
-                label: 'Spec',
-                content: spec === null ? none('Not written yet') : <SpecText spec={spec} />,
-              },
-              { id: 'diff', label: 'Diff', content: none('No changes yet') },
-              { id: 'checks', label: 'Checks', content: none('Not run yet') },
-            ]}
-          />
+          <Tabs label="Job" tabs={tabsOf(job)} />
         </div>
         <div className={css.side}>
           <JobFacts {...facts} />

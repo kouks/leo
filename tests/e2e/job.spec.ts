@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
 
 import { expectAccessible, test } from './leoTest';
 
@@ -36,6 +36,58 @@ test('a job that was sent back says so, and has its spec', async ({ leo, ownersP
   await expect(spec).toContainText('Limit sign-in attempts to 5 per 15 minutes');
   await expect(spec.getByRole('listitem')).toHaveCount(3);
   await expectAccessible(page);
+});
+
+/** How much of something is out of sight to the right, in pixels. */
+const hiddenWidth = (part: Locator) =>
+  part.evaluate(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth);
+
+test('what a job changed can be read file by file', async ({ leo, ownersPage: page }) => {
+  await page.goto(new URL('/jobs/8', leo.link).href);
+  await page.getByRole('tab', { name: 'Diff' }).click();
+  const files = page.getByRole('list', { name: 'Changed files' }).getByRole('button');
+  await expect(files).toHaveText([
+    'src/auth/limiter.ts+6 −2',
+    'src/routes/login.ts+3 −0',
+    'test/limiter.test.ts+2 −1',
+  ]);
+  await expect(files.first()).toHaveAttribute('aria-pressed', 'true');
+  const lines = page.getByRole('region', { name: 'src/auth/limiter.ts' });
+  await expect(lines.getByRole('row').nth(1)).toHaveText("- 2import { config } from '../config';");
+  await expect(lines.getByRole('row').nth(2)).toContainText('+ 2import { ATTEMPTS');
+  // A long line stays in the box, on a phone too.
+  expect(await hiddenWidth(lines)).toBeGreaterThan(0);
+  expect(await hiddenWidth(page.locator('html'))).toBe(0);
+  await expectAccessible(page);
+
+  await files.nth(1).focus();
+  await page.keyboard.press('Enter');
+  await expect(files.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(files.first()).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('region', { name: 'src/routes/login.ts' })).toContainText('429');
+});
+
+test('a failed check opens to its output, until the next ones pass', async ({
+  leo,
+  ownersPage: page,
+}) => {
+  await page.goto(new URL('/jobs/8', leo.link).href);
+  await page.getByRole('tab', { name: 'Checks' }).click();
+  const checks = page.getByRole('tabpanel', { name: 'Checks' });
+  await checks.getByRole('button', { name: 'Tests 1 of 212 failed' }).click();
+  await expect(checks.getByText('expected 200 to be 429')).toBeVisible();
+  await expectAccessible(page);
+
+  const all = ['Tests Passed', 'Lint Passed', 'Types Passed'];
+  await expect(checks.getByRole('listitem')).toHaveText(all, { timeout: 25_000 });
+});
+
+test('a job that only began has nothing to show yet', async ({ leo, ownersPage: page }) => {
+  await page.goto(new URL('/jobs/10', leo.link).href);
+  await page.getByRole('tab', { name: 'Diff' }).click();
+  await expect(page.getByText('No changes yet')).toBeVisible();
+  await page.getByRole('tab', { name: 'Checks' }).click();
+  await expect(page.getByText('Not run yet')).toBeVisible();
 });
 
 test('what a job was given leads to its page', async ({ leo, ownersPage: page }) => {
