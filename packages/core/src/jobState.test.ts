@@ -58,6 +58,7 @@ const EVENTS = {
   slot_taken: on({ type: 'slot_taken', step: 'build' }),
   step_event: on({ type: 'step_event', step: 'build', event: { type: 'output', text: 'hm' } }),
   step_ended: end('build', 'ok'),
+  step_restarted: on({ type: 'step_restarted', step: 'build' }),
   'waiting: human': waits('build', 'human'),
   'waiting: round_limit': waits('build', 'round_limit'),
   paused: on({ type: 'paused', reason: 'owner' }),
@@ -73,6 +74,7 @@ const LEGAL: Readonly<Record<keyof typeof STATES, Partial<Record<keyof typeof EV
   queued: { slot_taken: 'running', paused: 'paused', stopped: 'stopped', failed: 'failed' },
   'in a step': {
     step_queued: 'running',
+    step_restarted: 'running',
     step_event: 'running',
     step_ended: 'running',
     'waiting: human': 'waiting',

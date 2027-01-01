@@ -60,6 +60,7 @@ const stepLine = (job: Job, event: Extract<LoggedEvent, { readonly step: string 
     case 'step_queued':
       return { text: 'Waiting for another agent to finish' };
     case 'slot_taken':
+    case 'step_restarted':
       return null;
     case 'step_event':
       return said(event);
@@ -70,7 +71,14 @@ const stepLine = (job: Job, event: Extract<LoggedEvent, { readonly step: string 
   }
 };
 
-const jobLine = (event: EventOf<'paused' | 'resumed' | 'stopped' | 'failed' | 'done'>): Line => {
+const failed = (job: Job, { reason }: EventOf<'failed'>): Line => ({
+  text: `Failed: ${reason === 'timeout' ? `${nameOf(job, job.currentStep ?? '')} ran out of time` : reason}`,
+});
+
+const jobLine = (
+  job: Job,
+  event: EventOf<'paused' | 'resumed' | 'stopped' | 'failed' | 'done'>,
+): Line => {
   switch (event.type) {
     case 'paused':
       return { text: PAUSES[event.reason] };
@@ -79,7 +87,7 @@ const jobLine = (event: EventOf<'paused' | 'resumed' | 'stopped' | 'failed' | 'd
     case 'stopped':
       return { text: 'Stopped by you' };
     case 'failed':
-      return { text: `Failed: ${event.reason}` };
+      return failed(job, event);
     case 'done':
       return { text: 'Done' };
   }
@@ -89,6 +97,6 @@ const jobLine = (event: EventOf<'paused' | 'resumed' | 'stopped' | 'failed' | 'd
 export const activityOf = (before: Job | undefined, event: LoggedEvent): Activity | null => {
   if (event.type === 'started') return null;
   const job = must(before, `Job ${event.jobId} has not started`);
-  const line = 'step' in event ? stepLine(job, event) : jobLine(event);
+  const line = 'step' in event ? stepLine(job, event) : jobLine(job, event);
   return line && { seq: event.seq, at: event.at, ...line };
 };

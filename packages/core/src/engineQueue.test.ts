@@ -141,7 +141,12 @@ describe('after a restart', () => {
     await settle();
     expect(again.running()).toEqual(['2 spec', '3 spec']);
     expect(next.queue()).toEqual(['4', '1']);
-    expect(leo.log.eventsSince(0)).toHaveLength(events);
+    // All that is new is that two steps began again.
+    const news = leo.log.eventsSince(0).slice(events);
+    expect(news.map(({ type, jobId }) => [type, jobId])).toEqual([
+      ['step_restarted', '2'],
+      ['step_restarted', '3'],
+    ]);
 
     await again.end('3 spec');
     await again.end('2 spec');

@@ -54,6 +54,7 @@ export const startLeo = async (options: LeoOptions): Promise<HttpServer> => {
       if (problem !== null) throw new Refusal(409, problem);
       return engine.startJob(readTemplate(job.template), inputsFor(job));
     },
+    stopJob: engine.stop,
   });
   try {
     const server = await startHttpServer({ port, complain, webDir: WEB_DIR, routes });

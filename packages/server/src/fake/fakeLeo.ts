@@ -11,7 +11,11 @@ const MINUTE_MS = 60_000;
 /** How long after one thing the next one happens. */
 const PACE_MS = 2000;
 
-const forever = () => new Promise<never>(() => undefined);
+/** Longer than any past takes to play. */
+const MAX_WAIT_MS = 60 * MINUTE_MS;
+
+/** Waits until the signal aborts, and then throws. */
+const untilClosed = (signal: AbortSignal) => setTimeout(MAX_WAIT_MS, undefined, { signal });
 
 /**
  * A Leo in memory, as if it had been stopped in the middle of its work. The engine carries on with
@@ -30,10 +34,10 @@ export const openFakeLeo = async (paceMs = PACE_MS) => {
   const play = async ({ source, name, minutesAgo, at, then }: FakeJob): Promise<void> => {
     past = Date.now() - minutesAgo * MINUTE_MS;
     const { promise: isThere, resolve: arrive } = Promise.withResolvers<undefined>();
-    const executors = fakeActors(async ({ job, round }) => {
+    const executors = fakeActors(async ({ job, round, signal }) => {
       if (job.currentStep !== at?.step || round !== at.round) return;
       arrive(undefined);
-      await forever();
+      await untilClosed(signal);
     });
     const engine = createEngine({ ...leo, executors });
     const jobId = engine.startJob(readTemplate('implement-feature'), {
@@ -41,6 +45,7 @@ export const openFakeLeo = async (paceMs = PACE_MS) => {
       repo: [{ ref: 'acme/web', title: 'acme/web', url: 'https://github.com/acme/web' }],
     });
     await Promise.race([isThere, engine.idle()]);
+    await engine.close();
     if (then !== undefined) leo.log.append({ jobId, ...then });
   };
   for (const job of CAST) await play(job);

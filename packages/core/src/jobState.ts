@@ -9,6 +9,7 @@ const STATUS_AFTER: Readonly<Record<EventType, JobStatus>> = {
   step_started: 'running',
   step_queued: 'running',
   slot_taken: 'running',
+  step_restarted: 'running',
   step_event: 'running',
   step_ended: 'running',
   waiting: 'waiting',
@@ -27,7 +28,16 @@ type Place =
 const TAKES: Readonly<Record<Place, readonly (Exclude<EventType, 'waiting'> | WaitReason)[]>> = {
   before_steps: ['step_started', 'paused', 'stopped', 'failed'],
   queued: ['slot_taken', 'paused', 'stopped', 'failed'],
-  in_step: ['step_queued', 'step_event', 'step_ended', 'human', 'paused', 'stopped', 'failed'],
+  in_step: [
+    'step_queued',
+    'step_restarted',
+    'step_event',
+    'step_ended',
+    'human',
+    'paused',
+    'stopped',
+    'failed',
+  ],
   between_steps: ['step_started', 'round_limit', 'paused', 'stopped', 'failed', 'done'],
   waiting: ['resumed', 'stopped'],
   paused: ['resumed', 'stopped'],
@@ -35,6 +45,10 @@ const TAKES: Readonly<Record<Place, readonly (Exclude<EventType, 'waiting'> | Wa
   failed: [],
   done: [],
 };
+
+/** Whether nothing can happen to a job any more. */
+export const isOver = ({ status }: Pick<Job, 'status'>): boolean =>
+  status !== 'running' && TAKES[status].length === 0;
 
 const placeOf = (job: Job): Place => {
   if (job.status !== 'running') return job.status;

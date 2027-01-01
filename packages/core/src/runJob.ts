@@ -13,14 +13,15 @@ export type JobRunner = {
   readonly record: RecordEvent;
   /** Agent steps share its slots. */
   readonly scheduler: Scheduler;
-  /** Aborts once the engine closes. */
+  /** Aborts once the job is stopped or the engine closes. */
   readonly signal: AbortSignal;
+  /** How long the job's current step has been at work, in milliseconds. */
+  readonly timeAtWork: (jobId: string) => number;
 };
 
-const contextOf = (
-  job: Job,
-  { signal }: Pick<JobRunner, 'signal'>,
-): StepContext & { readonly key: string } => {
+const MINUTE_MS = 60_000;
+
+const contextOf = (job: Job): Omit<StepContext, 'signal'> & { readonly key: string } => {
   const key = must(job.currentStep, `Job ${job.id} is in no step`);
   return {
     key,
@@ -28,7 +29,6 @@ const contextOf = (
     step: must(job.template.steps[key], `Job ${job.id} has no step "${key}"`).use,
     round: must(job.rounds[key], `Job ${job.id} never entered "${key}"`),
     note: job.note,
-    signal,
   };
 };
 
@@ -51,34 +51,58 @@ const failure = (jobId: string, error: unknown): JobEvent => ({
   reason: error instanceof Error ? error.message : String(error),
 });
 
+/** Aborts once the job's step has had all its time. */
+const startTimer = (job: Job, { timeAtWork }: JobRunner) => {
+  const limit = job.template.limits.step_timeout_min * MINUTE_MS;
+  const timeout = new AbortController();
+  const timer = setTimeout(
+    () => {
+      timeout.abort();
+    },
+    limit - timeAtWork(job.id),
+  );
+  return {
+    signal: timeout.signal,
+    clear: () => {
+      clearTimeout(timer);
+    },
+  };
+};
+
 const runExecutor = async (started: Job, runner: JobRunner): Promise<Job> => {
   const { executors, record } = runner;
-  const { key, ...context } = contextOf(started, runner);
+  const { key, ...context } = contextOf(started);
+  const timer = startTimer(started, runner);
+  const signal = AbortSignal.any([runner.signal, timer.signal]);
   let job = started;
   try {
-    for await (const event of executors[context.step.definition.type].run(context)) {
+    const { type } = context.step.definition;
+    for await (const event of executors[type].run({ ...context, signal })) {
+      timer.signal.throwIfAborted();
       job = record(job, eventOf(job.id, key, event));
       if (event.type === 'ended' || event.type === 'waiting') return job;
     }
     return record(job, failure(job.id, `Step "${key}" stopped without an outcome`));
   } catch (error) {
-    return record(job, failure(job.id, error));
+    return record(job, failure(job.id, timer.signal.aborted ? 'timeout' : error));
+  } finally {
+    timer.clear();
   }
 };
 
 /** Takes a slot, after a wait in the queue if none is free. The job is `queued` if it waited. */
 const takeSlot = async (job: Job, step: string, runner: JobRunner): Promise<Job> => {
-  const { record, scheduler } = runner;
+  const { record, scheduler, signal } = runner;
   const free = scheduler.tryTake();
   if (free && !job.queued) return job;
   // A job that was in the queue when Leo stopped is in the log as queued already.
   const queued = job.queued ? job : record(job, { jobId: job.id, type: 'step_queued', step });
-  if (!free) await scheduler.wait(job.id);
+  if (!free) await scheduler.wait(job.id, signal);
   return queued;
 };
 
 const runStep = async (job: Job, runner: JobRunner): Promise<Job> => {
-  const { key, step } = contextOf(job, runner);
+  const { key, step } = contextOf(job);
   if (step.definition.type !== 'agent') return runExecutor(job, runner);
   const ready = await takeSlot(job, key, runner);
   try {

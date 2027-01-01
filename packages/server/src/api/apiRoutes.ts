@@ -31,12 +31,13 @@ export type ApiOptions = {
   readonly steps: StepLibrary;
   /** Returns the job's id. Throws a `Refusal` if it cannot start. */
   readonly startJob: (job: NewJob) => string;
+  readonly stopJob: (id: string) => void;
   /** What a job changed up to a commit of its own. */
   readonly diffOf: (job: Job, commit: string) => Promise<JobDiff>;
 };
 
 /** What the web can ask. The answers' types are in core's `api.ts`. */
-export const apiRoutes = ({ log, steps, startJob, diffOf }: ApiOptions): Routes => {
+export const apiRoutes = ({ log, steps, startJob, stopJob, diffOf }: ApiOptions): Routes => {
   const board = createJobBoard(log);
   const eventsOf = (id = ''): readonly LoggedEvent[] => {
     const events = log.eventsOf(id);
@@ -63,6 +64,11 @@ export const apiRoutes = ({ log, steps, startJob, diffOf }: ApiOptions): Routes 
     },
     '/api/jobs/:id': ({ response, params }) => {
       sendJson(response, 200, detailOf(eventsOf(params['id'])));
+    },
+    'POST /api/jobs/:id/stop': ({ response, params }) => {
+      const { id } = jobState(eventsOf(params['id']));
+      stopJob(id);
+      response.writeHead(204).end();
     },
     '/api/jobs/:id/diff': async ({ response, params }) => {
       const job = jobState(eventsOf(params['id']));

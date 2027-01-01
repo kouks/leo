@@ -51,6 +51,7 @@ describe('loadTemplate', () => {
     ['zero rounds', change('max_rounds: 3', 'max_rounds: 0'), 'at limits.max_rounds'],
     ['half a round', change('max_rounds: 3', 'max_rounds: 1.5'), 'at limits.max_rounds'],
     ['a negative timeout', change('min: 30', 'min: -1'), 'at limits.step_timeout_min'],
+    ['a timeout of weeks', change('min: 30', 'min: 20000'), 'at limits.step_timeout_min'],
     ['no steps', `${TEXT.split('steps:')[0] ?? ''}steps: {}`, 'at steps'],
     ['a step ref with no tag after the @', change('checks@r7', 'checks@'), 'at steps.checks.use'],
     ['a step called done', change('  checks:', '  done:'), 'not `done`'],
