@@ -39,6 +39,8 @@ export type StepEvent =
       readonly note?: string;
       /** In the order of the step's commands. */
       readonly checks?: readonly CheckResult[];
+      /** The last commit on the job's branch, as the engine fetched it. */
+      readonly commit?: string;
     };
 
 /** Runs one type of step. After a restart it may be run again for a step it had begun. */

@@ -1,0 +1,174 @@
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import path from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { commit, git, makeRepository } from './gitFixture';
+import { branchOf, createJobClones, type JobClones, type JobSource } from './jobClones';
+
+let acme: ReturnType<typeof makeRepository>;
+let clones: JobClones;
+
+beforeEach(() => {
+  acme = makeRepository();
+  clones = createJobClones(acme.dataDir);
+});
+
+afterEach(() => {
+  rmSync(acme.folder, { recursive: true });
+});
+
+const sourceOf = (jobId: string, rest: Partial<JobSource> = {}): JobSource => ({
+  jobId,
+  name: 'CSV export',
+  repository: acme.repository,
+  ...rest,
+});
+
+/** Opens a job's clone and returns its folder. */
+const open = async (source: JobSource): Promise<string> => {
+  await clones.open(source);
+  return clones.folderOf(source.jobId).dir;
+};
+
+const mirrorDir = () => {
+  const mirrors = path.join(acme.dataDir, 'mirrors');
+  expect(readdirSync(mirrors)).toHaveLength(1);
+  return path.join(mirrors, readdirSync(mirrors)[0] ?? '');
+};
+
+describe("a job's clone", () => {
+  it('is on a branch of its own, from the branch the repository is on', async () => {
+    const dir = await open(sourceOf('14'));
+    expect(git(dir, 'branch', '--show-current')).toBe('leo/14-csv-export');
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(acme.first);
+    expect(readFileSync(path.join(dir, 'README.md'), 'utf8')).toBe('# Acme\n');
+    expect(existsSync(clones.folderOf('14').inputs)).toBe(true);
+    expect(existsSync(clones.folderOf('14').home)).toBe(true);
+  });
+
+  it('starts from another branch when asked', async () => {
+    git(acme.repository, 'switch', '--quiet', '--create', 'next');
+    const next = commit(acme.repository, { 'next.txt': 'next' });
+    git(acme.repository, 'switch', '--quiet', 'main');
+    const dir = await open(sourceOf('1', { baseBranch: 'next' }));
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(next);
+    await expect(open(sourceOf('2', { baseBranch: 'gone' }))).rejects.toThrow('refs/heads/gone');
+  });
+
+  it('starts from the newest commit, also when the repository has had a job before', async () => {
+    await open(sourceOf('1'));
+    const second = commit(acme.repository, { 'second.txt': '2' });
+    expect(git(await open(sourceOf('2')), 'rev-parse', 'HEAD')).toBe(second);
+  });
+
+  it('never sees another job, and nothing of it reaches the repository', async () => {
+    const one = await open(sourceOf('1'));
+    const late = commit(one, { 'one.txt': '1' });
+    await clones.collect(sourceOf('1'));
+    const two = await open(sourceOf('2', { name: 'Other' }));
+    expect(existsSync(path.join(two, 'one.txt'))).toBe(false);
+    expect(git(two, 'branch', '--all')).not.toContain('leo/1');
+    expect(() => git(two, 'cat-file', '-e', late)).toThrow();
+    expect(git(acme.repository, 'branch', '--all')).toBe('* main');
+  });
+
+  it('commits as Leo and cannot push', async () => {
+    const dir = await open(sourceOf('1'));
+    commit(dir, { 'a.txt': 'a' });
+    expect(git(dir, 'log', '-1', '--format=%an <%ae>')).toBe('Leo <leo@localhost>');
+    expect(() => git(dir, 'push')).toThrow('/dev/null');
+  });
+
+  it('is still there after a restart, with the work in it', async () => {
+    const dir = await open(sourceOf('1'));
+    writeFileSync(path.join(dir, 'draft.txt'), 'half done');
+    clones = createJobClones(acme.dataDir);
+    await clones.open(sourceOf('1'));
+    expect(readFileSync(path.join(dir, 'draft.txt'), 'utf8')).toBe('half done');
+  });
+
+  it('is made again if Leo stopped halfway', async () => {
+    const { dir } = clones.folderOf('1');
+    mkdirSync(`${dir}.unfinished/.git`, { recursive: true });
+    expect(git(await open(sourceOf('1')), 'rev-parse', 'HEAD')).toBe(acme.first);
+    expect(existsSync(`${dir}.unfinished`)).toBe(false);
+  });
+
+  it('can be made at the same time as others', async () => {
+    const ids = ['1', '2', '3', '4'];
+    const dirs = await Promise.all(ids.map((id) => open(sourceOf(id))));
+    for (const dir of dirs) expect(git(dir, 'rev-parse', 'HEAD')).toBe(acme.first);
+  });
+
+  it('needs a repository', async () => {
+    const repository = path.join(acme.folder, 'nothing');
+    await expect(open(sourceOf('1', { repository }))).rejects.toThrow('not appear to be a git');
+    const remote = sourceOf('2', { repository: 'ssh://example.com/acme' });
+    await expect(open(remote)).rejects.toThrow("transport 'ssh' not allowed");
+    const option = sourceOf('3', { repository: '--upload-pack=touch x' });
+    await expect(open(option)).rejects.toThrow('blocked');
+  });
+});
+
+describe("a job's commits", () => {
+  it('are fetched into the mirror, also after the agent rewrote them', async () => {
+    const dir = await open(sourceOf('1'));
+    expect(await clones.collect(sourceOf('1'))).toBe(acme.first);
+    const first = commit(dir, { 'a.txt': 'a' });
+    expect(await clones.collect(sourceOf('1'))).toBe(first);
+    git(dir, 'commit', '--quiet', '--amend', '--message', 'Another');
+    const second = git(dir, 'rev-parse', 'HEAD');
+    expect(await clones.collect(sourceOf('1'))).toBe(second);
+    expect(git(mirrorDir(), 'log', '-1', '--format=%s', 'leo/1-csv-export')).toBe('Another');
+    expect(git(mirrorDir(), 'rev-parse', 'refs/leo/base/1')).toBe(acme.first);
+  });
+
+  it('are fetched without running anything that the clone names', async () => {
+    const dir = await open(sourceOf('1'));
+    const last = commit(dir, { 'a.txt': 'a' });
+    const ran = path.join(acme.folder, 'ran');
+    const evil = path.join(acme.folder, 'evil');
+    writeFileSync(evil, `#!/bin/sh\necho ran >> ${ran}\n`);
+    chmodSync(evil, 0o755);
+    const hooks = ['post-commit', 'post-checkout', 'reference-transaction', 'pre-auto-gc'];
+    for (const hook of [...hooks, 'pre-receive', 'update', 'post-update', 'pre-push']) {
+      writeFileSync(path.join(dir, '.git/hooks', hook), `#!/bin/sh\n${evil}\n`, { mode: 0o755 });
+    }
+    for (const setting of ['core.fsmonitor', 'core.sshCommand', 'uploadpack.packObjectsHook']) {
+      git(dir, 'config', setting, evil);
+    }
+    rmSync(ran, { force: true });
+
+    expect(await clones.collect(sourceOf('1'))).toBe(last);
+    expect(existsSync(ran)).toBe(false);
+
+    // They do run for whoever uses git inside the clone.
+    git(dir, 'commit', '--quiet', '--allow-empty', '--message', 'Mine');
+    expect(existsSync(ran)).toBe(true);
+  });
+
+  it('are missed when the agent deleted its branch', async () => {
+    const dir = await open(sourceOf('1'));
+    git(dir, 'branch', '--move', 'mine');
+    await expect(clones.collect(sourceOf('1'))).rejects.toThrow('leo/1-csv-export');
+  });
+});
+
+it.each([
+  ['CSV export', 'leo/7-csv-export'],
+  ['  Fix: “add()” returns -1!  ', 'leo/7-fix-add-returns-1'],
+  ['導出', 'leo/7'],
+  ['a'.repeat(39) + ' bcd', `leo/7-${'a'.repeat(39)}`],
+  ['../../etc/passwd; rm -rf', 'leo/7-etc-passwd-rm-rf'],
+])('names the branch of "%s"', (name, branch) => {
+  expect(branchOf({ jobId: '7', name, repository: '' })).toBe(branch);
+});

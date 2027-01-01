@@ -14,7 +14,7 @@ A personal tool that runs software development loops with Claude Code agents and
 | `packages/web/CLAUDE.md` | Components, styling, accessibility and copy                      |
 | `packages/*/CLAUDE.md`   | A package's own conventions, added once it has some worth a file |
 
-What Leo keeps is outside the repository, in `~/.leo` or the folder `LEO_HOME` names: its database, and later job workspaces and settings. One Leo uses it at a time.
+What Leo keeps is outside the repository, in `~/.leo` or the folder `LEO_HOME` names: its database, a folder per job (`jobs/<id>/`, with its clone in `work`), Leo's own copies of the repositories (`mirrors/`), and later settings. One Leo uses it at a time.
 
 ## Rules
 
@@ -117,6 +117,7 @@ The plan also has `docker/`. Create it with the milestone that fills it.
 
 - **The `Integration` type belongs in `core`,** since template validation needs it. `integrations/sdk` builds on it, and an integration sees only the SDK.
 - **Adding an integration must not touch the engine.** It gets a folder, a layer, a line in the root `tsconfig.json`, and its place in `server`.
+- **Git runs in `packages/server/src/git/mirror.ts` only,** and on Leo's mirror, never in a job's clone: an agent can change what git does there. Lint bans `child_process` in the rest of the server.
 - **What the server tells the web** is typed in `packages/core/src/api.ts` and made from the event log in `packages/server/src/api/`. It holds what a screen shows: no prompts, step definitions or tokens.
 - **`web` runs in a browser and `core` on Node,** so the web imports core's types only (`import type`).
 - **Names:** a package is `@leo/` and its folder, `/` written as `-`: `packages/integrations/github` is `@leo/integrations-github`.
@@ -153,7 +154,7 @@ Split long files by concern, extract helpers, and use early returns and lookup t
 
 - **ESLint** config is split across `eslint/` modules, composed in `eslint.config.ts`:
   - `base`: typescript-eslint strict and stylistic (type-checked), react-hooks, import-x (`no-default-export`, `no-cycle`), `func-style: expression`, strict `no-irregular-whitespace`.
-  - `limits`, `naming` (check-file: no `index` files, PascalCase `.tsx`, camelCase `.ts`, hooks and stories only in component folders), `boundaries` (`architecture/layers`, the web's imports and colours), `syntax` (shared option lists), `files` (shared globs), `rules/` (our own rules).
+  - `limits`, `naming` (check-file: no `index` files, PascalCase `.tsx`, camelCase `.ts`, hooks and stories only in component folders), `boundaries` (`architecture/layers`, the web's imports and colours, processes in the server), `syntax` (shared option lists), `files` (shared globs), `rules/` (our own rules).
 - **Gotcha:** if two config blocks set `no-restricted-syntax` (or `@typescript-eslint/no-restricted-imports`) on the same file, the later one replaces the earlier. Every block that sets one must spread `BASE_SYNTAX` / `BASE_RESTRICTED_IMPORTS` from `eslint/syntax.ts`.
 - **`tools/eslint/eslintConfig*.test.ts`** lint virtual files against the real config: every banned pattern must error and well-formed code must pass. When you add a rule, add a case.
 - **The architecture test** (`tools/architecture/`) enforces what lint can't: package names, the layers in each `package.json` and `tsconfig.json`, component folder contents, `X.tsx` exporting only `X`/`XProps` and calling only `useX`, and one Node version.
