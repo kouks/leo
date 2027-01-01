@@ -59,6 +59,12 @@ describe('the header', () => {
     expect(screen.queryByRole('heading', { name: 'Inputs' })).toBeNull();
   });
 
+  it('has the repository once when the job is about it', () => {
+    const source = { type: 'github.repository', ref: 'acme/web', title: 'acme/web' };
+    open(detailOf({ summary: jobOf({ source }), inputs: [source] }));
+    expect(header()).toBe('CSV exportWorking14 · acme/web');
+  });
+
   it('goes back to the dashboard', () => {
     open(detailOf());
     expect(screen.getByRole('link', { name: 'Dashboard' }).getAttribute('href')).toBe('/');
@@ -97,7 +103,24 @@ it('lists what the job was given beside it', () => {
   const facts = aside.getAllByRole('definition').map(({ textContent }) => textContent);
   expect(facts).toEqual(['Implement a feature', expect.stringMatching(/^5 Jan, \d\d:31$/)]);
   const inputs = aside.getAllByRole('listitem').map(({ textContent }) => textContent);
-  expect(inputs).toEqual(['LIN-482 CSV export', 'acme/web']);
+  expect(inputs).toEqual(['Linear: LIN-482 CSV export', 'GitHub: acme/web']);
+});
+
+const TICKET = 'https://linear.app/acme/issue/LIN-482';
+
+it('links whatever has a page', () => {
+  open(detailOf());
+  const links = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+  const repository = 'https://github.com/acme/web';
+  const template = '/templates/implement-feature';
+  expect(links).toEqual(['/', TICKET, repository, template, TICKET, repository]);
+});
+
+it('has no links to inputs from a log without their addresses', () => {
+  const source = { type: 'linear.ticket', ref: 'LIN-482', title: 'CSV export' };
+  open(detailOf({ summary: jobOf({ source }), inputs: [source] }));
+  expect(header()).toBe('CSV exportWorking14 · LIN-482');
+  expect(screen.queryByRole('link', { name: /LIN-482/ })).toBeNull();
 });
 
 it('says when there is no such job, with a way home', () => {

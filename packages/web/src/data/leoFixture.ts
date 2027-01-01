@@ -1,4 +1,11 @@
-import type { JobDetail, JobMessage, JobSummary, Spec, TemplateSummary } from '@leo/core/api';
+import type {
+  JobDetail,
+  JobInput,
+  JobMessage,
+  JobSummary,
+  Spec,
+  TemplateSummary,
+} from '@leo/core/api';
 
 import { EMPTY, type LeoState } from './leoState';
 import type { LeoStore } from './leoStore';
@@ -20,11 +27,18 @@ export const TEMPLATE: TemplateSummary = {
   ],
 };
 
+export const ticketOf = (ref: string, title = 'CSV export'): JobInput => ({
+  type: 'linear.ticket',
+  ref,
+  title,
+  url: `https://linear.app/acme/issue/${ref}`,
+});
+
 /** A job that is being built. */
 export const jobOf = (changes: Partial<JobSummary> = {}): JobSummary => ({
   id: '14',
   name: 'CSV export',
-  source: 'LIN-482',
+  source: ticketOf('LIN-482'),
   template: { name: TEMPLATE.name, title: TEMPLATE.title },
   status: 'running',
   currentStep: 'build',
@@ -52,8 +66,13 @@ export const detailOf = (changes: Partial<JobDetail> = {}): JobDetail => ({
   ],
   spec: null,
   inputs: [
-    { type: 'linear.ticket', ref: 'LIN-482', title: 'CSV export' },
-    { type: 'github.repository', ref: 'acme/web', title: 'acme/web' },
+    ticketOf('LIN-482'),
+    {
+      type: 'github.repository',
+      ref: 'acme/web',
+      title: 'acme/web',
+      url: 'https://github.com/acme/web',
+    },
   ],
   ...changes,
 });

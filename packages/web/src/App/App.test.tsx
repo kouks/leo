@@ -90,9 +90,9 @@ it('leads back from a job to the list it was opened from', () => {
     act(() => {
       navigate('/jobs/14');
     });
-    const main = within(screen.getByRole('main'));
-    return main.getAllByRole('link').map((link) => [link.ariaLabel, link.getAttribute('href')]);
+    const [back] = within(screen.getByRole('main')).getAllByRole('link');
+    return [back?.ariaLabel, back?.getAttribute('href')];
   };
-  expect(openFrom('History')).toEqual([['History', '/history']]);
-  expect(openFrom('Dashboard')).toEqual([['Dashboard', '/']]);
+  expect(openFrom('History')).toEqual(['History', '/history']);
+  expect(openFrom('Dashboard')).toEqual(['Dashboard', '/']);
 });

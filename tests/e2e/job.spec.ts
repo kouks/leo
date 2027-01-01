@@ -38,6 +38,25 @@ test('a job that was sent back says so, and has its spec', async ({ leo, ownersP
   await expectAccessible(page);
 });
 
+test('what a job was given leads to its page', async ({ leo, ownersPage: page }) => {
+  // The tests stay off the internet, so this stands in for Linear.
+  await page
+    .context()
+    .route('https://linear.app/**', (route) => route.fulfill({ body: 'A ticket' }));
+  await page.goto(new URL('/jobs/6', leo.link).href);
+  const about = page.getByRole('complementary', { name: 'About the job' });
+  const repository = about.getByRole('link', { name: 'GitHub: acme/web' });
+  await expect(repository).toHaveAttribute('href', 'https://github.com/acme/web');
+
+  const newTab = page.waitForEvent('popup');
+  await about.getByRole('link', { name: 'Linear: LIN-455 Dark mode settings' }).click();
+  await expect(await newTab).toHaveURL('https://linear.app/acme/issue/LIN-455');
+  await expect(page).toHaveURL(/\/jobs\/6$/);
+
+  await about.getByRole('link', { name: 'Implement a feature' }).click();
+  await expect(page).toHaveURL(/\/templates\/implement-feature$/);
+});
+
 test('an unknown job says so', async ({ leo, page }) => {
   // The browser logs the 404 as an error, so this is not the page that must have none.
   await page.goto(leo.link);

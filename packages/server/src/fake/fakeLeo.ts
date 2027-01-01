@@ -35,8 +35,8 @@ export const openFakeLeo = async (paceMs = PACE_MS) => {
     });
     const engine = createEngine({ ...leo, executors });
     const jobId = engine.startJob(readTemplate('implement-feature'), {
-      ticket: [{ ref: source, title: name }],
-      repo: [{ ref: 'acme/web', title: 'acme/web' }],
+      ticket: [{ ref: source, title: name, url: `https://linear.app/acme/issue/${source}` }],
+      repo: [{ ref: 'acme/web', title: 'acme/web', url: 'https://github.com/acme/web' }],
     });
     await Promise.race([isThere, engine.idle()]);
     if (then !== undefined) leo.log.append({ jobId, ...then });

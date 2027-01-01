@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
 import type { FinishedJobs } from '@leo/core/api';
+import { must } from '@leo/core/assert';
 
 import { fixtureStore, jobOf } from '@/data/leoFixture';
 import { LeoContext } from '@/data/useLeo';
@@ -40,7 +41,12 @@ it('says how each job ended, in the order they come', () => {
     ['7 Avatars', '', template, 'Stopped', '1', at],
     ['6 Invites', 'LIN-482', template, 'Failed', '1', at],
   ]);
-  expect(screen.getByRole('link', { name: /Avatars$/ }).getAttribute('href')).toBe('/jobs/7');
+  const links = within(must(screen.getAllByRole('row')[1], 'No row')).getAllByRole('link');
+  expect(links.map((link) => link.getAttribute('href'))).toEqual([
+    '/jobs/14',
+    'https://linear.app/acme/issue/LIN-482',
+    '/templates/implement-feature',
+  ]);
   expect(screen.queryByRole('button')).toBeNull();
 });
 

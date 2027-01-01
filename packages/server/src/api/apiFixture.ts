@@ -11,7 +11,7 @@ import { apiRoutes } from './apiRoutes';
 
 export const INPUTS: Job['inputs'] = {
   repo: [{ ref: 'acme/web', title: 'acme/web' }],
-  ticket: [{ ref: 'LIN-482', title: 'CSV export' }],
+  ticket: [{ ref: 'LIN-482', title: 'CSV export', url: 'https://linear.app/acme/issue/LIN-482' }],
 };
 
 type RunOptions = {

@@ -1,3 +1,5 @@
+import { Fragment } from 'react';
+
 import { ActivityList } from '@/jobs/ActivityList/ActivityList';
 import { JobFacts } from '@/jobs/JobFacts/JobFacts';
 import { SpecText } from '@/jobs/SpecText/SpecText';
@@ -5,14 +7,22 @@ import { StepRail } from '@/jobs/StepRail/StepRail';
 import { Bar } from '@/layout/Bar/Bar';
 import { Chip } from '@/ui/Chip/Chip';
 import { Tabs } from '@/ui/Tabs/Tabs';
+import { TextLink } from '@/ui/TextLink/TextLink';
 
 import { NotFound } from '../NotFound/NotFound';
 import * as css from './Job.css';
-import { useJob } from './Job.hooks';
+import { type MetaPart, useJob } from './Job.hooks';
 
 export type JobProps = { readonly id: string };
 
 const none = (words: string) => <p className={css.none}>{words}</p>;
+
+const metaPart = ({ text, href }: MetaPart, index: number) => (
+  <Fragment key={text}>
+    {index > 0 && ' · '}
+    <TextLink href={href}>{text}</TextLink>
+  </Fragment>
+);
 
 /** One job in full: where it is, what it did and what it was given. */
 export const Job = (props: JobProps) => {
@@ -24,7 +34,7 @@ export const Job = (props: JobProps) => {
     <>
       <Bar title={name} back={back}>
         <Chip tone={status.tone}>{status.label}</Chip>
-        <span className={css.meta}>{meta}</span>
+        <span className={css.meta}>{meta.map(metaPart)}</span>
       </Bar>
       <div className={css.rail}>
         <StepRail steps={steps} job={position} />

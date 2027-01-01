@@ -2,15 +2,21 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 
 import type { FinishedJobs } from '@leo/core/api';
 
-import { fixtureStore, jobOf } from '@/data/leoFixture';
+import { fixtureStore, jobOf, ticketOf } from '@/data/leoFixture';
 import { LeoContext } from '@/data/useLeo';
 
 import { History } from './History';
 
 const FINISHED = [
-  jobOf({ id: '9', name: 'Invoice PDF footer', source: 'LIN-440', status: 'done', round: 2 }),
-  jobOf({ id: '7', name: 'Avatar upload', source: 'LIN-438', status: 'stopped' }),
-  jobOf({ id: '6', name: 'Team invites', source: 'LIN-436', status: 'failed' }),
+  jobOf({
+    id: '9',
+    name: 'Invoice PDF footer',
+    source: ticketOf('LIN-440'),
+    status: 'done',
+    round: 2,
+  }),
+  jobOf({ id: '7', name: 'Avatar upload', source: ticketOf('LIN-438'), status: 'stopped' }),
+  jobOf({ id: '6', name: 'Team invites', source: ticketOf('LIN-436'), status: 'failed' }),
 ];
 
 const withFinished = (finished: FinishedJobs): Pick<Story, 'decorators'> => ({
