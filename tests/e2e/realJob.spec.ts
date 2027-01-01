@@ -124,7 +124,7 @@ test('a job that is stopped ends its agent', async ({ home, leo, ownersPage: pag
   await expect(activity.getByRole('listitem').first()).toContainText('Stopped by you');
 });
 
-test('a job carries on after Leo was stopped', async ({ home, leo, page }) => {
+test('an agent goes on with its session after Leo was stopped', async ({ home, leo, page }) => {
   const isAtWork = await startLongJob(home);
   await leo.stop();
   expect(isAtWork()).toBe(false);
@@ -133,6 +133,9 @@ test('a job carries on after Leo was stopped', async ({ home, leo, page }) => {
   await page.goto(next.link);
   await page.goto(new URL('/jobs/1', next.link).href);
   await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('tab', { name: 'Spec' }).click();
+  // Only the session that had begun knows its task.
+  await expect(page.getByRole('tabpanel')).toContainText('After a break, make sum add.');
   await next.stop();
 });
 

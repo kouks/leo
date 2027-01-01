@@ -5,7 +5,7 @@ import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { describe, expect, it } from 'vitest';
 
 import { createActivity } from './agentActivity';
-import { message } from './agentFixture';
+import { message, says } from './agentFixture';
 
 /** A real session, recorded with Agent SDK 0.3.358. Ids and signatures are left out. */
 const RECORDED = JSON.parse(
@@ -21,8 +21,6 @@ const read = (messages: readonly SDKMessage[]) => {
   return lines.map(({ text, code }) => (code === undefined ? text : `${text} \`${code}\``));
 };
 
-const says = (...content: readonly unknown[]) =>
-  message({ type: 'assistant', message: { content } });
 const uses = (name: string, input: unknown) => says({ type: 'tool_use', name, input });
 const reads = (file: string) => uses('Read', { file_path: file });
 

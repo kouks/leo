@@ -67,13 +67,15 @@ const fits = (job: Job, event: JobEvent): boolean => {
 
 export const roundsOf = (job: Job, step: string): number => job.rounds[step] ?? 0;
 
+const NOTHING_ASKED = { ask: null, answer: null, answers: [] };
+
 const stepAfter = (job: Job, event: JobEvent): Partial<Job> => {
   if (event.type === 'step_ended') {
     const { outcome, note = null, checks = [], commit = job.commit } = event;
-    return { outcome, note, checks, commit, answers: [] };
+    return { outcome, note, checks, commit, ...NOTHING_ASKED };
   }
   if (event.type === 'step_event' && event.event.type === 'session') {
-    return { session: event.event.id };
+    return { session: event.event.id, answer: null };
   }
   if (event.type !== 'step_started') return {};
   const { step } = event;
@@ -81,18 +83,18 @@ const stepAfter = (job: Job, event: JobEvent): Partial<Job> => {
   return {
     currentStep: step,
     outcome: null,
-    answers: [],
+    ...NOTHING_ASKED,
     session: null,
     rounds: { ...job.rounds, [step]: roundsOf(job, step) + 1 },
   };
 };
 
 /** What the job asks after an event, and what it was told. */
-const askAfter = ({ ask, answers }: Job, event: JobEvent): Pick<Job, 'ask' | 'answers'> => {
-  if (event.type === 'waiting') return { ask: event.ask, answers };
-  if (event.type !== 'answered') return { ask: null, answers };
-  const asked = must(ask, 'A job that waits has an ask');
-  return { ask: null, answers: [...answers, { ask: asked, answer: event.answer }] };
+const askAfter = ({ ask, answers }: Job, event: JobEvent): Partial<Job> => {
+  if (event.type === 'waiting') return { ask: event.ask };
+  if (event.type !== 'answered') return { ask: null };
+  const answer = { ask: must(ask, 'A job that waits has an ask'), answer: event.answer };
+  return { ask: null, answer, answers: [...answers, answer] };
 };
 
 /** The job after an event. Throws if the event cannot happen to the job as it is. */
@@ -103,7 +105,7 @@ export const applyEvent = (job: Job | undefined, event: JobEvent): Job => {
     const { template, inputs } = event;
     const position = { currentStep: null, queued: false, session: null, outcome: null, rounds: {} };
     const handover = { note: null, checks: [], commit: null };
-    const halt = { reason: null, ask: null, answers: [] };
+    const halt = { reason: null, ...NOTHING_ASKED };
     return { id, template, inputs, status: 'running', ...halt, ...position, ...handover };
   }
   invariant(

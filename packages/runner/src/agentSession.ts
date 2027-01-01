@@ -49,12 +49,15 @@ const conversation = (content: string): AsyncIterable<SDKUserMessage> => ({
   },
 });
 
-/** What Leo says first in this run, and the session it goes on with, if any. */
+/** For a session that was cut short at its work. */
+const CARRY_ON =
+  'Leo stopped while you were at work, and is back. See how far you came, and carry on with the step.';
+
+/** What Leo says first in this run, and the session it goes on with, if the step has one. */
 const openingOf = (context: StepContext, workspace: Workspace) => {
-  const { session, answers } = context.job;
-  const answered = answers.at(-1);
-  if (session !== null && answered !== undefined) {
-    return { says: answerMessage(answered), resume: session };
+  const { session, answer } = context.job;
+  if (session !== null) {
+    return { says: answer === null ? CARRY_ON : answerMessage(answer), resume: session };
   }
   const files = readdirSync(workspace.inputs).sort();
   return { says: agentTask(context, { ...workspace, files }) };

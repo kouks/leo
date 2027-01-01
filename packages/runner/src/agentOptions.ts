@@ -28,12 +28,8 @@ export const agentOptions = (step: AgentStep, { dir, inputs }: Workspace): Optio
   // Nothing in a repository may change how its agents run.
   settingSources: [],
   tools: TOOLS,
-  permissionMode: 'default',
-  allowedTools: [
-    // `/**` is the clone, without its `.git`, and `//` starts an absolute path. Reading needs no rule.
-    'Edit(/**)',
-    `Edit(/${inputs}/**)`,
-    ...step.access.commands.map((command) => `Bash(${command} *)`),
-  ],
+  // Edits, `mkdir`, `rm` and the like are free in the clone and the inputs folder, but not in `.git`.
+  permissionMode: 'acceptEdits',
+  allowedTools: step.access.commands.map((command) => `Bash(${command} *)`),
   outputFormat: { type: 'json_schema', schema: answerSchema(step.outcomes) },
 });

@@ -25,7 +25,7 @@ export const fakeExecutors = (script: FakeScript = {}): Executors => {
       const ending: StepEvent = { type: 'ended', outcome: scripted ?? outcomes[0] ?? '' };
       if (scripted !== null) yield await Promise.resolve(ending);
       else if (type === 'human') yield* humanExecutor.run(context);
-      else yield job.answers.length === 0 ? QUESTION : ending;
+      else yield job.answer === null ? QUESTION : ending;
     },
   };
   return { agent: fake, script: fake, gate: fake, action: fake, human: fake };

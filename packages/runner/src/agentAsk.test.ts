@@ -4,7 +4,7 @@ import { must } from '@leo/core/assert';
 import type { StepContext, StepEvent } from '@leo/core/executor';
 import { describe, expect, it } from 'vitest';
 
-import { INIT, message, result, reviewContext, runAgent } from './agentFixture';
+import { INIT, message, result, reviewContext, runAgent, says } from './agentFixture';
 
 type Call = readonly [tool: string, input: Record<string, unknown>];
 
@@ -17,6 +17,7 @@ const session = (calls: readonly Call[]) => {
   const sdk = {
     async *play({ canUseTool }: Options) {
       yield INIT;
+      yield says();
       for (const [tool, input] of calls) {
         const ask = must(canUseTool, 'The agent cannot ask');
         const { signal } = new AbortController();
@@ -47,8 +48,9 @@ const askIn = (event: StepEvent): Ask => {
 /** The step's next run, after the owner answered what it asked. */
 const after = async (ask: Ask, answer: Answer): Promise<StepContext> => {
   const context = await reviewContext();
-  const answers: readonly Answered[] = [{ ask, answer }];
-  return { ...context, job: { ...context.job, session: 'abc', answers } };
+  const answered: Answered = { ask, answer };
+  const job = { ...context.job, session: 'abc', answer: answered, answers: [answered] };
+  return { ...context, job };
 };
 
 const INSTALL: Call = ['Bash', { command: 'npm install left-pad', description: 'Pad the ids' }];
@@ -89,7 +91,7 @@ describe('a call that needs the owner', () => {
   });
 
   it.each<[Call, string, string]>([
-    [['Read', { file_path: '/etc/hosts' }], 'Read this file?', '/etc/hosts'],
+    [['Bash', { command: 'make\nmake install' }], 'Run this command?', 'make\nmake install'],
     [
       ['Write', { file_path: '/tmp/a', content: 'b' }],
       'Use the Write tool?',
@@ -122,6 +124,29 @@ describe('a call that needs the owner', () => {
   });
 });
 
+describe('a call that is not worth the owner’s time', () => {
+  const THERE = 'You are in the clone already. Make the call again without `cd`.';
+  const OUTSIDE = 'You can read only the clone and the inputs folder.';
+  it.each<[Call, string]>([
+    [['Read', { file_path: '/etc/hosts' }], OUTSIDE],
+    [['Glob', { pattern: '*', path: '/jobs' }], OUTSIDE],
+    [['Bash', { command: 'cd /jobs/1/work && git status' }], THERE],
+    [['Bash', { command: 'cd "/jobs/1/work/" 2>/dev/null; ls' }], THERE],
+    [['Bash', { command: 'cd . && ls' }], THERE],
+  ])('is turned down, and the agent hears why: %o', async (call, reason) => {
+    const { answers, last } = await play([call]);
+    expect(answers).toEqual([{ behavior: 'deny', message: reason, interrupt: false }]);
+    expect(last.type).toBe('ended');
+  });
+
+  it.each(['cd api && make', 'cd /jobs/1/work-2 && make', 'make && cd .', 'cd'])(
+    'does not go for %s',
+    async (command) => {
+      expect(askIn((await play([['Bash', { command }]])).last).code).toBe(command);
+    },
+  );
+});
+
 describe('a step that was answered', () => {
   it('goes on with its session, where that call may run once', async () => {
     const ask = askIn((await play([INSTALL])).last);
@@ -137,13 +162,12 @@ describe('a step that was answered', () => {
       { behavior: 'deny', interrupt: true },
     ]);
     expect(askIn(last).reason).toBe('As you allowed');
-    // It is the session the log has already.
-    expect(events.map(({ event }) => event.type)).toEqual(['usage', 'waiting']);
+    expect(events.map(({ event }) => event.type)).toEqual(['session', 'usage', 'waiting']);
   });
 
   it.each<[string, Answer, Call]>([
     ['another command', { choice: 'once' }, ['Bash', { command: 'npm install left-pad && id' }]],
-    ['another tool', { choice: 'once' }, ['Read', { file_path: 'npm install left-pad' }]],
+    ['another tool', { choice: 'once' }, ['Write', { command: 'npm install left-pad' }]],
     ['a call that was denied', { choice: 'deny' }, INSTALL],
   ])('asks again for %s', async (_name, answer, call) => {
     const ask = askIn((await play([INSTALL])).last);
@@ -154,7 +178,7 @@ describe('a step that was answered', () => {
     [
       INSTALL,
       { choice: 'deny', note: 'Use padStart' },
-      'The owner did not allow this:\nRun this command?\nnpm install left-pad\nTheir answer: Deny. Use padStart\n\nCarry on with the step without it.',
+      'The owner did not allow this:\nRun this command?\nnpm install left-pad\nTheir answer: Deny. Use padStart\n\nCarry on with the step.',
     ],
     [
       QUESTION,
