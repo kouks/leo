@@ -1,12 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
+import { ticketOf } from '@/data/leoFixture';
+
 import { FinishedTable } from './FinishedTable';
 
 const job = {
   id: '9',
   name: 'Invoice PDF footer',
-  source: 'LIN-440',
-  template: 'Implement a feature',
+  source: ticketOf('LIN-440'),
+  template: { title: 'Implement a feature', href: '#templates/implement-feature' },
   ending: { label: 'Done', tone: 'plain' },
   rounds: 2,
   finished: '12:36',
@@ -23,7 +25,7 @@ const meta = {
         ...job,
         id: '7',
         name: 'Avatar upload',
-        source: 'LIN-438',
+        source: ticketOf('LIN-438'),
         rounds: 1,
         ending: { label: 'Stopped', tone: 'bad' },
         finished: '4 Jan, 16:20',
@@ -32,7 +34,7 @@ const meta = {
         ...job,
         id: '6',
         name: 'Team invites',
-        source: 'LIN-436',
+        source: ticketOf('LIN-436'),
         rounds: 1,
         ending: { label: 'Failed', tone: 'bad' },
         finished: '3 Jan, 09:05',

@@ -53,6 +53,12 @@ it('lists what waits for the owner, oldest first', () => {
   expect(needsYou().queryByText('Nothing is waiting on you.')).toBeNull();
 });
 
+it('leads to the template of each table', () => {
+  open({ jobs: [] });
+  const template = screen.getByRole('link', { name: 'Implement a feature' });
+  expect(template.getAttribute('href')).toBe('/templates/implement-feature');
+});
+
 it('says so when nothing waits', () => {
   open({ jobs: [jobOf()] });
   needsYou().getByText('Nothing is waiting on you.');

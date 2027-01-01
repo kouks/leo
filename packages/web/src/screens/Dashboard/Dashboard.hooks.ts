@@ -28,7 +28,7 @@ const rowOf = (job: JobSummary, now: number): StageJob => ({
   id: job.id,
   number: Number(job.id),
   name: job.name,
-  source: job.source ?? '',
+  source: job.source,
   status: job.status,
   statusLabel: statusOf(job).label,
   currentStep: job.currentStep,
@@ -49,6 +49,7 @@ export const useDashboard = () => {
     tables: templates.map(({ name, title, steps }) => ({
       name,
       title,
+      href: href('template', name),
       steps,
       jobs: jobs.filter(({ template }) => template.name === name).map((job) => rowOf(job, now)),
     })),

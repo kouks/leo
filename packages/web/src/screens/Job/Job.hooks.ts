@@ -11,12 +11,20 @@ import { href } from '@/routes';
 
 import type { JobProps } from './Job';
 
+export type MetaPart = { readonly text: string; readonly href?: string | undefined };
+
 /** `14 · LIN-482 · acme/web · round 2 of 3`. The round only counts once the job was sent back. */
-const metaOf = ({ summary, inputs }: JobDetail): string => {
+const metaOf = ({ summary, inputs }: JobDetail): readonly MetaPart[] => {
   const { id, source, round, maxRounds } = summary;
-  const repository = inputs.find(({ type }) => type === 'github.repository')?.ref;
-  const rounds = round > 1 ? `round ${round} of ${maxRounds}` : null;
-  return [id, source, repository, rounds].filter(Boolean).join(' · ');
+  const repository = inputs.find(
+    ({ type, ref }) => type === 'github.repository' && ref !== source?.ref,
+  );
+  const references = [source, repository].flatMap((input) => input ?? []);
+  return [
+    { text: id },
+    ...references.map(({ ref, url }) => ({ text: ref, href: url })),
+    ...(round > 1 ? [{ text: `round ${round} of ${maxRounds}` }] : []),
+  ];
 };
 
 /** The list the owner opened the job from. */
@@ -46,7 +54,10 @@ export const useJob = ({ id }: JobProps) => {
       activity,
       spec,
       facts: {
-        template: summary.template.title,
+        template: {
+          title: summary.template.title,
+          href: href('template', summary.template.name),
+        },
         started: dayAndClock(summary.startedAt, now),
         inputs,
       },

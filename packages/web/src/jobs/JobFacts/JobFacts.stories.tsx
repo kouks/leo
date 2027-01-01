@@ -1,13 +1,17 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
-import { detailOf } from '@/data/leoFixture';
+import { detailOf, ticketOf } from '@/data/leoFixture';
 
 import { JobFacts } from './JobFacts';
 
 const meta = {
   title: 'Jobs/JobFacts',
   component: JobFacts,
-  args: { template: 'Implement a feature', started: '12:31', inputs: detailOf().inputs },
+  args: {
+    template: { title: 'Implement a feature', href: '#templates/implement-feature' },
+    started: '12:31',
+    inputs: detailOf().inputs,
+  },
   decorators: [
     (StoryView) => (
       <div style={{ width: 288 }}>
@@ -23,3 +27,14 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 export const NoInputs: Story = { args: { started: '4 Jan, 12:31', inputs: [] } };
+
+/** Long names are cut, and a job from an old log has no addresses. */
+export const LongAndOld: Story = {
+  args: {
+    template: { title: 'Implement a feature with two reviews', href: '#templates/two-reviews' },
+    inputs: [
+      ticketOf('LIN-455', 'Let people choose a light, dark or system theme'),
+      { type: 'notion.page', ref: 'Design tokens', title: 'Design tokens' },
+    ],
+  },
+};

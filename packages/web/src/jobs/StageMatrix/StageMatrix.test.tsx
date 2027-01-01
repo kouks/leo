@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
+import { ticketOf } from '@/data/leoFixture';
+
 import { StageMatrix } from './StageMatrix';
 
 const STEPS = [
@@ -12,27 +14,38 @@ const JOB = {
   id: 'a',
   number: 14,
   name: 'CSV export',
-  source: 'LIN-482',
+  source: ticketOf('LIN-482'),
   updated: '2 min',
   href: '#jobs/a',
 };
+const TEMPLATE = { title: 'Implement a feature', href: '/templates/implement-feature' };
 
-it('has a column per step and one link per job, which says where the job is', () => {
+it('has a column per step, and a row per job that says where the job is', () => {
   render(
     <StageMatrix
-      title="Implement a feature"
+      {...TEMPLATE}
       steps={STEPS}
       jobs={[
         { ...JOB, status: 'waiting', currentStep: 'spec', statusLabel: 'Question' },
-        { ...JOB, id: 'b', status: 'running', currentStep: null, statusLabel: 'Working' },
+        {
+          ...JOB,
+          id: 'b',
+          source: null,
+          status: 'running',
+          currentStep: null,
+          statusLabel: 'Working',
+        },
       ]}
     />,
   );
   const columns = screen.getAllByRole('columnheader').map(({ textContent }) => textContent);
   expect(columns).toEqual(['Implement a feature', 'Spec', 'Build']);
-  expect(screen.getAllByRole('link').map(({ textContent }) => textContent)).toEqual([
-    '14 CSV export, Spec, Question',
-    '14 CSV export, Working',
+  const links = screen.getAllByRole('link');
+  expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+    ['Implement a feature', '/templates/implement-feature'],
+    ['14 CSV export, Spec, Question', '#jobs/a'],
+    ['LIN-482', 'https://linear.app/acme/issue/LIN-482'],
+    ['14 CSV export, Working', '#jobs/a'],
   ]);
 });
 
@@ -42,12 +55,12 @@ it('opens the job from its link', () => {
   });
   render(
     <StageMatrix
-      title="Implement a feature"
+      {...TEMPLATE}
       steps={STEPS}
       jobs={[{ ...JOB, status: 'running', currentStep: 'build', statusLabel: 'Working' }]}
     />,
   );
-  const link = within(screen.getByRole('table')).getByRole('link');
+  const link = within(screen.getByRole('rowheader')).getByRole('link');
   expect(link.getAttribute('href')).toBe('#jobs/a');
   link.addEventListener('click', handleClick);
   fireEvent.click(link);

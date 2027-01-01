@@ -1,14 +1,13 @@
+import type { JobSummary } from '@leo/core/api';
 import type { Job, JobStatus } from '@leo/core/job';
 
 /** A step of a template, by its key and the name the UI shows. */
 export type Stage = { readonly key: string; readonly name: string };
 
 /** A job as the stage matrix shows it. */
-export type StageJob = Pick<Job, 'id' | 'status' | 'currentStep'> & {
+export type StageJob = Pick<JobSummary, 'id' | 'status' | 'currentStep' | 'source'> & {
   readonly number: number;
   readonly name: string;
-  /** Where the job came from: `LIN-482`. */
-  readonly source: string;
   /** The status in a word: "Working", "Question". */
   readonly statusLabel: string;
   /** How long ago it last changed: "2 min". */

@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent } from 'storybook/test';
 
+import { ticketOf } from '@/data/leoFixture';
+
 import type { StageJob } from '../stages';
 import { StageMatrix } from './StageMatrix';
 
@@ -13,7 +15,7 @@ const job = (
   status,
   currentStep,
   id: String(rest.number),
-  source: `LIN-${470 + rest.number}`,
+  source: ticketOf(`LIN-${470 + rest.number}`),
   updated: `${rest.number} min`,
   href: `#jobs/${rest.number}`,
 });
@@ -25,6 +27,7 @@ const meta = {
   component: StageMatrix,
   args: {
     title: 'Implement a feature',
+    href: '#templates/implement-feature',
     steps: [
       step('spec', 'Spec'),
       step('build', 'Build'),
@@ -56,6 +59,8 @@ export const EveryState: Story = {};
 
 export const RowFocused: Story = {
   play: async () => {
+    // The template and its "Edit" come first.
+    await userEvent.tab();
     await userEvent.tab();
     await userEvent.tab();
   },

@@ -13,6 +13,8 @@ export type ResolvedInput = {
   /** `LIN-482` */
   readonly ref: string;
   readonly title: string;
+  /** Its page in the service. */
+  readonly url?: string;
 };
 
 /** Something a job can take as input, such as a ticket. */

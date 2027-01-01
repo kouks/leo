@@ -5,6 +5,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { startApi } from './apiFixture';
 
 const TEMPLATE = { name: 'implement-feature', title: 'Implement a feature' };
+const TICKET = {
+  type: 'linear.ticket',
+  ref: 'LIN-482',
+  title: 'CSV export',
+  url: 'https://linear.app/acme/issue/LIN-482',
+};
 
 let api: Awaited<ReturnType<typeof startApi>>;
 beforeEach(async () => {
@@ -39,7 +45,7 @@ describe('the list of jobs', () => {
         status: 'waiting',
         currentStep: 'your_review',
         name: 'CSV export',
-        source: 'LIN-482',
+        source: TICKET,
         template: TEMPLATE,
         round: 1,
         maxRounds: 3,
@@ -114,7 +120,7 @@ describe('one job', () => {
   it('has its inputs in the template’s order, and its own steps', async () => {
     const { inputs, steps, summary, spec } = await detail(await api.run({}));
     expect(inputs).toEqual([
-      { type: 'linear.ticket', ref: 'LIN-482', title: 'CSV export' },
+      TICKET,
       { type: 'github.repository', ref: 'acme/web', title: 'acme/web' },
     ]);
     expect(steps[0]).toEqual({ key: 'spec', name: 'Spec', type: 'agent' });

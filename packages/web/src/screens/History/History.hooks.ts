@@ -12,8 +12,8 @@ export const useHistory = () => {
       finished?.jobs.map((job) => ({
         id: job.id,
         name: job.name,
-        source: job.source ?? '',
-        template: job.template.title,
+        source: job.source,
+        template: { title: job.template.title, href: href('template', job.template.name) },
         ending: statusOf(job),
         rounds: job.round,
         finished: dayAndClock(job.updatedAt, now),

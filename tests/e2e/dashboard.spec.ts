@@ -32,6 +32,20 @@ test.describe('with jobs', () => {
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/jobs\/6$/);
   });
+
+  test('a row opens its job, and the ticket in it the ticket', async ({ ownersPage: page }) => {
+    // The tests stay off the internet, so this stands in for Linear.
+    await page.context().route('https://linear.app/**', (route) => route.fulfill({ body: 'Hi' }));
+    const row = page.getByRole('row').filter({ hasText: 'Password reset' });
+    const newTab = page.waitForEvent('popup');
+    await row.getByRole('link', { name: 'LIN-463' }).click();
+    await expect(await newTab).toHaveURL('https://linear.app/acme/issue/LIN-463');
+    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+
+    // Beside the links, the row itself is one to its job.
+    await row.click();
+    await expect(page).toHaveURL(/\/jobs\/7$/);
+  });
 });
 
 test('an empty Leo says that nothing waits, and shows the steps', async ({ ownersPage: page }) => {

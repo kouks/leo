@@ -1,4 +1,4 @@
-import type { Ask, JobSummary, StepSummary } from '@leo/core/api';
+import type { Ask, JobInput, JobSummary, StepSummary } from '@leo/core/api';
 import { must } from '@leo/core/assert';
 import type { Job, JobTemplate } from '@leo/core/job';
 
@@ -15,9 +15,17 @@ export const nameOf = ({ template }: Job, step: string): string =>
   template.steps[step]?.use.definition.name ?? step;
 
 /** What the job was given, in the order of its template's inputs. */
-export const inputsOf = ({ template, inputs }: Pick<Job, 'template' | 'inputs'>) =>
+export const inputsOf = ({
+  template,
+  inputs,
+}: Pick<Job, 'template' | 'inputs'>): readonly JobInput[] =>
   Object.entries(template.inputs).flatMap(([name, { type }]) =>
-    (inputs[name] ?? []).map(({ ref, title }) => ({ type, ref, title })),
+    (inputs[name] ?? []).map(({ ref, title, url }) => ({
+      type,
+      ref,
+      title,
+      ...(url !== undefined && { url }),
+    })),
   );
 
 /** The step a job would enter next, had it any rounds left. */
@@ -39,13 +47,13 @@ const askOf = (job: Job): Ask | null => {
 
 export const summaryOf = ({ job, startedAt, last }: Progress): JobSummary => {
   const { id, status, currentStep, template, rounds } = job;
-  const [source] = inputsOf(job);
+  const [source = null] = inputsOf(job);
   return {
     id,
     status,
     currentStep,
     name: source?.title ?? template.title,
-    source: source?.ref ?? null,
+    source,
     template: { name: template.name, title: template.title },
     round: Math.max(1, ...Object.values(rounds)),
     maxRounds: template.limits.max_rounds,

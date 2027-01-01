@@ -1,10 +1,11 @@
 import type { JobDetail } from '@leo/core/api';
 
+import { Pill } from '@/ui/Pill/Pill';
+
 import * as css from './JobFacts.css';
 
 export type JobFactsProps = {
-  /** The template's title. */
-  readonly template: string;
+  readonly template: { readonly title: string; readonly href: string };
   readonly started: string;
   readonly inputs: JobDetail['inputs'];
 };
@@ -15,7 +16,9 @@ export const JobFacts = ({ template, started, inputs }: JobFactsProps) => (
     <dl className={css.facts}>
       <div className={css.fact}>
         <dt className={css.name}>Template</dt>
-        <dd className={css.value}>{template}</dd>
+        <dd className={css.value}>
+          <Pill label={template.title} icon="templates" href={template.href} />
+        </dd>
       </div>
       <div className={css.fact}>
         <dt className={css.name}>Started</dt>
@@ -27,9 +30,16 @@ export const JobFacts = ({ template, started, inputs }: JobFactsProps) => (
         <h2 className={css.heading} id="inputs">
           Inputs
         </h2>
-        <ul>
-          {inputs.map(({ type, ref, title }) => (
-            <li key={`${type} ${ref}`}>{ref === title ? ref : `${ref} ${title}`}</li>
+        <ul className={css.list}>
+          {inputs.map(({ type, ref, title, url }) => (
+            <li key={`${type} ${ref}`} className={css.input}>
+              <Pill
+                label={title}
+                reference={ref === title ? undefined : ref}
+                integration={type.split('.')[0]}
+                href={url}
+              />
+            </li>
           ))}
         </ul>
       </section>

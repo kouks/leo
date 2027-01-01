@@ -1,3 +1,4 @@
+import type { ResolvedInput } from './integration';
 import type { Job, JobTemplate } from './job';
 import type { Step } from './step';
 
@@ -20,10 +21,16 @@ export type AskKind = 'question' | 'permission' | 'review' | 'plan';
 /** What a job wants from the owner: `ask` is the question in a line. */
 export type Ask = { readonly kind: AskKind; readonly ask: string };
 
+/** Something a job was given, such as a ticket. */
+export type JobInput = ResolvedInput & {
+  /** `github.repository` */
+  readonly type: string;
+};
+
 export type JobSummary = Pick<Job, 'id' | 'status' | 'currentStep'> & {
   readonly name: string;
-  /** Where the job came from: `LIN-482`. */
-  readonly source: string | null;
+  /** Where the job came from: the first of its inputs. */
+  readonly source: JobInput | null;
   readonly template: Pick<JobTemplate, 'name' | 'title'>;
   /** The most times the job has entered any one step. */
   readonly round: number;
@@ -62,12 +69,7 @@ export type JobDetail = {
   /** Newest first. */
   readonly activity: readonly Activity[];
   readonly spec: Spec | null;
-  readonly inputs: readonly {
-    /** `github.repository` */
-    readonly type: string;
-    readonly ref: string;
-    readonly title: string;
-  }[];
+  readonly inputs: readonly JobInput[];
 };
 
 /** Something happened to a job: what it is now, and what the event adds to its screen. */
