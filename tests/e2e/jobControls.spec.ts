@@ -19,6 +19,8 @@ test('an agent is told something, interrupted and resumed', async ({ ownersPage:
   await expect(runOf(page, 'Spec Working').run).toContainText('You: Skip archived rows');
   await expect(box(page)).toHaveValue('');
   await expect(box(page)).toBeFocused();
+  // The frame around it shows the focus already.
+  await expect(box(page)).toHaveCSS('outline-style', 'none');
   await expect(status(page, 'Working')).toBeVisible();
 
   await button(page, 'Interrupt').focus();

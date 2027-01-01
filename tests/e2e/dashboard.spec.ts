@@ -34,6 +34,18 @@ test.describe('with jobs', () => {
     await expect(page).toHaveURL(/\/jobs\/6$/);
   });
 
+  test('the ring shows where the keyboard is', async ({ ownersPage: page }) => {
+    const link = page.getByRole('link', { name: 'History' });
+    for (let count = 0; count < 2; count += 1) await page.keyboard.press('Tab');
+    await expect(link).toBeFocused();
+    await expect(link).toHaveCSS('outline-style', 'solid');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
+    // The screen has the focus, which needs no ring: nobody tabbed to it.
+    const screen = page.locator(':focus').filter({ has: page.getByRole('table') });
+    await expect(screen).toHaveCSS('outline-style', 'none');
+  });
+
   test('a row opens its job, and the ticket in it the ticket', async ({ ownersPage: page }) => {
     // The tests stay off the internet, so this stands in for Linear.
     await page.context().route('https://linear.app/**', (route) => route.fulfill({ body: 'Hi' }));
