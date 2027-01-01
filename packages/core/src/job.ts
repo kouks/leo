@@ -29,7 +29,9 @@ export type Job = {
   readonly reason: string | null;
   /** What the job waits for the owner to answer. */
   readonly ask: Ask | null;
-  /** What the owner has answered since the current step started, or since it ended if it has. */
+  /** What the owner answered that the step has not heard yet. Once its session speaks, it has. */
+  readonly answer: Answered | null;
+  /** All that the owner has answered since the current step started, or since it ended if it has. */
   readonly answers: readonly Answered[];
   /** The step the job is in, as a key of `template.steps`. Null until the first one starts. */
   readonly currentStep: string | null;

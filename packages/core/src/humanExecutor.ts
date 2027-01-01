@@ -21,7 +21,7 @@ const choicesOf = (template: JobTemplate, key: string, outcomes: readonly string
 export const humanExecutor: StepExecutor = {
   async *run({ job, step: { definition } }) {
     const key = must(job.currentStep, 'A step runs in a job');
-    const answer = job.answers.at(-1)?.answer;
+    const answer = job.answer?.answer;
     if (answer !== undefined && 'choice' in answer) {
       const { choice: outcome, note } = answer;
       yield await Promise.resolve({

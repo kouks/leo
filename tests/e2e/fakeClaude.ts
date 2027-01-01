@@ -12,14 +12,23 @@ import { createInterface } from 'node:readline';
 type Permission = { readonly behavior: string; readonly interrupt?: boolean };
 type Answer = { readonly outcome: string; readonly summary: string };
 
-const inputs = process.argv.find((arg) => arg.startsWith('--add-dir='))?.split('=')[1] ?? '';
-const inInputs = (file: string) => path.join(inputs, file);
+const argument = (name: string) =>
+  process.argv.find((arg) => arg.startsWith(`${name}=`))?.slice(name.length + 1);
 
-/** Never ends the first time, when the task asks for that. */
+const inputs = argument('--add-dir') ?? '';
+const inInputs = (file: string) => path.join(inputs, file);
+const atHome = (file: string) => path.join(process.env['HOME'] ?? '', file);
+
+const resumed = argument('--resume');
+const session_id = resumed ?? randomUUID();
+/** Holds the task of the session, which it remembers when it is resumed. */
+const memory = atHome(`session-${session_id}`);
+
+/** Never ends, when the task asks for that, unless the session goes on after a break. */
 const takeLong = async (ticket: string) => {
-  const mark = path.join(process.env['HOME'] ?? '', 'started');
-  if (!ticket.includes('Take long') || existsSync(mark)) return;
-  writeFileSync(mark, String(process.pid));
+  if (!ticket.includes('Take long') || resumed !== undefined) return;
+  say({ type: 'assistant', session_id, message: { content: [{ type: 'text', text: 'Hm' }] } });
+  writeFileSync(atHome('started'), String(process.pid));
   setInterval(() => undefined, 1000);
   await new Promise(() => undefined);
 };
@@ -39,7 +48,7 @@ const waiting = new Map<string, (answer: Permission | undefined) => void>();
 /** Asks the owner when the task says so. Leo ends the turn then, so there is no answer yet. */
 const askFirst = async (ticket: string): Promise<boolean> => {
   if (!ticket.includes('Ask first')) return false;
-  writeFileSync(path.join(process.env['HOME'] ?? '', 'asked'), String(process.pid));
+  writeFileSync(atHome('asked'), String(process.pid));
   const { promise, resolve } = Promise.withResolvers<Permission | undefined>();
   waiting.set('ask', resolve);
   const options = [
@@ -64,7 +73,8 @@ const build = (task: string, round: number): Answer => {
   if (round > 1) need(task.includes('sum.js: no semicolon'), 'the output of the failed check');
   const end = round > 1 ? ';' : '';
   const input = { file_path: path.resolve('sum.js') };
-  say({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Edit', input }] } });
+  const content = [{ type: 'tool_use', name: 'Edit', input }];
+  say({ type: 'assistant', session_id, message: { content } });
   writeFileSync('sum.js', `export const sum = (a, b) => a + b${end}\n`);
   execFileSync('git', ['add', '--all']);
   execFileSync('git', ['commit', '--quiet', '--message', `Fix sum, round ${round}`]);
@@ -81,7 +91,8 @@ const work = async (task: string): Promise<Answer | null> => {
     const ticket = readFileSync(inInputs('ticket.md'), 'utf8');
     await takeLong(ticket);
     if (await askFirst(ticket)) return null;
-    writeFileSync(inInputs('SPEC.md'), `Make \`sum\` add.\n\n${ticket}`);
+    const start = resumed === undefined ? 'Make' : 'After a break, make';
+    writeFileSync(inInputs('SPEC.md'), `${start} \`sum\` add.\n\n${ticket}`);
     return { outcome: 'ok', summary: 'Wrote the spec' };
   }
   if (step === 'Build') return build(task, Number(round));
@@ -98,17 +109,21 @@ type Heard = {
   readonly message?: { readonly content: string };
 };
 
-const SESSION = { session_id: randomUUID() };
-
 /** Takes one turn of the session, and says how it went. */
-const take = async (task: string) => {
-  say({ type: 'system', subtype: 'init', ...SESSION });
+const take = async (message: string) => {
   const used = { inputTokens: 100, cacheCreationInputTokens: 800, outputTokens: 100 };
-  const result = { type: 'result', subtype: 'success', modelUsage: { fake: used }, ...SESSION };
+  const result = { type: 'result', subtype: 'success', modelUsage: { fake: used }, session_id };
+  const failed = { ...result, subtype: 'error_during_execution', is_error: true };
+  if (resumed === undefined) writeFileSync(memory, message);
+  else if (!existsSync(memory)) {
+    say({ ...failed, num_turns: 0, errors: ['No conversation found'] });
+    return;
+  }
+  say({ type: 'system', subtype: 'init', session_id });
   try {
-    const answer = await work(task);
+    const answer = await work(readFileSync(memory, 'utf8'));
     if (answer !== null) say({ ...result, is_error: false, structured_output: answer });
-    else say({ ...result, subtype: 'error_during_execution', is_error: true, errors: ['Cut'] });
+    else say({ ...failed, errors: ['Cut'] });
   } catch (error) {
     say({ ...result, is_error: true, result: (error as Error).message });
   }

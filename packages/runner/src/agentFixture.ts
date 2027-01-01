@@ -22,6 +22,10 @@ export const message = (fields: Readonly<Record<string, unknown>>): SDKMessage =
 
 export const INIT = message({ type: 'system', subtype: 'init', session_id: 'abc' });
 
+/** What an agent says, a block at a time. */
+export const says = (...content: readonly unknown[]) =>
+  message({ type: 'assistant', session_id: 'abc', message: { content } });
+
 const USAGE = {
   'claude-opus-5-6': {
     inputTokens: 10,

@@ -15,7 +15,7 @@ export type StepContext = {
 /** What a step says while it works. */
 export type StepReport =
   | { readonly type: 'output'; readonly text: string; readonly code?: string }
-  /** The Claude session an agent step runs in. */
+  /** The Claude session an agent step runs in, each time it speaks for the first time in a run. */
   | { readonly type: 'session'; readonly id: string }
   /** What a session has used so far, over all of its runs. */
   | { readonly type: 'usage'; readonly session: string; readonly tokens: number };
@@ -34,7 +34,7 @@ export type CheckResult = {
 /** A run is over at its first `ended` or `waiting`. */
 export type StepEvent =
   | StepReport
-  /** The step needs the owner. It is run again once they answer, with the answer in `job.answers`. */
+  /** The step needs the owner. It is run again once they answer, with what they said in `job.answer`. */
   | { readonly type: 'waiting'; readonly ask: Ask }
   | {
       readonly type: 'ended';

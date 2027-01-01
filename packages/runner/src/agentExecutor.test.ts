@@ -2,17 +2,18 @@ import { must } from '@leo/core/assert';
 import { describe, expect, it } from 'vitest';
 
 import { createAgentExecutor } from './agentExecutor';
-import { INIT, message, result, reviewContext, runAgent, WORKSPACE } from './agentFixture';
+import { INIT, message, result, reviewContext, runAgent, says, WORKSPACE } from './agentFixture';
 import { LEO_ENV } from './stepFixture';
 
 const DONE = result({ structured_output: { outcome: 'changes', summary: 'The export is empty' } });
 
 describe('an agent step', () => {
   it('reports what it does, and then its outcome once the session is over', async () => {
-    const content = [{ type: 'tool_use', name: 'Read', input: { file_path: '/jobs/1/work/a.ts' } }];
-    const read = message({ type: 'assistant', message: { content } });
+    const input = { file_path: '/jobs/1/work/a.ts' };
+    const read = says({ type: 'tool_use', name: 'Read', input });
     const { events } = await runAgent(await reviewContext(), [
       INIT,
+      read,
       read,
       DONE,
       message({ type: 'system', subtype: 'task_notification' }),
@@ -66,12 +67,12 @@ describe('an agent step', () => {
   });
 
   it('allows the commands of the step and edits in the workspace, and says so', async () => {
-    const { options, inputs } = await runAgent(await reviewContext(), [DONE]);
+    const { options } = await runAgent(await reviewContext(), [DONE]);
     expect(options).toMatchObject({
-      permissionMode: 'default',
+      permissionMode: 'acceptEdits',
       settingSources: [],
       tools: ['Bash', 'Read', 'Edit', 'Write', 'Grep', 'Glob', 'AskUserQuestion'],
-      allowedTools: ['Edit(/**)', `Edit(/${inputs}/**)`, 'Bash(git diff *)', 'Bash(rg *)'],
+      allowedTools: ['Bash(git diff *)', 'Bash(rg *)'],
     });
     expect(options.systemPrompt).toMatchObject({
       append: expect.stringContaining('commands that only read, `git diff`, `rg`. ') as string,
@@ -139,11 +140,13 @@ describe('an agent step fails', () => {
     await expect(runAgent(await reviewContext(), messages)).rejects.toThrow(error);
   });
 
-  it('and still says what it used', async () => {
+  it('and still says what it used, but not that its session spoke', async () => {
     const context = await reviewContext();
     const failed = result({ is_error: true, result: '529 Overloaded' });
     const seen: unknown[] = [];
-    await expect(runAgent(context, [failed], (event) => seen.push(event))).rejects.toThrow('529');
+    await expect(runAgent(context, [INIT, failed], (event) => seen.push(event))).rejects.toThrow(
+      '529',
+    );
     expect(seen).toEqual([{ type: 'usage', session: 'abc', tokens: 603 }]);
   });
 

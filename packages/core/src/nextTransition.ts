@@ -21,7 +21,7 @@ const enter = (job: Job, step: string): JobEvent => {
     return { jobId: job.id, type: 'failed', reason: `Step "${step}" is not in the template` };
   }
   // Between two steps the owner is asked nothing but this, so an answer there is one more round.
-  const mayEnter = roundsOf(job, step) < limits.max_rounds || job.answers.length > 0;
+  const mayEnter = roundsOf(job, step) < limits.max_rounds || job.answer !== null;
   return mayEnter
     ? { jobId: job.id, type: 'step_started', step }
     : { jobId: job.id, type: 'waiting', step, reason: 'round_limit', ask: roundsAsk(job, step) };

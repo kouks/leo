@@ -133,7 +133,7 @@ interface StepExecutor {
 - The inbox is read from the log: a job asks one thing at a time, so an open item is the last event of a job that waits. An answer that does not fit its item, or comes second, changes nothing.
 - A human step asks its prompt with a button per outcome. An outcome that sends the job back needs a note, which the next step gets.
 - A scheduler caps how many agent steps run at once (default 3). Extra jobs queue.
-- Stopping Leo ends the steps that run and records nothing more. At the next start, each job runs its current step again, in the same clone.
+- Stopping Leo ends the steps that run and records nothing more. At the next start, each job runs its current step again, in the same clone. An agent step goes on with its session.
 - Stopping a job ends its step and the job for good, wherever it is: in a step, in the queue or waiting for the owner.
 - A step that takes longer than `step_timeout_min` is ended, and its job fails with the reason `timeout`. Only time at work counts, read from the log, so a restart does not start it over. Waiting for the owner or for a slot does not count, nor does the time Leo was off.
 - Hitting the plan's usage limit pauses jobs; it is not a failure. Resume when the limit resets.
@@ -144,9 +144,12 @@ interface StepExecutor {
 Use the Agent SDK's `query()` with streaming input, one session per step.
 
 - `settingSources: []` so a repository cannot inject hooks or settings. Loosen later if wanted.
-- `canUseTool` is the bridge to the inbox. With `permissionMode: 'default'` it receives whatever Claude Code would ask about, and Claude's clarifying questions (`AskUserQuestion`, which has to be in `tools`). Leo refuses the call with `interrupt: true`, which ends the turn at once, and the step waits. Once the owner has answered, the session goes on with `resume` and a message that says what they answered. If they allowed a call, the agent makes it again, and `canUseTool` lets exactly that command or input through, once.
-- Claude Code decides what needs asking: an entry in `access.commands` allows the commands that start with it (`git diff` allows `git diff main`, not `git -C <path> diff`), and commands that only read are free. It takes a compound command apart, and asks unless every part is allowed. Leo matches no commands itself. Edits stay inside the workspace and out of its `.git`.
-- An agent asks one question at a time: a call with several is refused, and says so.
+- `canUseTool` is the bridge to the inbox. With `permissionMode: 'acceptEdits'` it receives whatever Claude Code would ask about, and Claude's clarifying questions (`AskUserQuestion`, which has to be in `tools`). Leo refuses the call with `interrupt: true`, which ends the turn at once, and the step waits. Once the owner has answered, the session goes on with `resume` and a message that says what they answered. If they allowed a call, the agent makes it again, and `canUseTool` lets exactly that command or input through, once.
+- Claude Code decides what needs asking: an entry in `access.commands` allows the commands that start with it (`git diff` allows `git diff main`, not `git -C <path> diff`), and commands that only read are free. It takes a compound command apart, and asks unless every part is allowed. Leo matches no commands itself. Edits, and commands such as `mkdir` and `rm`, are free inside the clone and the inputs folder. In `.git` and anywhere else they ask.
+- `resume` picks a session up wherever its process was ended, in the middle of a command too. Sessions stay on disk for 30 days, in the job's own `HOME`. Without one, Claude Code answers at once with an `error_during_execution` result that has no turns. The step then starts over in a new session, with everything the owner said in its first message, and the activity says so.
+- An allowed command must not run twice, so an answer counts as heard once the session speaks. If Leo stops between that and the command, the agent asks again.
+- The SDK can also keep a request open (`canUseTool` has no time limit) or put a call off with a `PreToolUse` hook that returns `defer`. Leo uses neither: an open request needs a live process, and the hook runs before Claude Code decides whether a call needs asking at all.
+- Some calls are not worth the owner's time. Leo turns them down and tells the agent why, and it goes on: a `cd` into the clone it is in already, a look outside the clone and the inputs folder, and more than one question in a call.
 - "Always allow" applies to the step: for the rest of the job, and saved to the step's `access.commands` as a new revision.
 - Messages sent while the agent works are read after its current tool calls finish. Offer `interrupt()` as a separate button.
 - Subagents cannot ask the owner questions, so each step is its own top-level session.
@@ -177,6 +180,7 @@ docker run -i --rm --user 1000:1000 --cap-drop ALL \
   -e CLAUDE_CODE_OAUTH_TOKEN  leo-agent  claude <args>
 ```
 
+- At its start, Leo removes the containers that the last one left, before any job goes on. Until there are containers, an agent outlives a Leo that is killed outright (`kill -9`, out of memory) until its turn is over, and works in the clone beside the one that goes on. Seen in a test run. Stopping Leo the usual way ends them.
 - `leo-agents` reaches only a proxy that allowlists Anthropic and package registries.
 - Never mount the Docker socket, `~/.ssh` or cloud credentials into an agent.
 - Script steps run in a separate container that has the clone but no Claude token.

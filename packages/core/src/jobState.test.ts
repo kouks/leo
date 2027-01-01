@@ -122,6 +122,7 @@ describe('jobState', () => {
       status: 'running',
       reason: null,
       ask: null,
+      answer: null,
       answers: [],
       currentStep: null,
       queued: false,
@@ -202,7 +203,11 @@ describe('jobState', () => {
   it('has what it asks until the owner answers', () => {
     const waiting = jobState(STATES['waiting in a step']);
     expect(waiting).toMatchObject({ ask: ASK, answers: [] });
-    expect(applyEvent(waiting, EVENTS.answered)).toMatchObject({ ask: null, answers: [ANSWERED] });
+    expect(applyEvent(waiting, EVENTS.answered)).toMatchObject({
+      ask: null,
+      answer: ANSWERED,
+      answers: [ANSWERED],
+    });
     expect(applyEvent(waiting, EVENTS.stopped).ask).toBeNull();
   });
 
@@ -211,6 +216,13 @@ describe('jobState', () => {
     const events = [...IN_STEP, begun, EVENTS['waiting: human'], EVENTS.answered];
     expect(jobState(events).session).toBe('abc');
     expect(jobState([...events, end('build', 'ok'), enter('checks')]).session).toBeNull();
+  });
+
+  it('has an answer until the step’s session has heard it', () => {
+    const spoke = on({ type: 'step_event', step: 'build', event: { type: 'session', id: 'abc' } });
+    const restarted = [...STATES['waiting in a step'], EVENTS.answered, EVENTS.step_restarted];
+    expect(jobState(restarted).answer).toEqual(ANSWERED);
+    expect(jobState([...restarted, spoke])).toMatchObject({ answer: null, answers: [ANSWERED] });
   });
 
   it('keeps every answer until the step is over', () => {
@@ -224,9 +236,9 @@ describe('jobState', () => {
 
   it('forgets the owner’s answer about a round once the round starts', () => {
     const granted = [...STATES['waiting for a round'], EVENTS.answered];
-    expect(jobState(granted).answers).toEqual([ANSWERED]);
+    expect(jobState(granted).answer).toEqual(ANSWERED);
     expect(jobState([...granted, enter('build')])).toMatchObject({
-      answers: [],
+      answer: null,
       rounds: { build: 3 },
     });
   });
