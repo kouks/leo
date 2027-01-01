@@ -1,6 +1,6 @@
 import type { FinishedJobs, JobMessage, JobSummary } from '@leo/core/api';
 import type { EventLog, LoggedEvent } from '@leo/core/eventLog';
-import type { JobStatus } from '@leo/core/job';
+import { isOver } from '@leo/core/jobState';
 
 import { messageOf, messagesOf } from './jobMessages';
 import { summaryOf } from './jobSummary';
@@ -19,8 +19,6 @@ export type JobBoard = {
   /** The messages for the events after `seq`, in order. */
   readonly since: (seq: number) => readonly JobMessage[];
 };
-
-const FINISHED: ReadonlySet<JobStatus> = new Set(['done', 'stopped', 'failed']);
 
 const PAGE = 50;
 
@@ -48,7 +46,7 @@ export const createJobBoard = (log: EventLog): JobBoard => {
   log.subscribe(follow);
 
   const list = (isFinished: boolean): Progress[] =>
-    [...jobs.values()].filter(({ job }) => FINISHED.has(job.status) === isFinished);
+    [...jobs.values()].filter(({ job }) => isOver(job) === isFinished);
   return {
     active: () => list(false).reverse().map(summaryOf),
     finished: (before) => {

@@ -18,9 +18,9 @@ export const TEMPLATE = loadTemplate(
 export const INPUTS = { ticket: [{ ref: 'LIN-482', title: 'CSV export' }] };
 
 /** A database with the built-in steps. Each engine made on it is a new run of Leo. */
-export const setup = () => {
+export const setup = (now = () => new Date(0)) => {
   const db = openDatabase(':memory:');
-  const log = createEventLog(db, () => new Date(0));
+  const log = createEventLog(db, now);
   const library = createStepLibrary(db);
   seedSteps(library, path.join(ROOT, 'steps'));
   return {

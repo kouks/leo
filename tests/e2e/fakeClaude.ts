@@ -17,7 +17,7 @@ const inInputs = (file: string) => path.join(inputs, file);
 const takeLong = async (ticket: string) => {
   const mark = path.join(process.env['HOME'] ?? '', 'started');
   if (!ticket.includes('Take long') || existsSync(mark)) return;
-  writeFileSync(mark, '');
+  writeFileSync(mark, String(process.pid));
   setInterval(() => undefined, 1000);
   await new Promise(() => undefined);
 };

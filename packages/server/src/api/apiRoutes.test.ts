@@ -38,6 +38,13 @@ it('lists each template with its steps in order', async () => {
   ]);
 });
 
+it('stops a job, and knows when there is none', async () => {
+  const id = await api.run({ spec: [null] });
+  expect((await api.post(`/api/jobs/${id}/stop`, {})).status).toBe(204);
+  expect((await api.post('/api/jobs/99/stop', {})).status).toBe(404);
+  expect(api.stopped).toEqual([id]);
+});
+
 describe('the list of jobs', () => {
   it('says where a job is, what it is about and what it needs', async () => {
     await api.run(FAKE_SCENARIOS.sensitive);
@@ -215,6 +222,14 @@ describe('one job', () => {
       'Build, round 2. From Checks: 1 of 212 tests failed',
       'Paused at the usage limit',
     ]);
+  });
+
+  it('names the step that took too long', async () => {
+    const id = await api.run({ spec: [null] });
+    api.log.append({ jobId: id, type: 'resumed' });
+    api.log.append({ jobId: id, type: 'step_restarted', step: 'spec' });
+    api.log.append({ jobId: id, type: 'failed', reason: 'timeout' });
+    expect((await lines(id)).slice(-2)).toEqual(['Resumed', 'Failed: Spec ran out of time']);
   });
 
   it('is a 404 in JSON when there is none', async () => {

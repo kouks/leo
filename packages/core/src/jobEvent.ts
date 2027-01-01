@@ -9,6 +9,8 @@ export type JobEvent = { readonly jobId: string } & (
   /** The step has to wait for one of the slots that agents share. */
   | { readonly type: 'step_queued'; readonly step: string }
   | { readonly type: 'slot_taken'; readonly step: string }
+  /** Leo was off while the step was under way, and runs it again. */
+  | { readonly type: 'step_restarted'; readonly step: string }
   | { readonly type: 'step_event'; readonly step: string; readonly event: StepReport }
   | {
       readonly type: 'step_ended';
@@ -23,6 +25,7 @@ export type JobEvent = { readonly jobId: string } & (
   /** Carries on after a wait or a pause. */
   | { readonly type: 'resumed' }
   | { readonly type: 'stopped' }
+  /** The reason is `timeout` when the step took longer than the template lets it. */
   | { readonly type: 'failed'; readonly reason: string }
   | { readonly type: 'done' }
 );

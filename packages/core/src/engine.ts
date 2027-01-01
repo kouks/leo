@@ -1,9 +1,9 @@
 import type { EventLog, LoggedEvent } from './eventLog';
 import type { Executors } from './executor';
 import type { Job, JobTemplate } from './job';
-import { applyEvent, jobState } from './jobState';
-import { type RecordEvent, runJob } from './runJob';
-import { createScheduler } from './scheduler';
+import { createJobRuns } from './jobRuns';
+import { isOver, jobState } from './jobState';
+import type { RecordEvent } from './runJob';
 import type { StepLibrary } from './stepLibrary';
 import type { Template } from './template';
 
@@ -20,6 +20,8 @@ export type Engine = {
   readonly startJob: (template: Template, inputs: Job['inputs']) => string;
   /** Carries on with every job in the log that was running when Leo stopped. */
   readonly resume: () => void;
+  /** Stops a job for good, and ends its step if one runs. Does nothing to a job that is over. */
+  readonly stop: (jobId: string) => void;
   /** The ids of the jobs that wait for an agent slot, first in line first. */
   readonly queue: () => readonly string[];
   /** Resolves once every job is over or halted. */
@@ -52,54 +54,41 @@ const inLine = (events: readonly LoggedEvent[]): readonly Job[] =>
     .sort((a, b) => IN_LINE[placeInLine(a.job)] - IN_LINE[placeInLine(b.job)] || a.last - b.last)
     .map(({ job }) => job);
 
-/** Writes events to the log until the signal aborts. */
-const recordTo =
-  (log: EventLog, signal: AbortSignal): RecordEvent =>
-  (job, event) => {
-    // A step that was cut short has not ended: it runs again once the job carries on.
-    signal.throwIfAborted();
-    // Checked first: an event that cannot happen would make the job's log unreadable.
-    const after = applyEvent(job, event);
-    log.append(event);
-    return after;
-  };
+/** A job as it is when Leo starts. A step that was under way is marked as run again. */
+const restarted = (job: Job, record: RecordEvent): Job => {
+  const { id: jobId, status, currentStep: step } = job;
+  return status === 'running' && step !== null && placeInLine(job) === 'running'
+    ? record(job, { jobId, type: 'step_restarted', step })
+    : job;
+};
 
 export const createEngine = (options: EngineOptions): Engine => {
-  const { log, steps, executors, agentSlots = 3 } = options;
-  const scheduler = createScheduler(agentSlots);
-  const moving = new Map<string, Promise<void>>();
-  const closing = new AbortController();
-  const { signal } = closing;
-
-  const record = recordTo(log, signal);
-  const move = (job: Job): void => {
-    const run = runJob(job, { executors, record, scheduler, signal })
-      .catch((error: unknown) => {
-        if (!signal.aborted) throw error;
-      })
-      .finally(() => moving.delete(job.id));
-    moving.set(job.id, run);
-  };
-  const idle = async (): Promise<void> => {
-    while (moving.size > 0) await Promise.all(moving.values());
-  };
+  const { log, steps } = options;
+  const runs = createJobRuns(options);
+  const { record } = runs;
 
   return {
     startJob: (template, inputs) => {
       const jobId = String(log.jobCount() + 1);
       const started = { type: 'started', template: snapshot(template, steps), inputs } as const;
-      move(record(undefined, structuredClone({ jobId, ...started })));
+      runs.start(record(undefined, structuredClone({ jobId, ...started })));
       return jobId;
     },
     resume: () => {
       // shortcut: reads the whole log. Keep a table of unfinished jobs once that slows the start.
-      for (const job of inLine(log.eventsSince(0))) if (!moving.has(job.id)) move(job);
+      for (const job of inLine(log.eventsSince(0))) {
+        if (!runs.has(job.id)) runs.start(restarted(job, record));
+      }
     },
-    queue: scheduler.queue,
-    idle,
-    close: () => {
-      closing.abort();
-      return idle();
+    stop: (jobId) => {
+      const job = jobState(log.eventsOf(jobId));
+      if (isOver(job)) return;
+      // First, so that its step has no more to say.
+      runs.abort(jobId);
+      record(job, { jobId, type: 'stopped' });
     },
+    queue: runs.queue,
+    idle: runs.idle,
+    close: runs.close,
   };
 };

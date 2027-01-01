@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { expect, type Page } from '@playwright/test';
@@ -64,13 +64,43 @@ test('a job takes a task to a reviewed commit', async ({ home, leo, ownersPage: 
   expect(git(toy, 'status', '--short')).toBe('');
 });
 
-test('a job carries on after Leo was stopped', async ({ home, leo, page }) => {
+/** Starts a job whose first agent never ends. Returns a way to tell whether it still runs. */
+const startLongJob = async (home: string) => {
   await runLeo(home, ['token'], 'sk-ant-oat01-fake\n');
   const started = await runLeo(home, prepare(home, '# Fix sum\n\nTake long.\n').command);
   expect(started).toMatchObject({ code: 0, complaints: '' });
-  const atWork = path.join(home, 'jobs', '1', 'home', 'started');
-  await expect.poll(() => existsSync(atWork), { timeout: 20_000 }).toBe(true);
+  const mark = path.join(home, 'jobs', '1', 'home', 'started');
+  await expect.poll(() => existsSync(mark), { timeout: 20_000 }).toBe(true);
+  const pid = Number(readFileSync(mark, 'utf8'));
+  return () => {
+    try {
+      return process.kill(pid, 0);
+    } catch {
+      return false;
+    }
+  };
+};
+
+test('a job that is stopped ends its agent', async ({ home, leo, ownersPage: page }) => {
+  const isAtWork = await startLongJob(home);
+  expect(isAtWork()).toBe(true);
+  await page.getByRole('link', { name: /Fix sum/ }).click();
+  await expect(status(page, 'Working')).toBeVisible();
+
+  // The button comes with the job controls.
+  const { origin } = new URL(leo.link);
+  const answer = await page.request.post(`${origin}/api/jobs/1/stop`, { headers: { origin } });
+  expect(answer.status()).toBe(204);
+  await expect(status(page, 'Stopped')).toBeVisible();
+  await expect.poll(isAtWork).toBe(false);
+  const activity = page.getByRole('tabpanel', { name: 'Activity' });
+  await expect(activity.getByRole('listitem').first()).toContainText('Stopped by you');
+});
+
+test('a job carries on after Leo was stopped', async ({ home, leo, page }) => {
+  const isAtWork = await startLongJob(home);
   await leo.stop();
+  expect(isAtWork()).toBe(false);
 
   const next = await serveLeo(home, ['--port', '0'], leoEnv);
   await page.goto(next.link);

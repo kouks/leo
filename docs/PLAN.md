@@ -131,6 +131,8 @@ interface StepExecutor {
 
 - A scheduler caps how many agent steps run at once (default 3). Extra jobs queue.
 - Stopping Leo ends the steps that run and records nothing more. At the next start, each job runs its current step again, in the same clone.
+- Stopping a job ends its step and the job for good, wherever it is: in a step, in the queue or waiting for the owner.
+- A step that takes longer than `step_timeout_min` is ended, and its job fails with the reason `timeout`. Only time at work counts, read from the log, so a restart does not start it over. Waiting for the owner or for a slot does not count, nor does the time Leo was off.
 - Hitting the plan's usage limit pauses jobs; it is not a failure. Resume when the limit resets.
 - Finished branches are fetched and turned into pull requests one at a time, because two green jobs can still conflict.
 

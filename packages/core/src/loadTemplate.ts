@@ -27,7 +27,8 @@ const TEMPLATE: z.ZodType<Template> = z.strictObject({
   ),
   limits: z.strictObject({
     max_rounds: z.int().positive(),
-    step_timeout_min: z.int().positive(),
+    // A week. A timer can't run for more than 24 days.
+    step_timeout_min: z.int().positive().max(10_080),
   }),
   steps: z
     .record(

@@ -67,6 +67,10 @@ const signIn = async (link: string) => {
   };
 };
 
+/** Says the diff is cut for one commit of one job alone. */
+const diffOf = (job: Job, commit: string): Promise<JobDiff> =>
+  Promise.resolve({ files: [], isCut: `${job.id} ${commit}` === '1 abc2' });
+
 /** An empty Leo that answers over HTTP, with a client that is signed in. */
 export const startApi = async () => {
   const leo = openLeo(':memory:');
@@ -78,9 +82,11 @@ export const startApi = async () => {
     jobs.push(job);
     return '1';
   };
-  const diffOf = (job: Job, commit: string): Promise<JobDiff> =>
-    Promise.resolve({ files: [], isCut: `${job.id} ${commit}` === '1 abc2' });
-  const routes = apiRoutes({ ...leo, startJob, diffOf });
+  const stopped: string[] = [];
+  const stopJob = (id: string) => {
+    stopped.push(id);
+  };
+  const routes = apiRoutes({ ...leo, startJob, stopJob, diffOf });
   const server = await startHttpServer({ port: 0, webDir: '', routes, complain });
   /** Runs a job until it is over or needs the owner. Returns its id. */
   const run = async (outcomes: FakeScript, { inputs = INPUTS, ...told }: RunOptions = {}) => {
@@ -97,6 +103,8 @@ export const startApi = async () => {
     link: server.link,
     /** The jobs it was asked to start. */
     jobs,
+    /** The jobs it was asked to stop. */
+    stopped,
     run,
     close: async () => {
       await server.close();
