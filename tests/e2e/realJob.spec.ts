@@ -180,6 +180,34 @@ test('a message that no agent has read survives a restart', async ({ home, leo, 
   await next.stop();
 });
 
+test('an interrupted job waits for its owner, over a restart too', async ({ home, leo, page }) => {
+  const isAtWork = await startLongJob(home);
+  await page.goto(leo.link);
+  const act = (link: string, action: string, data?: object) =>
+    poster(page, link)(`/api/jobs/1/${action}`, data).then((answer) => answer.status());
+  expect(await act(leo.link, 'interrupt')).toBe(204);
+  await page.getByRole('link', { name: /Fix sum/ }).click();
+  await expect(status(page, 'Paused')).toBeVisible();
+  const activity = page.getByRole('tabpanel', { name: 'Activity' });
+  await expect(activity.getByRole('listitem').first()).toContainText('Interrupted by you');
+  await expect.poll(isAtWork).toBe(false);
+  expect(await act(leo.link, 'pause')).toBe(409);
+  expect(await act(leo.link, 'message', { text: 'Floats are fine' })).toBe(204);
+  await leo.stop();
+
+  const next = await serveLeo(home, ['--port', '0'], leoEnv);
+  await page.goto(next.link);
+  await page.goto(new URL('/jobs/1', next.link).href);
+  await expect(status(page, 'Paused')).toBeVisible();
+  await expect(activity.getByRole('listitem').first()).toContainText('You: Floats are fine');
+  expect(await act(next.link, 'resume')).toBe(204);
+  await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('tab', { name: 'Spec' }).click();
+  const spec = 'After a break, make sum add. Also: Floats are fine.';
+  await expect(page.getByRole('tabpanel')).toContainText(spec);
+  await next.stop();
+});
+
 test('a job that asks waits for its owner, and its agent is gone', async ({ home, leo, page }) => {
   const isAtWork = await startJobWith(home, 'Ask first.', 'asked');
   await expect.poll(isAtWork).toBe(false);

@@ -10,7 +10,7 @@ import type { Workspace } from './workspace';
 
 /** For a session that was cut short at its work. */
 const CARRY_ON =
-  'Leo stopped while you were at work, and is back. See how far you came, and carry on with the step.';
+  'You were stopped while you were at work. See how far you came, and carry on with the step.';
 
 const unreadOf = ({ job }: Pick<StepContext, 'job'>): readonly string[] =>
   job.messages.filter(({ isRead }) => !isRead).map(({ text }) => text);

@@ -45,7 +45,7 @@ describe('close', () => {
     expect(leo.job('1')).toMatchObject({ status: 'running', currentStep: 'spec' });
 
     const next = leo.engine(fakeExecutors());
-    next.resume();
+    next.carryOn();
     await next.idle();
     expect([leo.path('1'), leo.path('2')]).toEqual([HAPPY, HAPPY]);
   });
@@ -57,7 +57,7 @@ describe('resume', () => {
     await vi.waitFor(() => expect(leo.job().currentStep).toBe('checks'));
 
     const next = leo.engine(fakeExecutors());
-    next.resume();
+    next.carryOn();
     await next.idle();
     expect(leo.path()).toEqual(HAPPY);
     expect(leo.job().rounds).toMatchObject({ checks: 1 });
@@ -76,7 +76,7 @@ describe('resume', () => {
       const leo = setup();
       for (const event of events.slice(0, stop)) leo.log.append(event);
       const next = leo.engine(fakeExecutors(script));
-      next.resume();
+      next.carryOn();
       await next.idle();
       expect(leo.path(), `stopped after event ${stop}`).toEqual(whole.path());
     }
@@ -85,7 +85,7 @@ describe('resume', () => {
   it('leaves a job alone that this engine is running', async () => {
     const { leo, engine, runs } = stuckInChecks();
     await vi.waitFor(() => expect(leo.job().currentStep).toBe('checks'));
-    engine.resume();
+    engine.carryOn();
     await new Promise((resolve) => setImmediate(resolve));
     expect(runs.mock.calls.flat()).toEqual(['spec', 'build', 'checks']);
   });
@@ -98,7 +98,7 @@ describe('resume', () => {
     const items = first.inbox();
 
     const next = leo.engine(fakeExecutors({ your_review: [null] }));
-    next.resume();
+    next.carryOn();
     await next.idle();
     expect(leo.job()).toMatchObject({ status: 'waiting', currentStep: 'your_review' });
     expect(next.inbox()).toEqual(items);
@@ -117,7 +117,7 @@ describe('resume', () => {
     leo.log.append({ jobId: '1', type: 'answered', answer: { choice: 'approve' } });
 
     const next = leo.engine(fakeExecutors(script));
-    next.resume();
+    next.carryOn();
     await next.idle();
     expect(leo.path().slice(-4)).toEqual(['your_review', 'open_pr', 'watch_ci', 'done']);
   });
@@ -128,7 +128,7 @@ describe('resume', () => {
     engine.startJob(TEMPLATE, INPUTS);
     await engine.idle();
     const events = leo.log.eventsSince(0);
-    engine.resume();
+    engine.carryOn();
     await engine.idle();
     expect(leo.log.eventsSince(0)).toEqual(events);
   });

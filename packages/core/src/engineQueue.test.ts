@@ -144,7 +144,7 @@ describe('after a restart', () => {
 
     const again = gated();
     const next = leo.engine(again.executors, { agentSlots: 2 });
-    next.resume();
+    next.carryOn();
     await settle();
     expect(again.running()).toEqual(['2 spec', '3 spec']);
     expect(next.queue()).toEqual(['4', '1']);
@@ -164,7 +164,7 @@ describe('after a restart', () => {
     const { leo } = await startJobs(2, { agentSlots: 1 });
     const again = gated();
     const next = leo.engine(again.executors, { agentSlots: 2 });
-    next.resume();
+    next.carryOn();
     await settle();
     expect(again.running()).toEqual(['1 spec', '2 spec']);
     expect(leo.job('2').queued).toBe(false);

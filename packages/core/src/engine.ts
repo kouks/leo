@@ -22,7 +22,7 @@ export type Engine = OwnerActions & {
   /** Starts a job and returns its id. The job runs on in the background. */
   readonly startJob: (template: Template, inputs: Job['inputs']) => string;
   /** Carries on with every job in the log that was running when Leo stopped. */
-  readonly resume: () => void;
+  readonly carryOn: () => void;
   /** What waits for the owner, oldest first. */
   readonly inbox: () => readonly InboxItem[];
   /** The ids of the jobs that wait for an agent slot, first in line first. */
@@ -78,7 +78,7 @@ export const createEngine = (options: EngineOptions): Engine => {
       runs.start(jobId);
       return jobId;
     },
-    resume: () => {
+    carryOn: () => {
       // shortcut: reads the whole log. Keep a table of unfinished jobs once that slows the start.
       for (const job of inLine(log.eventsSince(0))) {
         if (runs.has(job.id)) continue;

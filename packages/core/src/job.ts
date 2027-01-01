@@ -9,7 +9,8 @@ export type JobStatus = 'running' | 'waiting' | 'paused' | 'done' | 'failed' | '
 /** `human`: the step needs the owner's answer. `round_limit`: the next step has no rounds left. */
 export type WaitReason = 'human' | 'round_limit';
 
-export type PauseReason = 'owner' | 'usage_limit';
+/** The owner pauses a job, or interrupts its agent, and it stays so until they say. */
+export type PauseReason = 'owner' | 'interrupt' | 'usage_limit';
 
 /** A copy of the template with every step tag resolved, so later edits don't reach the job. */
 export type JobTemplate = Omit<Template, 'steps'> & {

@@ -17,7 +17,7 @@ export const run = async (args: RunArgs, { print }: Output): Promise<number> => 
     if (line !== null) print(line);
   });
   const engine = createEngine({ log, steps, executors: fakeExecutors(FAKE_SCENARIOS[scenario]) });
-  engine.resume();
+  engine.carryOn();
   // The fake steps read no inputs, so the job starts without any.
   engine.startJob(readTemplate(template), {});
   await engine.idle();

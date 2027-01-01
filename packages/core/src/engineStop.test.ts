@@ -57,7 +57,7 @@ describe('stop', () => {
 
     const events = leo.log.eventsSince(0);
     engine.stop('1');
-    engine.resume();
+    engine.carryOn();
     await minutes(60);
     expect(leo.log.eventsSince(0)).toEqual(events);
   });
@@ -177,7 +177,7 @@ describe('the time limit of a step', () => {
     /** Runs Leo for a while, and turns it off for ten hours. */
     const runFor = async (length: number) => {
       const engine = leo.engine(endless().executors);
-      engine.resume();
+      engine.carryOn();
       await minutes(length);
       await engine.close();
       await minutes(600);

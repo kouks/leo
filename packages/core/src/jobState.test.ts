@@ -62,7 +62,7 @@ const LEGAL: Readonly<Record<keyof typeof STATES, Partial<Record<keyof typeof EV
   },
   'waiting in a step': { answered: 'running', stopped: 'stopped' },
   'waiting for a round': { answered: 'running', stopped: 'stopped' },
-  paused: { resumed: 'running', stopped: 'stopped' },
+  paused: { message: 'paused', resumed: 'running', stopped: 'stopped' },
   stopped: {},
   failed: {},
   done: {},
