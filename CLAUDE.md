@@ -4,7 +4,7 @@ A personal tool that runs software development loops with Claude Code agents and
 
 `docs/PLAN.md` is the brief: the domain model, the engine, isolation, the screens and the milestones. Read the parts your task touches before starting. This file has the conventions every task needs. When a convention changes, update the nearest `CLAUDE.md` in the same commit.
 
-**State:** milestones 1 and 2 of the plan are done: `packages/core` runs a template with fake steps, `pnpm leo run` shows it, and `pnpm leo serve` serves the web UI with the Dashboard, Job and History screens, which only read. `--fake` fills it with made-up jobs. Milestone 3 is under way: `packages/runner` runs agent steps, but the server does not use it yet, so a job in a real database fails at its next step. The integrations are shells.
+**State:** milestones 1 and 2 of the plan are done: `packages/core` runs a template with fake steps, `pnpm leo run` shows it, and `pnpm leo serve` serves the web UI with the Dashboard, Job and History screens, which only read. `--fake` fills it with made-up jobs. Milestone 3 is under way: `packages/runner` runs agent and script steps, but the server does not use it yet, so a job in a real database fails at its next step. The integrations are shells.
 
 ## Where the rest is
 

@@ -1,14 +1,13 @@
 import { invariant } from '@leo/core/assert';
 
-/** What an agent gets of Leo's own environment. Anything else may be a secret of the owner's. */
-const PASSED_ON = ['PATH', 'LANG'];
+import { stepEnv } from './stepEnv';
 
 export type AgentEnvOptions = {
   /** Leo's own environment. */
   readonly env: NodeJS.ProcessEnv;
   /** What `claude setup-token` printed. */
   readonly token: string;
-  /** The agent's home folder, so it does not use the owner's settings and logins. */
+  /** The agent's home folder. */
   readonly home: string;
 };
 
@@ -21,16 +20,9 @@ export const refuseApiKey = (env: NodeJS.ProcessEnv): void => {
 };
 
 /** An agent's whole environment: the SDK adds nothing of Leo's to it. */
-export const agentEnv = ({ env, token, home }: AgentEnvOptions): Record<string, string> => {
-  const passedOn = PASSED_ON.flatMap((name) => {
-    const value = env[name];
-    return value === undefined ? [] : [[name, value] as const];
-  });
-  return {
-    ...Object.fromEntries(passedOn),
-    HOME: home,
-    CLAUDE_CODE_OAUTH_TOKEN: token,
-    CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
-    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
-  };
-};
+export const agentEnv = ({ env, token, home }: AgentEnvOptions): Record<string, string> => ({
+  ...stepEnv(env, home),
+  CLAUDE_CODE_OAUTH_TOKEN: token,
+  CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
+  CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+});

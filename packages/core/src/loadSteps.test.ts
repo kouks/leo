@@ -25,7 +25,7 @@ id: checks
 name: Checks
 type: script
 outcomes: [pass, fail]
-command: npm test
+commands: [{ name: Tests, run: npm test }]
 exitCodes: { 0: pass, 3: fail }
 `;
 
@@ -96,7 +96,7 @@ describe('loadStep', () => {
       name: 'Checks',
       type: 'script',
       outcomes: ['pass', 'fail'],
-      command: 'npm test',
+      commands: [{ name: 'Tests', run: 'npm test' }],
     };
     expect(loadStep(SCRIPT)).toEqual({ ...step, exitCodes: { 0: 'pass', 3: 'fail' } });
     expect(loadStep(change(SCRIPT, 'exitCodes: { 0: pass, 3: fail }', ''))).toStrictEqual(step);
@@ -159,7 +159,9 @@ describe('loadStep', () => {
       'at access.integrations.github',
     ],
     ['an unknown access key', change(AGENT, 'commands:', 'comands:'), '"comands"'],
-    ['no command', change(SCRIPT, 'command: npm test', ''), 'at command'],
+    ['no commands', change(SCRIPT, '{ name: Tests, run: npm test }', ''), 'at commands'],
+    ['a command without a name', change(SCRIPT, 'name: Tests, ', ''), 'at commands[0].name'],
+    ['two commands of one name', change(SCRIPT, '}]', '}, { name: Tests, run: ls }]'), 'Duplicate'],
     ['an exit code that is no number', change(SCRIPT, '3:', 'three:'), 'at exitCodes.three'],
     ['an exit code with no such outcome', change(SCRIPT, '3: fail', '3: flop'), 'at exitCodes'],
     ['a switch that is no boolean', change(GATE, 'false', 'no'), 'at rules.migrations.enabled'],
@@ -212,9 +214,9 @@ describe('loadSteps', () => {
   it('names the file and the field of a mistake', () => {
     const folder = folderWith({
       'build.yaml': AGENT,
-      'checks.yaml': change(SCRIPT, 'command:', 'comand:'),
+      'checks.yaml': change(SCRIPT, 'commands:', 'comands:'),
     });
-    expect(() => loadSteps(folder)).toThrow(/checks\.yaml: [^]*"comand"[^]*at command/);
+    expect(() => loadSteps(folder)).toThrow(/checks\.yaml: [^]*"comands"[^]*at commands/);
   });
 
   it('refuses a step whose id is not its file name', () => {

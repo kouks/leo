@@ -2,7 +2,8 @@ import { must } from '@leo/core/assert';
 import { describe, expect, it } from 'vitest';
 
 import { createAgentExecutor } from './agentExecutor';
-import { INIT, LEO_ENV, message, result, reviewContext, runAgent, WORKSPACE } from './agentFixture';
+import { INIT, message, result, reviewContext, runAgent, WORKSPACE } from './agentFixture';
+import { LEO_ENV } from './stepFixture';
 
 const DONE = result({ structured_output: { outcome: 'changes', summary: 'The export is empty' } });
 
@@ -59,7 +60,7 @@ describe('an agent step', () => {
   it("keeps the owner's environment to itself", async () => {
     const { options } = await runAgent(await reviewContext(), [DONE]);
     expect(options.env).toEqual({
-      PATH: '/bin',
+      PATH: LEO_ENV.PATH,
       HOME: WORKSPACE.home,
       CLAUDE_CODE_OAUTH_TOKEN: 'claude-token',
       CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',

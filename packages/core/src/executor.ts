@@ -17,12 +17,29 @@ export type StepReport =
   /** The Claude session an agent step runs in. */
   | { readonly type: 'session'; readonly id: string };
 
+/** What became of one command of a script step. */
+export type CheckResult = {
+  /** The command's name: "Lint". */
+  readonly name: string;
+  /** 0 when it passed. */
+  readonly exitCode: number;
+  readonly durationMs: number;
+  /** The end of what it printed. */
+  readonly output: string;
+};
+
 /** A run is over at its first `ended` or `waiting`. */
 export type StepEvent =
   | StepReport
   /** The step needs the owner. It is run again once the job carries on. */
   | { readonly type: 'waiting' }
-  | { readonly type: 'ended'; readonly outcome: string; readonly note?: string };
+  | {
+      readonly type: 'ended';
+      readonly outcome: string;
+      readonly note?: string;
+      /** In the order of the step's commands. */
+      readonly checks?: readonly CheckResult[];
+    };
 
 /** Runs one type of step. After a restart it may be run again for a step it had begun. */
 export type StepExecutor = {

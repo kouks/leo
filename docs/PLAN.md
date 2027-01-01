@@ -57,13 +57,13 @@ Linear also hosts a read-only MCP endpoint (`https://mcp.linear.app/mcp/readonly
 
 The reusable block templates are made of. Steps live in their own library and have their own editor.
 
-| Type     | Does                                               | Configured by                         |
-| -------- | -------------------------------------------------- | ------------------------------------- |
-| `agent`  | Runs one Claude session                            | model, instructions, access, outcomes |
-| `script` | Runs a shell command in a container without tokens | command, outcome per exit code        |
-| `gate`   | Evaluates fixed rules in engine code               | rules, optional second-opinion agent  |
-| `action` | Calls one integration action                       | integration, action, parameters       |
-| `human`  | Waits for the owner                                | prompt, outcomes                      |
+| Type     | Does                                              | Configured by                         |
+| -------- | ------------------------------------------------- | ------------------------------------- |
+| `agent`  | Runs one Claude session                           | model, instructions, access, outcomes |
+| `script` | Runs shell commands in a container without tokens | named commands, outcome per exit code |
+| `gate`   | Evaluates fixed rules in engine code              | rules, optional second-opinion agent  |
+| `action` | Calls one integration action                      | integration, action, parameters       |
+| `human`  | Waits for the owner                               | prompt, outcomes                      |
 
 Agent step fields:
 
@@ -72,6 +72,13 @@ Agent step fields:
 - `access.mcpServers`: extra MCP servers. Prefer wrapping them in the engine; a server configured directly on an agent puts its token in the agent's container.
 - `access.commands`: allowed shell commands.
 - `outcomes`: the named results the step can end with, for example `ok`, `changes`. A question is not an outcome: it goes to the inbox while the step runs. Enforced with the SDK's structured output (`outputFormat` with a JSON schema).
+
+Script step fields:
+
+- `commands`: a list of `{ name, run }`. They run one after another, and a failure does not stop the ones after it, so a send-back carries every failure at once. Each is a row on the Checks tab.
+- `exitCodes`: the outcome for each exit code. Without it, 0 is `pass` and anything else is `fail`. The step's own code is the first that is not 0, and a code the table lacks fails the step.
+
+The step ends with a result per command: name, exit code, duration and the last 200 lines. What a command prints on the way is not kept, because every event stays in the log.
 
 **Tags.** Every saved edit of a step creates a new revision. Tags are named pointers to revisions. A template refers to a step as `name@tag`, and the tag defaults to `latest`, which always points at the newest revision. So by default every template picks up step edits automatically. `name@r7` pins a step to one revision.
 
@@ -191,7 +198,7 @@ Seven screens. Storybook (`packages/web`) is the source of truth for how things 
 | Job             | Step strip with the current step highlighted. Header: Pause or Resume, and Stop, which asks first. When the job waits for the owner, a panel on top asks and takes the answer. Tabs: activity, spec, diff, checks. Side: message box with Send and Interrupt, template, start, usage, inputs.              |
 | New job         | Template choice, a form generated from the template's inputs, base branch, max rounds, notes, "approve spec first", "draft PR". Side: the template's steps.                                                                                                                                                |
 | Template editor | Inputs and the loop as a graph (dashed edges are send-backs), or the same as YAML. Saving makes a new version (`v4`). Side: the selected step's outcome wiring, its revision (`latest`, `r7`), a link to edit the step, and the template's limits. A menu adds steps.                                      |
-| Steps           | Library list with type. Editor: name, type, model, instructions (system prompt or skill), access (integrations, MCP servers, commands), outcomes, where it is used.                                                                                                                                        |
+| Steps           | Library list with type. Editor: name, type, model, instructions (system prompt or skill), access (integrations, MCP servers, commands), a script's list of commands, outcomes, where it is used.                                                                                                           |
 | Integrations    | A row per integration: on/off switch, the inputs, tools and actions it provides, configure.                                                                                                                                                                                                                |
 | History         | Finished jobs (done, stopped, failed), newest first: job, source, template, how it ended, rounds, when. They leave the Dashboard as soon as they finish. Not in the design.                                                                                                                                |
 

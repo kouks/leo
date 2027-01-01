@@ -35,7 +35,10 @@ const SCRIPT = z
   .strictObject({
     ...BASE,
     type: z.literal('script'),
-    command: TEXT,
+    commands: z
+      .array(z.strictObject({ name: TEXT, run: TEXT }))
+      .min(1)
+      .refine((all) => new Set(all.map(({ name }) => name)).size === all.length, 'Duplicate name'),
     exitCodes: z.record(z.string().regex(/^\d+$/), TEXT).exactOptional(),
   })
   .refine(

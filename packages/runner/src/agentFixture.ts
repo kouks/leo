@@ -1,32 +1,16 @@
 import type { Options, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { must } from '@leo/core/assert';
-import { all, INPUTS, setup, TEMPLATE } from '@leo/core/engineFixture';
 import type { StepContext, StepEvent } from '@leo/core/executor';
 
 import { createAgentExecutor } from './agentExecutor';
+import { contextAt, LEO_ENV } from './stepFixture';
 
 /** What the agent executor's tests share. */
 
 export const WORKSPACE = { dir: '/jobs/1/work', home: '/jobs/1/home' };
-export const LEO_ENV = { PATH: '/bin', HOME: '/home/owner', GH_TOKEN: 'secret' };
 
-/** What a real job gives its first review: the built-in step and a note from the checks. */
-export const reviewContext = async (): Promise<StepContext> => {
-  const contexts: StepContext[] = [];
-  const engine = setup().engine(
-    all(async function* (context) {
-      contexts.push(context);
-      const outcome = must(context.step.definition.outcomes[0], 'No outcomes');
-      yield await Promise.resolve({ type: 'ended', outcome, note: 'All 12 tests pass' });
-    }),
-  );
-  engine.startJob(TEMPLATE, INPUTS);
-  await engine.idle();
-  return must(
-    contexts.find(({ step }) => step.id === 'review'),
-    'The job had no review',
-  );
-};
+/** The step that the agent's tests run. */
+export const reviewContext = () => contextAt('review');
 
 /** A message with only the fields Leo reads. */
 export const message = (fields: Readonly<Record<string, unknown>>): SDKMessage =>

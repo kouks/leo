@@ -26,11 +26,17 @@ export type AgentStep = StepBase & {
   readonly access: AgentAccess;
 };
 
-/** Runs a shell command. */
+/** One shell command, under the name the UI shows: "Lint". */
+export type ScriptCommand = { readonly name: string; readonly run: string };
+
+/** Runs shell commands, one after another. A failure does not stop the ones after it. */
 export type ScriptStep = StepBase & {
   readonly type: 'script';
-  readonly command: string;
-  /** The outcome for each exit code. Without it, 0 is `pass` and anything else is `fail`. */
+  readonly commands: readonly ScriptCommand[];
+  /**
+   * The outcome for each exit code. Without it, 0 is `pass` and anything else is `fail`. The step's
+   * own exit code is the first that is not 0.
+   */
   readonly exitCodes?: Readonly<Record<number, string>>;
 };
 
