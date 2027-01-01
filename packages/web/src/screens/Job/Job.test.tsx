@@ -114,7 +114,7 @@ it('shows the spec, and says what is not there yet', () => {
   open(detailOf({ spec: SPEC }));
   expect(choose('Spec')).toContain('Export the current table view as CSV.');
   const spec = within(screen.getByRole('tabpanel', { name: 'Spec' }));
-  expect(spec.getByRole('heading', { level: 2 }).textContent).toBe('Done when');
+  expect(spec.getByRole('heading', { level: 3 }).textContent).toBe('Done when');
   const [first, ...others] = spec.getAllByRole('listitem');
   expect(first?.textContent).toBe('toCsv(rows) streams large exports');
   expect(first?.querySelector('code')?.textContent).toBe('toCsv(rows)');

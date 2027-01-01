@@ -35,7 +35,7 @@ describe('the files', () => {
     expect(rows).toEqual([
       'src/auth/limiter.ts+3 −1',
       'logo.pngBinary',
-      'src/session.ts → src/auth/session.ts+0 −0',
+      'src/session.ts → src/auth/session.ts',
     ]);
     expect(picked()).toEqual(['src/auth/limiter.ts+3 −1']);
   });

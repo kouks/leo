@@ -5,7 +5,7 @@ import type { Activity, RunEnd } from '@leo/core/activity';
 type Said = readonly [text: string, code?: string];
 
 /** A run of a step, from its start. Without an end it is still at work. */
-type Tale = {
+export type Tale = {
   readonly run: readonly [step: string, round: number];
   readonly said?: readonly Said[];
   readonly end?: readonly [text: string, end: RunEnd];
@@ -13,11 +13,18 @@ type Tale = {
 
 const START = Date.parse('2026-01-05T12:31:00.000Z');
 
+/** What the owner says, as the server puts it. */
+const OWNER = 'You: ';
+
 const linesOf = ({ run: [step, round], said = [], end }: Tale) => {
   const run = { step, round };
   const words: readonly Said[] = [['Started'], ...said];
   return [
-    ...words.map(([text, code]) => ({ run, text, ...(code !== undefined && { code }) })),
+    ...words.map(([text, code]) => ({
+      ...{ run, text },
+      ...(code !== undefined && { code }),
+      ...(text.startsWith(OWNER) && { isFromOwner: true }),
+    })),
     ...(end === undefined ? [] : [{ run, text: end[0], end: end[1] }]),
   ];
 };

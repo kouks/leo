@@ -20,7 +20,7 @@ const open = (controls = CONTROLS.running, answer: () => Promise<string | null> 
   const control = vi.fn<Control>(answer);
   render(
     <LeoContext value={{ ...fixtureStore(), control }}>
-      <MessageBox jobId="14" controls={controls} />
+      <MessageBox jobId="14" controls={controls} to="Review" />
       <Toaster />
     </LeoContext>,
   );
@@ -28,7 +28,7 @@ const open = (controls = CONTROLS.running, answer: () => Promise<string | null> 
 };
 const accept = () => Promise.resolve(null);
 
-const box = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message the agent' });
+const box = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message Review' });
 const button = (name: string) => screen.getByRole('button', { name });
 const type = (value: string) => {
   fireEvent.change(box(), { target: { value } });

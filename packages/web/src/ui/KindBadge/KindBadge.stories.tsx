@@ -20,3 +20,5 @@ export const Gate: Story = { args: { type: 'gate' } };
 export const Action: Story = { args: { type: 'action' } };
 
 export const You: Story = { args: { type: 'human' } };
+
+export const Faint: Story = { args: { type: 'human', isFaint: true } };

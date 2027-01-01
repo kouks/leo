@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { detailOf, jobOf, messageOf, TEMPLATE } from './leoFixture';
 import { type Answers, stubLeo } from './leoServerFixture';
+import { EMPTY } from './leoState';
 import { createLeoStore } from './leoStore';
 
 const JOBS = [jobOf(), jobOf({ id: '12', name: 'Login rate limit', seq: 8 })];
@@ -54,13 +55,11 @@ describe('loading', () => {
     leo.open();
     await settle();
     expect(store.get()).toEqual({
+      ...EMPTY,
       connection: 'live',
       templates: [TEMPLATE],
       jobs: JOBS,
-      finished: null,
-      details: {},
       plan: PLAN,
-      diff: null,
     });
   });
 

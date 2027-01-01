@@ -4,8 +4,8 @@ export const TOKENS = {
     ground: '#FFFFFF',
     canvas: '#FAFBFA',
     shell: '#F1F4F1',
-    /** A link on the shell, under the pointer. */
-    shellHover: 'rgba(21, 25, 26, .05)',
+    /** What is under the pointer, on any ground. */
+    hover: 'rgba(21, 25, 26, .05)',
     fill: '#F1F4F1',
     ink: '#15191A',
     /** A filled ink control under the pointer. */
@@ -19,6 +19,8 @@ export const TOKENS = {
     ink3: '#66706B',
     line: '#E4E9E5',
     line2: '#C7CEC9',
+    /** From one step to the next. */
+    edge: '#8D9692',
     go: '#1D6A48',
     goSoft: '#E3F0E8',
     /** The ring that spreads from a pulsing dot. */
@@ -43,6 +45,8 @@ export const TOKENS = {
     /** What slides in its track: a switch's thumb. */
     thumb: '0 1px 2px rgba(21, 25, 26, .3)',
     card: '0 1px 2px rgba(21, 25, 26, .04)',
+    /** A card that is pointed out. */
+    lit: '0 6px 16px -6px rgba(21, 25, 26, .25)',
     /** What floats over the page: a menu, a toast. */
     lift: '0 12px 32px -12px rgba(21, 25, 26, .24), 0 2px 6px rgba(21, 25, 26, .06)',
   },

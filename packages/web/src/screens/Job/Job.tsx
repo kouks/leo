@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 import { ActivityList } from '@/jobs/ActivityList/ActivityList';
 import { CheckList } from '@/jobs/CheckList/CheckList';
@@ -21,6 +21,7 @@ import { type MetaPart, useJob } from './Job.hooks';
 export type JobProps = { readonly id: string };
 
 const none = (words: string) => <p className={css.none}>{words}</p>;
+const padded = (content: ReactNode) => <div className={css.padded}>{content}</div>;
 
 const metaPart = ({ text, href }: MetaPart, index: number) => (
   <Fragment key={text}>
@@ -34,13 +35,13 @@ const tabsOf = ({ runs, spec, summary, checks }: NonNullable<ReturnType<typeof u
   {
     id: 'spec',
     label: 'Spec',
-    content: spec === null ? none('Not written yet') : <SpecText spec={spec} />,
+    content: spec === null ? none('Not written yet') : padded(<SpecText spec={spec} />),
   },
   { id: 'diff', label: 'Diff', content: <JobChanges job={summary} /> },
   {
     id: 'checks',
     label: 'Checks',
-    content: checks.length === 0 ? none('Not run yet') : <CheckList checks={checks} />,
+    content: checks.length === 0 ? none('Not run yet') : padded(<CheckList checks={checks} />),
   },
 ];
 
@@ -65,7 +66,9 @@ export const Job = (props: JobProps) => {
           <Tabs label="Job" tabs={tabsOf(job)} />
         </div>
         <div className={css.side}>
-          <MessageBox {...steering} />
+          <div className={css.message}>
+            <MessageBox {...steering} to="the agent" />
+          </div>
           <JobFacts {...facts} />
         </div>
       </div>

@@ -3,12 +3,19 @@ import { useState } from 'react';
 import { partsOf } from '../activityParts';
 import type { ActivityListProps } from './ActivityList';
 
-export const useActivityList = ({ activity, opened, onOpenChange }: ActivityListProps) => {
+export const useActivityList = (props: ActivityListProps) => {
+  const { activity, opened, onOpenChange, ...shared } = props;
   const [seen] = useState(activity[0]?.seq ?? 0);
   return {
     seen,
+    /** What every run gets. */
+    shared,
     parts: partsOf(activity).map((part) => {
-      if (!('lines' in part)) return { id: part.seq, isNew: part.seq > seen, line: part };
+      if (!('lines' in part)) {
+        const { seq } = part;
+        const isUnread = shared.unread?.includes(seq) ?? false;
+        return { id: seq, isNew: seq > seen, line: part, isUnread };
+      }
       const { id, ending } = part;
       return {
         id,

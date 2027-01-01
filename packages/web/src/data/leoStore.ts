@@ -18,6 +18,8 @@ export type LeoStore = Pick<Cell<LeoState>, 'get' | 'subscribe'> & {
   readonly watchJob: (id: string) => () => void;
   /** Loads what a job changed. Ask again when the job has another commit. */
   readonly openDiff: (id: string) => void;
+  /** Loads what one run of a step changed, by the `seq` of the line that ended it. */
+  readonly openRunDiff: (jobId: string, seq: number) => void;
   /** Loads the newest finished jobs, once. They stay current from then on. */
   readonly openHistory: () => void;
   /** Loads the page after the last finished job there is. */
@@ -47,7 +49,7 @@ export const createLeoStore = (): LiveStore => {
     void load(get<PlanUsage | null>('/api/usage'), (plan) => ({ plan }));
     watched.reload();
     finished.reload();
-    void diff.reload();
+    diff.reload();
   };
 
   return {
@@ -55,6 +57,7 @@ export const createLeoStore = (): LiveStore => {
     subscribe: state.subscribe,
     watchJob: watched.watchJob,
     openDiff: diff.openDiff,
+    openRunDiff: diff.openRunDiff,
     openHistory: finished.openHistory,
     loadOlder: finished.loadOlder,
     answer: async (itemId, answer) => (await post(`/api/inbox/${itemId}/resolve`, answer)).error,

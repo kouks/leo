@@ -4,7 +4,7 @@ import { offBecause } from '../offBecause';
 import { useSteering } from '../useSteering';
 import type { MessageBoxProps } from './MessageBox';
 
-export const useMessageBox = ({ jobId, controls }: MessageBoxProps) => {
+export const useMessageBox = ({ jobId, controls, to }: MessageBoxProps) => {
   const steer = useSteering(jobId);
   const [value, setValue] = useState('');
   const text = value.trim();
@@ -22,8 +22,10 @@ export const useMessageBox = ({ jobId, controls }: MessageBoxProps) => {
     event.currentTarget.requestSubmit();
   };
   return {
+    label: `Message ${to}`,
     // An agent may be at work again by the time the message is written, unless the job is over.
-    field: { value, onChange: setValue, ...offBecause(controls.stop) },
+    field: { value, onChange: setValue, isDisabled: controls.stop !== null },
+    notes: offBecause(controls.stop),
     send: offBecause(problem),
     interrupt: { onPress: () => void steer('interrupt'), ...offBecause(controls.interrupt) },
     handleSubmit: (event: SubmitEvent) => void handleSubmit(event),

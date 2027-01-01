@@ -46,6 +46,16 @@ export const useJobDiff = (id: string, commit: string | null) => {
   return useLeo(({ diff }) => (diff?.jobId === id ? diff.changes : null));
 };
 
+/** What a run of a step changed, by the `seq` of the line that ended it. Null until it is loaded. */
+export const useRunDiff = (jobId: string, seq: number | null) => {
+  const { openRunDiff } = useStore();
+  const diff = useLeo(({ runDiffs }) => (seq === null ? null : (runDiffs[seq] ?? null)));
+  useEffect(() => {
+    if (seq !== null && diff === null) openRunDiff(jobId, seq);
+  }, [openRunDiff, jobId, seq, diff]);
+  return diff;
+};
+
 /** The finished jobs, newest first. Null until they are loaded. */
 export const useFinishedJobs = () => {
   const { openHistory, loadOlder } = useStore();

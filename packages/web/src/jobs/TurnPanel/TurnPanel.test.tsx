@@ -6,6 +6,7 @@ import type { InboxItem } from '@leo/core/ask';
 import type { ApiError } from '@/data/api';
 import { itemOf, PERMISSION, QUESTION } from '@/data/askFixture';
 import { fixtureStore } from '@/data/leoFixture';
+import { THEME_ASK, THEME_DIFF, THEME_WORK } from '@/data/themeFixture';
 import { LeoContext } from '@/data/useLeo';
 import { Toaster } from '@/ui/Toaster/Toaster';
 
@@ -88,6 +89,24 @@ describe('a question', () => {
     expect(question().textContent).toBe('Which format?');
     expect(field().value).toBe('');
   });
+});
+
+it('shows the work that the owner approves, above the answers', () => {
+  const store = fixtureStore({ diff: { jobId: '14', changes: THEME_DIFF } });
+  render(
+    <LeoContext value={store}>
+      <TurnPanel item={itemOf(THEME_ASK)} work={THEME_WORK} />
+    </LeoContext>,
+  );
+  const names = screen.getAllByRole('term').map(({ textContent }) => textContent);
+  expect(names).toEqual(['Spec', 'Changes', 'Checks']);
+  const [spec, , checks] = screen.getAllByRole('definition');
+  expect(spec?.textContent).toContain('a light, dark or system theme');
+  expect(checks?.textContent).toBe('212 tests, lint and types passed');
+  const isOpen = (name: RegExp) => screen.getByRole('button', { name }).ariaExpanded;
+  expect([isOpen(/session.ts/), isOpen(/package.json/)]).toEqual(['true', 'false']);
+  const approve = screen.getByRole('button', { name: 'Approve and open PR' });
+  expect(checks?.compareDocumentPosition(approve)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 });
 
 describe('an answer', () => {

@@ -5,7 +5,7 @@ import { StepRun, type StepRunProps } from '../StepRun/StepRun';
 import * as css from './ActivityList.css';
 import { useActivityList } from './ActivityList.hooks';
 
-export type ActivityListProps = Pick<StepRunProps, 'steps' | 'job'> & {
+export type ActivityListProps = Omit<StepRunProps, 'run' | 'seen' | 'isOpen' | 'onOpenChange'> & {
   /** Newest first. */
   readonly activity: readonly Activity[];
   /** Which runs the owner opened or shut, by id. The others are open until they end. */
@@ -15,21 +15,19 @@ export type ActivityListProps = Pick<StepRunProps, 'steps' | 'job'> & {
 
 /** What a job did: each run of a step, and between them what happened to the job itself. */
 export const ActivityList = (props: ActivityListProps) => {
-  const { parts, seen } = useActivityList(props);
-  const { steps, job } = props;
+  const { parts, seen, shared } = useActivityList(props);
   return (
     <ol className={css.root}>
       {parts.map((part) => (
         <li key={part.id} className={part.isNew ? css.newItem : css.item}>
           {part.run === undefined ? (
             <div className={css.line}>
-              <ActivityLine {...part.line} />
+              <ActivityLine {...part.line} isUnread={part.isUnread} />
             </div>
           ) : (
             <StepRun
+              {...shared}
               run={part.run}
-              steps={steps}
-              job={job}
               seen={seen}
               isOpen={part.isOpen}
               onOpenChange={part.handleOpenChange}

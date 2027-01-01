@@ -15,6 +15,11 @@ const base = style({
 
 const plain = style([base, { background: colour.fill, color: colour.ink2 }]);
 
+export const faint = style([
+  base,
+  { color: colour.ink3, boxShadow: `inset 0 0 0 1px ${colour.line}` },
+]);
+
 export const kinds = styleVariants({
   agent: [plain],
   script: [plain],

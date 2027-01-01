@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { userEvent } from 'storybook/test';
 
 import type { Activity } from '@leo/core/activity';
 
@@ -11,7 +12,10 @@ import {
   SPEC_RUN,
   WORKING_RUN,
 } from '@/data/activityFixture';
-import { jobOf, TEMPLATE } from '@/data/leoFixture';
+import { CONTROLS } from '@/data/controlsFixture';
+import { fixtureStore, jobOf, TEMPLATE } from '@/data/leoFixture';
+import { LOGIN, LOGIN_DIFFS, LOGIN_UNREAD } from '@/data/loginFixture';
+import { LeoContext } from '@/data/useLeo';
 
 import { partsOf, type Run } from '../activityParts';
 import { StepRun, type StepRunProps } from './StepRun';
@@ -23,9 +27,16 @@ const runOf = (activity: readonly Activity[]): Run => {
   return run;
 };
 
+/** The newest run of this step of the login job, which has all that it made. */
+const loginRunOf = (step: string): Run => runOf(LOGIN.filter(({ run }) => run?.step === step));
+
 const Demo = (props: StepRunProps) => {
   const [isOpen, setOpen] = useState(props.isOpen);
-  return <StepRun {...props} isOpen={isOpen} onOpenChange={setOpen} />;
+  return (
+    <LeoContext value={fixtureStore({ runDiffs: LOGIN_DIFFS })}>
+      <StepRun {...props} isOpen={isOpen} onOpenChange={setOpen} />
+    </LeoContext>
+  );
 };
 
 const meta = {
@@ -48,7 +59,34 @@ type Story = StoryObj<typeof meta>;
 
 export const Working: Story = { args: { run: runOf(activityOf([WORKING_RUN])), isOpen: true } };
 
+/** It takes a message, and has one that no agent has read yet. */
+export const WithMessage: Story = {
+  args: {
+    run: loginRunOf('review'),
+    controls: CONTROLS.running,
+    unread: LOGIN_UNREAD,
+    isOpen: true,
+  },
+};
+
 export const Done: Story = {};
+
+export const Spec: Story = { args: { run: loginRunOf('spec'), isOpen: true } };
+
+/** With one file open. */
+export const Changes: Story = {
+  args: { run: loginRunOf('build'), isOpen: true },
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole('button', { name: /limiter.ts/ }));
+  },
+};
+
+export const FailedChecks: Story = {
+  args: {
+    run: runOf(LOGIN.filter(({ run }) => run?.step === 'checks' && run.round === 1)),
+    isOpen: true,
+  },
+};
 
 /** A review that asks for changes. */
 export const SentBack: Story = { args: { run: runOf(activityOf([SENT_BACK_RUN])) } };

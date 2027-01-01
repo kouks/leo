@@ -10,6 +10,7 @@ export const root = style({
   padding: '8px 0',
   border: `1px solid ${colour.line}`,
   borderRadius: radius.control,
+  background: colour.ground,
 });
 
 export const reason = style({ ...type.meta, padding: '8px 0' });

@@ -13,14 +13,14 @@ const inline = (text: string) =>
 const block = (content: SpecBlock) => {
   switch (content.kind) {
     case 'heading':
-      return <h2 className={css.heading}>{inline(content.text)}</h2>;
+      return <h3 className={css.heading}>{inline(content.text)}</h3>;
     case 'text':
       return <p>{inline(content.text)}</p>;
     case 'code':
       return <pre className={css.code}>{content.text}</pre>;
     case 'points':
       return (
-        <ul>
+        <ul className={css.points}>
           {content.points.map((point, index) => (
             <li key={index} className={css.point}>
               {inline(point)}
@@ -31,7 +31,7 @@ const block = (content: SpecBlock) => {
   }
 };
 
-/** What a job sets out to build. */
+/** What a job sets out to build. Its headings stand under that of the part of the page it is in. */
 export const SpecText = ({ spec }: SpecTextProps) => (
   <div className={css.root}>
     {spec.map((content, index) => (

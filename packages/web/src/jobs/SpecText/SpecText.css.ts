@@ -6,12 +6,11 @@ import { theme } from '@/theme/Theme.css';
 export const root = style({
   display: 'flex',
   flexDirection: 'column',
-  gap: 14,
-  maxWidth: '70ch',
-  padding: '16px 24px',
+  gap: 8,
+  maxWidth: '68ch',
 });
 
-export const heading = style({ ...text.heading, marginTop: 6 });
+export const heading = style({ marginTop: 6, fontWeight: 500 });
 
 /** Long lines scroll in the box. */
 export const code = style({
@@ -23,8 +22,20 @@ export const code = style({
   background: theme.colour.fill,
 });
 
+export const points = style({ display: 'flex', flexDirection: 'column', gap: 2 });
+
 export const point = style({
-  padding: '10px 0',
+  position: 'relative',
+  paddingLeft: 14,
   overflowWrap: 'anywhere',
-  borderBottom: `1px solid ${theme.colour.line}`,
+  '::before': {
+    content: '',
+    position: 'absolute',
+    top: 8,
+    left: 0,
+    width: 4,
+    height: 4,
+    borderRadius: '50%',
+    background: 'currentColor',
+  },
 });

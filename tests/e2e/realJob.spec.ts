@@ -44,7 +44,7 @@ test('a job takes a task to a reviewed commit', async ({ home, leo, ownersPage: 
 
   await page.getByRole('tab', { name: 'Checks' }).click();
   const checks = page.getByRole('tabpanel', { name: 'Checks' }).getByRole('listitem');
-  await expect(checks).toHaveText(['Tests Passed', 'Lint Passed', 'Types Passed']);
+  await expect(checks).toHaveText(['Tests 1 passed', 'Lint Passed', 'Types Passed']);
 
   const mirrors = path.join(home, 'mirrors');
   const mirror = path.join(mirrors, readdirSync(mirrors)[0] ?? '');
