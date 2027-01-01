@@ -34,6 +34,15 @@ export const useJobDetail = (id: string) => {
   return useLeo(({ details }) => details[id] ?? null);
 };
 
+/** What a job changed up to its last commit. Null until it is loaded. */
+export const useJobDiff = (id: string, commit: string | null) => {
+  const { openDiff } = useStore();
+  useEffect(() => {
+    if (commit !== null) openDiff(id);
+  }, [openDiff, id, commit]);
+  return useLeo(({ diff }) => (diff?.jobId === id ? diff.changes : null));
+};
+
 /** The finished jobs, newest first. Null until they are loaded. */
 export const useFinishedJobs = () => {
   const { openHistory, loadOlder } = useStore();

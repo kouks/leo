@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { JobSummary } from '@leo/core/api';
 
+import { FAILED, LIMITER } from '@/data/changesFixture';
 import { detailOf, fixtureStore, jobOf, messageOf, SPEC } from '@/data/leoFixture';
-import { stubLeo } from '@/data/leoServerFixture';
+import { type Answers, stubLeo } from '@/data/leoServerFixture';
 import type { LeoState } from '@/data/leoState';
 import { createLeoStore, type LeoStore } from '@/data/leoStore';
 import { LeoContext } from '@/data/useLeo';
@@ -173,5 +174,41 @@ it('follows the job while it is open, and only new lines move in', async () => {
   expect(newest?.className).toContain('newLine');
   expect(second?.className).not.toContain('newLine');
   expect(choose('Spec')).toContain('Export the current table view as CSV.');
+  disconnect();
+});
+
+it('shows the changes and the checks, and the next ones as they come', async () => {
+  const diffOf = (path: string) => ({ files: [{ ...LIMITER, path }], isCut: false });
+  const answers: Answers = {
+    '/api/templates': [],
+    '/api/jobs': [],
+    '/api/jobs/14': detailOf({ summary: jobOf({ commit: 'one' }), checks: FAILED }),
+    '/api/jobs/14/diff': diffOf('one.ts'),
+  };
+  const leo = stubLeo(answers);
+  const store = createLeoStore();
+  inLeo(store);
+  const settle = () => act(() => vi.advanceTimersByTimeAsync(0));
+  const disconnect = store.connect();
+  act(leo.open);
+  await settle();
+  expect(choose('Checks')).toContain('1 of 212 failed');
+  choose('Diff');
+  await settle();
+  const files = () => screen.getByRole('list', { name: 'Changed files' }).textContent;
+  expect(files()).toContain('one.ts');
+
+  answers['/api/jobs/14/diff'] = diffOf('two.ts');
+  act(() => {
+    leo.send(messageOf({ commit: 'one', seq: 11 }));
+  });
+  await settle();
+  expect(files()).toContain('one.ts');
+  act(() => {
+    leo.send(messageOf({ commit: 'two', seq: 12 }, { checks: FAILED.slice(1) }));
+  });
+  await settle();
+  expect(files()).toContain('two.ts');
+  expect(choose('Checks')).toBe('Lint Passed');
   disconnect();
 });

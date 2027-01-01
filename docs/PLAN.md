@@ -161,7 +161,7 @@ Use the Agent SDK's `query()` with streaming input, one session per step.
 - The engine pulls results with `git fetch <clone> <branch>` into a mirror of its own, one per repository, after every step that can commit. The commit goes on the step's ended event. A test plants hooks, a file system monitor, an ssh command and a pack hook in a clone, and none of them run. Never run other git commands on a job's clone from the engine: lint lets one file of the server start processes, and every command in it runs on the mirror.
 - A clone is made with `--no-local`. A plain local clone copies every object of the mirror, those of other jobs included.
 - The spec on the Job screen is `SPEC.md` as the spec step left it, kept in the log. Leo reads a file that an agent wrote without following a link, and only up to a size.
-- What a job changed is read in the mirror, from the commit it started at to the last one fetched. Binary files and files over 100,000 characters of patch come without their lines, and the whole diff stops at a million characters and 1,000 files, and says so. Settings in the repository, such as `.gitattributes`, cannot hide a change.
+- What a job changed is read in the mirror, from the commit it started at to the last one fetched. Binary files and files over 100,000 characters of patch come without their lines, and the whole diff stops at a million characters and 1,000 files, and says so. Settings in the repository, such as `.gitattributes`, cannot hide a change. The web loads the diff when its tab is opened, and again when the job has another commit.
 - Git in the engine reads none of the owner's git settings. Agents commit as "Leo", and a clone cannot push.
 - Agents launch through the SDK's `spawnClaudeCodeProcess` option, which hands over `command`, `args`, `cwd`, `env` and an abort signal. Replace the command with `claude` inside the image and wrap it in `docker run -i`. All traffic with the agent goes over stdin and stdout, so the container needs no ports.
 
@@ -213,6 +213,8 @@ Seven screens. Storybook (`packages/web`) is the source of truth for how things 
 | Steps           | Library list with type. Editor: name, type, model, instructions (system prompt or skill), access (integrations, MCP servers, commands), a script's list of commands, outcomes, where it is used.                                                                                                           |
 | Integrations    | A row per integration: on/off switch, the inputs, tools and actions it provides, configure.                                                                                                                                                                                                                |
 | History         | Finished jobs (done, stopped, failed), newest first: job, source, template, how it ended, rounds, when. They leave the Dashboard as soon as they finish. Not in the design.                                                                                                                                |
+
+The Diff tab is a simple viewer of Leo's own: the changed files, and the lines of the one that is picked. It has no syntax highlighting, no side-by-side view and no comments, which GitHub has. On the Checks tab a failed check opens to the end of its output, and says how many tests failed if the output tells.
 
 The panel on the Job screen depends on what the job waits for:
 

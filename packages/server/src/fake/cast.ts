@@ -1,4 +1,6 @@
+import { must } from '@leo/core/assert';
 import type { FakeScript } from '@leo/core/fakeExecutors';
+import type { Job } from '@leo/core/job';
 import type { JobEvent } from '@leo/core/jobEvent';
 
 type WithoutId<Event> = Event extends JobEvent ? Omit<Event, 'jobId'> : never;
@@ -125,3 +127,11 @@ export const CAST: readonly FakeJob[] = [
     at: { step: 'spec', round: 1 },
   },
 ];
+
+export const castOf = ({ inputs }: Job): FakeJob => {
+  const ref = inputs['ticket']?.[0]?.ref;
+  return must(
+    CAST.find(({ source }) => source === ref),
+    `No fake job is about ${ref}`,
+  );
+};

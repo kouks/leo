@@ -1,6 +1,7 @@
 import type {
   FinishedJobs,
   JobDetail,
+  JobDiff,
   JobMessage,
   JobSummary,
   TemplateSummary,
@@ -20,6 +21,8 @@ export type LeoState = {
   readonly finished: FinishedJobs | null;
   /** The jobs on screen, by id. */
   readonly details: Readonly<Record<string, JobDetail | 'missing'>>;
+  /** What one job changed. Null until somebody looks at it. */
+  readonly diff: { readonly jobId: string; readonly changes: JobDiff | 'failed' } | null;
 };
 
 export const EMPTY: LeoState = {
@@ -28,6 +31,7 @@ export const EMPTY: LeoState = {
   jobs: null,
   finished: null,
   details: {},
+  diff: null,
 };
 
 const ACTIVE: ReadonlySet<JobStatus> = new Set(['running', 'waiting', 'paused']);
