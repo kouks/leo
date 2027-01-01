@@ -229,13 +229,23 @@ describe('jobState', () => {
     expect(jobState([...restarted, spoke])).toMatchObject({ answer: null, answers: [ANSWERED] });
   });
 
-  it('keeps every answer until the step is over', () => {
+  it('keeps every answer', () => {
     const more = [waits('build', 'human'), on({ type: 'answered', answer: { text: 'All' } })];
     const events = [...STATES['waiting in a step'], EVENTS.answered, ...more];
     const answers = [ANSWERED, { ask: ASK, answer: { text: 'All' } }];
     expect(jobState(events).answers).toEqual(answers);
     expect(jobState([...events, EVENTS.step_restarted]).answers).toEqual(answers);
-    expect(jobState([...events, end('build', 'ok')]).answers).toEqual([]);
+    const next = [end('build', 'ok'), enter('checks')];
+    expect(jobState([...events, ...next]).answers).toEqual(answers);
+  });
+
+  it('keeps what the owner allowed until the next step starts', () => {
+    const ask = { ...ASK, kind: 'permission' } as const;
+    const waiting = on({ type: 'waiting', step: 'build', reason: 'human', ask });
+    const events = [...IN_STEP, waiting, EVENTS.answered];
+    expect(jobState(events).answers).toEqual([{ ...ANSWERED, ask }]);
+    const next = [end('build', 'ok'), enter('checks')];
+    expect(jobState([...events, ...next]).answers).toEqual([]);
   });
 
   it('forgets the owner’s answer about a round once the round starts', () => {

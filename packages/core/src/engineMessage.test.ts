@@ -72,8 +72,8 @@ describe('a message', () => {
     engine.message('1', 'Enough');
     await engine.idle();
     expect(heard).toEqual(['Smaller', 'And faster', 'Enough']);
-    // The next agents have nothing left to read.
-    expect(told).toEqual([[], [], []]);
+    // The next agents know it from the start.
+    expect(told).toEqual([[], heard, heard]);
   });
 
   it('reaches only its own job', async () => {

@@ -97,3 +97,12 @@ export const answerIn = (message: string) => /^Their answer: (.+)$/m.exec(messag
 
 /** What the owner said of their own accord. */
 export const wishIn = (message: string) => /^The owner says:\n(.+)$/m.exec(message)?.[1];
+
+/** What the owner told the agent that wrote the spec has to get to the others too. */
+export const needOwnersWord = (task: string) => {
+  need(existsSync(inInputs('SPEC.md')), 'a spec');
+  const written = readFileSync(inInputs('SPEC.md'), 'utf8');
+  const wanted = (name: string) => new RegExp(`${name}: (.+?)\\.`).exec(written)?.[1];
+  need(wishIn(task) === wanted('Also'), 'what its owner said before');
+  need(answerIn(task) === wanted('It takes'), 'what its owner answered before');
+};

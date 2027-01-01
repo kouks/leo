@@ -41,7 +41,6 @@ export const messagesAfter = (
   event: JobEvent,
 ): readonly OwnerMessage[] => {
   if (event.type === 'message') return [...messages, { text: event.text, isRead: false }];
-  if (event.type === 'step_started') return messages.filter(({ isRead }) => !isRead);
   if (event.type !== 'step_event' || event.event.type !== 'read') return messages;
   const read = messages.filter(({ isRead }) => isRead).length + event.event.messages;
   return messages.map(({ text, isRead }, index) => ({ text, isRead: isRead || index < read }));

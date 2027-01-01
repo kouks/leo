@@ -8,9 +8,9 @@ const resultOf = ({ name, exitCode, output }: CheckResult): string =>
     ? `${name} passed when Leo ran it after the last change.`
     : `${name} ended with exit code ${exitCode}. The end of its output:\n<output>\n${output}\n</output>`;
 
-/** For an agent that takes over from another one in the same round. */
-const BEFORE =
-  'An agent was at this step before you, and its session is gone. The clone is as it left it. This is what the owner told it.';
+/** What the owner wants counts for every agent, and not just for the one that they told. */
+const OWNERS_WORD =
+  "The owner told this job's agents the following. It holds for you too, and goes before SPEC.md and what other agents wrote.";
 
 /** A message from the owner. Claude Code would take one that starts with `/` for a command. */
 export const ownersWords = (text: string): string => `The owner says:\n${text}`;
@@ -34,7 +34,7 @@ export const agentTask = (
     [`The inputs folder is ${inputs}. It has:`, ...files.map((file) => `- ${file}`)].join('\n'),
     ...(note === null ? [] : [`The step before says:\n${note}`]),
     ...job.checks.map(resultOf),
-    ...(before.length === 0 ? [] : [BEFORE, ...before]),
+    ...(before.length === 0 ? [] : [OWNERS_WORD, ...before]),
     ...said(false),
   ].join('\n\n');
 };

@@ -70,7 +70,7 @@ const fits = (job: Job, event: JobEvent): boolean => {
 
 export const roundsOf = (job: Job, step: string): number => job.rounds[step] ?? 0;
 
-const NOTHING_ASKED = { ask: null, answer: null, answers: [] };
+const NOTHING_ASKED = { ask: null, answer: null };
 
 const stepAfter = (job: Job, event: JobEvent): Partial<Job> => {
   if (event.type === 'step_ended') {
@@ -87,6 +87,7 @@ const stepAfter = (job: Job, event: JobEvent): Partial<Job> => {
     currentStep: step,
     outcome: null,
     ...NOTHING_ASKED,
+    answers: job.answers.filter(({ ask }) => ask.kind !== 'permission'),
     session: null,
     rounds: { ...job.rounds, [step]: roundsOf(job, step) + 1 },
   };
@@ -116,7 +117,7 @@ export const applyEvent = (job: Job | undefined, event: JobEvent): Job => {
     const { template, inputs } = event;
     const position = { currentStep: null, queued: false, session: null, outcome: null, rounds: {} };
     const handover = { note: null, checks: [], commit: null };
-    const halt = { reason: null, ...NOTHING_ASKED, messages: [], allowed: {} };
+    const halt = { reason: null, ...NOTHING_ASKED, answers: [], messages: [], allowed: {} };
     return { id, template, inputs, status: 'running', ...halt, ...position, ...handover };
   }
   invariant(

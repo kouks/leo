@@ -98,7 +98,7 @@ describe('a message from before', () => {
     expect(session.said).toEqual([
       expect.stringMatching(/^Do the step .*\n\nThe owner says:\nSmaller$/s),
     ]);
-    expect(session.said[0]).not.toContain('An agent was at this step before you');
+    expect(session.said[0]).not.toContain('It holds for you too');
   });
 
   it('is told again to the one that takes over, read or not', async () => {
@@ -109,7 +109,7 @@ describe('a message from before', () => {
       yield* resume === undefined ? [INIT, says(), done('Fine')] : [gone];
     });
     expect(session.said[1]).toMatch(
-      /This is what the owner told it\.\n\nThe owner says:\nUse tabs\n\nThe owner says:\nSmaller$/,
+      /It holds for you too, and goes before SPEC\.md .*\.\n\nThe owner says:\nUse tabs\n\nThe owner says:\nSmaller$/,
     );
   });
 });
