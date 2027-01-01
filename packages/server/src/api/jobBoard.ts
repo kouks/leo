@@ -14,6 +14,8 @@ export type JobBoard = {
   readonly finished: () => readonly JobSummary[];
   /** Calls back with a message for each event from now on, and returns the way to stop. */
   readonly subscribe: (listener: (message: JobMessage) => void) => () => void;
+  /** The `seq` of the last event so far. */
+  readonly lastSeq: () => number;
   /** The messages for the events after `seq`, in order. */
   readonly since: (seq: number) => readonly JobMessage[];
 };
@@ -29,10 +31,12 @@ const messagesSince = (log: EventLog, seq: number): readonly JobMessage[] =>
 export const createJobBoard = (log: EventLog): JobBoard => {
   const jobs = new Map<string, Progress>();
   const listeners = new Set<(message: JobMessage) => void>();
+  let lastSeq = 0;
   const follow = (event: LoggedEvent): void => {
     const before = jobs.get(event.jobId);
     const after = advance(before, event);
     jobs.set(event.jobId, after);
+    lastSeq = event.seq;
     if (listeners.size === 0) return;
     const message = messageOf(before, after, event);
     for (const listener of listeners) listener(message);
@@ -55,6 +59,7 @@ export const createJobBoard = (log: EventLog): JobBoard => {
         listeners.delete(listener);
       };
     },
+    lastSeq: () => lastSeq,
     since: (seq) => messagesSince(log, seq),
   };
 };

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { useConnection } from '@/data/useLeo';
 import { routeAt } from '@/routes';
 
 /** Goes to a page of Leo. The browser fires `popstate` only for back and forward. */
@@ -14,6 +15,7 @@ const focus = (screen: HTMLElement | null) => {
 };
 
 export const useApp = () => {
+  const connection = useConnection();
   const [{ path, isFirst }, setVisit] = useState({ path: location.pathname, isFirst: true });
 
   useEffect(() => {
@@ -26,5 +28,5 @@ export const useApp = () => {
     };
   }, []);
 
-  return { path, route: routeAt(path), isFirst, navigate, focus };
+  return { connection, path, route: routeAt(path), isFirst, navigate, focus };
 };

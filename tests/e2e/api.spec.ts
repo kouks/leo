@@ -42,7 +42,7 @@ test('jobs outlive the Leo that ran them', async ({ home, page }) => {
     let text = '';
     while (!text.includes('"status":"waiting"')) text += (await reader?.read())?.value ?? '';
     await reader?.cancel();
-    return [...text.matchAll(/^id: (\d+)$/gm)].map(([, id]) => Number(id));
+    return [...text.matchAll(/^id: (\d+)\ndata/gm)].map(([, id]) => Number(id));
   }, '1');
   expect(missed).toEqual(Array.from({ length: 30 }, (_, index) => index + 2));
   await leo.stop();

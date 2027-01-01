@@ -3,6 +3,7 @@ import { RouterProvider } from 'react-aria-components';
 import { Shell } from '@/layout/Shell/Shell';
 import type { Route } from '@/routes';
 import { Dashboard } from '@/screens/Dashboard/Dashboard';
+import { Expired } from '@/screens/Expired/Expired';
 import { NotFound } from '@/screens/NotFound/NotFound';
 
 import * as css from './App.css';
@@ -13,17 +14,17 @@ const screenOf = (route: Route | null) =>
 
 /** The screen for the address in the browser. */
 export const App = () => {
-  const { path, route, isFirst, navigate, focus } = useApp();
+  const { connection, path, route, isFirst, navigate, focus } = useApp();
   return (
     <RouterProvider navigate={navigate}>
-      <Shell current={route?.name ?? null}>
+      <Shell current={route?.name ?? null} isReconnecting={connection === 'lost'}>
         <div
           key={path}
           className={isFirst ? css.screen : css.entering}
           tabIndex={-1}
           ref={isFirst ? null : focus}
         >
-          {screenOf(route)}
+          {connection === 'expired' ? <Expired /> : screenOf(route)}
         </div>
       </Shell>
     </RouterProvider>

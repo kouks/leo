@@ -18,12 +18,13 @@ The React app in `packages/web`. The root `CLAUDE.md` has what every task needs,
   - Event props are `onX`; handlers are `handleX`. Booleans start with `is`, `has` or `can`.
   - Display helpers are pure functions in camelCase modules beside the component folders.
 
-- **Where they go:** `src/ui/` has the controls any screen may use, `src/jobs/` what shows a job, `src/layout/` the frame around a screen, and `src/screens/` one component per page. Storybook is the source of truth for how they look.
+- **Where they go:** `src/ui/` has the controls any screen may use, `src/jobs/` what shows a job, `src/layout/` the frame around a screen, and `src/screens/` one component per page. `src/data/` talks to the server and has no components. Storybook is the source of truth for how they look.
 - **`docs/design/` does not exist.** Tickets name artboards and `leo.css` classes there, from the owner's private canvas, which stays out of this public repository. Take the look from Storybook and a screen's contents from the ticket and the plan.
 - **Pages:** `src/routes.ts` has every path. Write addresses with `href('job', id)`, and use React Aria's `Link` or our `LinkButton`: `App` makes both change the page without a reload. A plain `<a>` reloads it. A new screen gets a line in `screenOf` (`App.tsx`) and its link in `Nav`.
 - **Shared pieces first.** Screens are built from shared components (a step chip, a step strip, an inbox item, a job row). Design each in Storybook before a screen uses it.
 - **Hooks orchestrate; they don't compute.** No React Compiler: don't add `useMemo`, `useCallback` or `memo` for performance; use them only for a stable identity, with a comment saying why.
 - **The web decides nothing about a job.** It sends commands to the server and draws what comes back.
+- **Data:** one store outside React loads everything once and then follows `/api/events`. A screen reads it in its own hook, through the hooks in `src/data/useLeo.ts`; nothing else calls `fetch`. Stories and tests put a `LeoContext` with a `fixtureStore({ … })` from `leoFixture.ts` around the component. `leoServerFixture.ts` stands in for the server where the store itself is tested.
 - **React Aria Components** for anything with behaviour. Style its states with its data attributes (`[data-pressed]`, `[data-focus-visible]`, `[data-hovered]`, `[data-disabled]`). Never pass `isInvalid={false}` (lint).
 - **Styling:** vanilla-extract. Raw colours (`#hex`, `rgb()`, `hsl()`) are banned outside `src/theme/` (lint). The theme holds:
   - `Theme.css.ts`: the tokens as CSS variables, named by role (`ink`, `wait`), never by hue. Their values are in `tokens.ts`.

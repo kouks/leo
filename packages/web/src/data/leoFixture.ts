@@ -1,0 +1,63 @@
+import type { JobDetail, JobMessage, JobSummary, TemplateSummary } from '@leo/core/api';
+
+import { EMPTY, type LeoState } from './leoState';
+import type { LeoStore } from './leoStore';
+
+/** What stories and tests share. */
+
+export const TEMPLATE: TemplateSummary = {
+  name: 'implement-feature',
+  title: 'Implement a feature',
+  steps: [
+    { key: 'spec', name: 'Spec', type: 'agent' },
+    { key: 'build', name: 'Build', type: 'agent' },
+    { key: 'checks', name: 'Checks', type: 'script' },
+    { key: 'review', name: 'Review', type: 'agent' },
+    { key: 'evaluate', name: 'Evaluate', type: 'gate' },
+    { key: 'your_review', name: 'Your review', type: 'human' },
+    { key: 'open_pr', name: 'Open PR', type: 'action' },
+    { key: 'watch_ci', name: 'Watch CI', type: 'script' },
+  ],
+};
+
+/** A job that is being built. */
+export const jobOf = (changes: Partial<JobSummary> = {}): JobSummary => ({
+  id: '14',
+  name: 'CSV export',
+  source: 'LIN-482',
+  template: { name: TEMPLATE.name, title: TEMPLATE.title },
+  status: 'running',
+  currentStep: 'build',
+  round: 1,
+  maxRounds: 3,
+  waitingOn: null,
+  startedAt: '2026-01-05T12:31:00.000Z',
+  updatedAt: '2026-01-05T12:38:00.000Z',
+  seq: 10,
+  ...changes,
+});
+
+export const detailOf = (changes: Partial<JobDetail> = {}): JobDetail => ({
+  summary: jobOf(),
+  steps: TEMPLATE.steps,
+  activity: [
+    { seq: 10, at: '2026-01-05T12:38:00.000Z', text: 'Edited', code: 'src/export/csv.ts' },
+    { seq: 9, at: '2026-01-05T12:36:00.000Z', text: 'Build, round 1' },
+    { seq: 8, at: '2026-01-05T12:36:00.000Z', text: 'Spec done' },
+  ],
+  spec: null,
+  inputs: [{ type: 'linear.ticket', ref: 'LIN-482', title: 'CSV export' }],
+  ...changes,
+});
+
+export const messageOf = (
+  job: Partial<JobSummary>,
+  news: Partial<Omit<JobMessage, 'type' | 'job'>> = {},
+): JobMessage => ({ type: 'job', job: jobOf(job), activity: null, spec: null, ...news });
+
+/** A store that never changes. */
+export const fixtureStore = (state: Partial<LeoState> = {}): LeoStore => {
+  const whole = { ...EMPTY, connection: 'live', ...state } as const;
+  const stop = () => undefined;
+  return { get: () => whole, subscribe: () => stop, watchJob: () => stop };
+};

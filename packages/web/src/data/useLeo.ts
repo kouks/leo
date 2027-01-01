@@ -1,0 +1,31 @@
+import { createContext, use, useEffect, useSyncExternalStore } from 'react';
+
+import { must } from '@leo/core/assert';
+
+import type { LeoState } from './leoState';
+import type { LeoStore } from './leoStore';
+
+export const LeoContext = createContext<LeoStore | null>(null);
+
+const useStore = () => must(use(LeoContext), 'There is no LeoContext around this component');
+
+/** Renders again when what it picks is another object, and for nothing else. */
+const useLeo = <T>(pick: (state: LeoState) => T): T => {
+  const { get, subscribe } = useStore();
+  return useSyncExternalStore(subscribe, () => pick(get()));
+};
+
+export const useConnection = () => useLeo(({ connection }) => connection);
+
+/** Null until they are loaded. */
+export const useTemplates = () => useLeo(({ templates }) => templates);
+
+/** The jobs that are not finished, newest first. Null until they are loaded. */
+export const useActiveJobs = () => useLeo(({ jobs }) => jobs);
+
+/** All about one job. Null until it is loaded. */
+export const useJob = (id: string) => {
+  const { watchJob } = useStore();
+  useEffect(() => watchJob(id), [watchJob, id]);
+  return useLeo(({ details }) => details[id] ?? null);
+};
