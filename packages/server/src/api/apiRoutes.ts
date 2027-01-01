@@ -1,5 +1,5 @@
 import type { JobDiff, NewJob, TemplateSummary } from '@leo/core/api';
-import type { EventLog, LoggedEvent } from '@leo/core/eventLog';
+import type { LoggedEvent } from '@leo/core/eventLog';
 import type { Job } from '@leo/core/job';
 import { jobState } from '@leo/core/jobState';
 import type { StepLibrary } from '@leo/core/stepLibrary';
@@ -10,6 +10,7 @@ import { readJson, Refusal } from '../http/request';
 import { readTemplate, templateNames } from '../leo';
 import { NEW_JOB } from '../work/newJob';
 import { streamEvents } from './eventStream';
+import { type InboxOptions, inboxRoutes } from './inboxRoutes';
 import { createJobBoard } from './jobBoard';
 import { detailOf } from './jobDetail';
 
@@ -26,8 +27,7 @@ const templatesWith = ({ resolveStep }: Pick<StepLibrary, 'resolveStep'>) =>
     };
   });
 
-export type ApiOptions = {
-  readonly log: EventLog;
+export type ApiOptions = InboxOptions & {
   readonly steps: StepLibrary;
   /** Returns the job's id. Throws a `Refusal` if it cannot start. */
   readonly startJob: (job: NewJob) => string;
@@ -36,8 +36,7 @@ export type ApiOptions = {
   readonly diffOf: (job: Job, commit: string) => Promise<JobDiff>;
 };
 
-/** What the web can ask. The answers' types are in core's `api.ts`. */
-export const apiRoutes = ({ log, steps, startJob, stopJob, diffOf }: ApiOptions): Routes => {
+const jobRoutes = ({ log, steps, startJob, stopJob, diffOf }: ApiOptions): Routes => {
   const board = createJobBoard(log);
   const eventsOf = (id = ''): readonly LoggedEvent[] => {
     const events = log.eventsOf(id);
@@ -77,3 +76,9 @@ export const apiRoutes = ({ log, steps, startJob, stopJob, diffOf }: ApiOptions)
     },
   };
 };
+
+/** What the web can ask. The answers' types are in core's `api.ts`. */
+export const apiRoutes = (options: ApiOptions): Routes => ({
+  ...jobRoutes(options),
+  ...inboxRoutes(options),
+});

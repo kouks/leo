@@ -71,12 +71,13 @@ const signIn = async (link: string) => {
 const diffOf = (job: Job, commit: string): Promise<JobDiff> =>
   Promise.resolve({ files: [], isCut: `${job.id} ${commit}` === '1 abc2' });
 
+const complain = (line: string) => {
+  throw new Error(line);
+};
+
 /** An empty Leo that answers over HTTP, with a client that is signed in. */
 export const startApi = async () => {
   const leo = openLeo(':memory:');
-  const complain = (line: string) => {
-    throw new Error(line);
-  };
   const jobs: NewJob[] = [];
   const startJob = (job: NewJob): string => {
     jobs.push(job);
@@ -86,7 +87,8 @@ export const startApi = async () => {
   const stopJob = (id: string) => {
     stopped.push(id);
   };
-  const routes = apiRoutes({ ...leo, startJob, stopJob, diffOf });
+  const { resolve } = createEngine({ ...leo, executors: fakeExecutors() });
+  const routes = apiRoutes({ ...leo, startJob, stopJob, resolve, diffOf });
   const server = await startHttpServer({ port: 0, webDir: '', routes, complain });
   /** Runs a job until it is over or needs the owner. Returns its id. */
   const run = async (outcomes: FakeScript, { inputs = INPUTS, ...told }: RunOptions = {}) => {

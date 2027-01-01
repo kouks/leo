@@ -27,6 +27,9 @@ export const inputsOf = ({
     })),
   );
 
+/** What the owner calls it. */
+export const jobNameOf = (job: Job): string => inputsOf(job)[0]?.title ?? job.template.title;
+
 export const summaryOf = ({ job, startedAt, tokens, last }: Progress): JobSummary => {
   const { id, status, currentStep, commit, template, rounds } = job;
   const [source = null] = inputsOf(job);
@@ -35,7 +38,7 @@ export const summaryOf = ({ job, startedAt, tokens, last }: Progress): JobSummar
     status,
     currentStep,
     commit,
-    name: source?.title ?? template.title,
+    name: jobNameOf(job),
     source,
     template: { name: template.name, title: template.title },
     round: Math.max(1, ...Object.values(rounds)),

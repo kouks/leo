@@ -6,6 +6,7 @@ import type {
   Spec,
   TemplateSummary,
 } from '@leo/core/api';
+import type { Ask, InboxItem } from '@leo/core/ask';
 
 import { EMPTY, type LeoState } from './leoState';
 import type { LeoStore } from './leoStore';
@@ -71,6 +72,7 @@ export const detailOf = (changes: Partial<JobDetail> = {}): JobDetail => ({
     { seq: 8, at: '2026-01-05T12:36:00.000Z', text: 'Spec done' },
   ],
   spec: null,
+  item: null,
   checks: [],
   inputs: [
     ticketOf('LIN-482'),
@@ -93,7 +95,27 @@ export const messageOf = (
   activity: null,
   spec: null,
   checks: null,
+  item: null,
   ...news,
+});
+
+/** What `jobOf()` could ask. */
+export const itemOf = (ask: Partial<Ask> = {}): InboxItem => ({
+  id: '20',
+  jobId: '14',
+  step: 'build',
+  raisedAt: '2026-01-05T12:38:00.000Z',
+  ask: {
+    kind: 'question',
+    prompt: 'Should the export include archived rows?',
+    reason: 'The ticket says “all rows”. Archived rows are hidden in the app today.',
+    choices: [
+      { id: 'active', label: 'Active rows only' },
+      { id: 'all', label: 'Include archived' },
+    ],
+    takesText: true,
+    ...ask,
+  },
 });
 
 /** A store that never changes. */

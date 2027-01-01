@@ -159,6 +159,37 @@ test('a job that asks waits for its owner, and its agent is gone', async ({ home
   await next.stop();
 });
 
+test('an answer over the API moves a job on, once', async ({ home, leo, ownersPage: page }) => {
+  await startJobWith(home, 'Ask first.', 'asked');
+  const { origin } = new URL(leo.link);
+  type Items = readonly { readonly id: string; readonly ask: object }[];
+  const inbox = async () => (await (await page.request.get(`${origin}/api/inbox`)).json()) as Items;
+  await expect.poll(inbox).toHaveLength(1);
+  const [item] = await inbox();
+  expect(item).toMatchObject({
+    jobName: 'Fix sum',
+    stepName: 'Spec',
+    ask: { kind: 'question', choices: [{ label: 'Numbers' }, { label: 'Text too' }] },
+  });
+
+  const answer = async (data: object) => {
+    const url = `${origin}/api/inbox/${item?.id}/resolve`;
+    return (await page.request.post(url, { headers: { origin }, data })).status();
+  };
+  expect(await answer({ choice: 'Everything' })).toBe(400);
+  expect(await inbox()).toEqual([item]);
+  expect(await answer({ choice: 'Text too' })).toBe(204);
+  expect(await answer({ choice: 'Numbers' })).toBe(409);
+  expect(await inbox()).toEqual([]);
+
+  // The agent goes on with what it was told.
+  await page.getByRole('link', { name: /Fix sum/ }).click();
+  await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('tabpanel')).toContainText('You: Text too');
+  await page.getByRole('tab', { name: 'Spec' }).click();
+  await expect(page.getByRole('tabpanel')).toContainText('It takes: Text too.');
+});
+
 test('a job needs a running Leo', async ({ home, leo }) => {
   await leo.stop();
   writeFileSync(path.join(path.dirname(home), 'task.md'), 'Anything');

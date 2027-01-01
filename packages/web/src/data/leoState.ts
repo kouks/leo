@@ -48,12 +48,16 @@ const withFinished = (finished: FinishedJobs, job: JobSummary): FinishedJobs =>
     ? finished
     : { ...finished, jobs: [job, ...finished.jobs] };
 
-const withNews = (detail: JobDetail, { job, activity, spec, checks }: JobMessage): JobDetail =>
+const withNews = (
+  detail: JobDetail,
+  { job, item, activity, spec, checks }: JobMessage,
+): JobDetail =>
   detail.summary.seq >= job.seq
     ? detail
     : {
         ...detail,
         summary: job,
+        item,
         activity: activity === null ? detail.activity : [activity, ...detail.activity],
         spec: spec ?? detail.spec,
         checks: checks ?? detail.checks,

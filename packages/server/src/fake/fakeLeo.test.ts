@@ -24,6 +24,7 @@ const OVER = {
   'Date filter': 'done: watch_ci',
   'Dark mode settings': 'waiting: your_review',
   'Password reset': 'paused: build',
+  'Slug collisions': 'waiting: build',
 };
 
 it('starts with jobs in every state, and moves the running ones to their end', async () => {
@@ -46,6 +47,25 @@ it('starts with jobs in every state, and moves the running ones to their end', a
     'Search bug': 'done: watch_ci',
     'CSV export': 'waiting: spec',
   });
+  const asks = engine.inbox().map(({ ask }) => [ask.kind, ask.prompt]);
+  expect(asks).toEqual([
+    ['question', 'Approve this change?'],
+    ['permission', 'Run this command?'],
+    ['question', 'Should the export include archived rows?'],
+  ]);
+
+  // Once answered, it goes on from there, and does not tell everything again.
+  const [, permission] = engine.inbox();
+  const before = leo.log.eventsOf('10').length;
+  engine.resolve(permission?.id ?? '', { choice: 'always' });
+  await engine.idle();
+  expect(places(leo)).toMatchObject({ 'Slug collisions': 'done: watch_ci' });
+  expect(leo.log.eventsOf('10').slice(before, before + 3)).toMatchObject([
+    { type: 'answered' },
+    { type: 'step_event', event: { type: 'usage' } },
+    { type: 'step_ended' },
+  ]);
+
   // What the checks had to say goes along to the next round.
   const notes = leo.log.eventsOf('8').map((event) => ('note' in event ? event.note : undefined));
   expect(notes).toContain('1 of 212 tests failed');
