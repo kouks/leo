@@ -1,15 +1,24 @@
 import { useState } from 'react';
 
-import { clock } from '../clock';
+import { partsOf } from '../activityParts';
 import type { ActivityListProps } from './ActivityList';
 
-export const useActivityList = ({ activity }: ActivityListProps) => {
-  const [newestAtFirst] = useState(activity[0]?.seq ?? 0);
+export const useActivityList = ({ activity, opened, onOpenChange }: ActivityListProps) => {
+  const [seen] = useState(activity[0]?.seq ?? 0);
   return {
-    lines: activity.map((line) => ({
-      ...line,
-      time: clock(line.at),
-      isNew: line.seq > newestAtFirst,
-    })),
+    seen,
+    parts: partsOf(activity).map((part) => {
+      if (!('lines' in part)) return { id: part.seq, isNew: part.seq > seen, line: part };
+      const { id, ending } = part;
+      return {
+        id,
+        isNew: id > seen,
+        run: part,
+        isOpen: opened[id] ?? ending === null,
+        handleOpenChange: (isOpen: boolean) => {
+          onOpenChange(id, isOpen);
+        },
+      };
+    }),
   };
 };

@@ -36,10 +36,22 @@ const backToList = () => {
     : { href: href('dashboard'), label: 'Dashboard' };
 };
 
+/** The runs that the owner opened or shut. Their list is gone while another tab is open. */
+const useRuns = () => {
+  const [opened, setOpened] = useState<Readonly<Record<number, boolean>>>({});
+  return {
+    opened,
+    onOpenChange: (run: number, isOpen: boolean) => {
+      setOpened((others) => ({ ...others, [run]: isOpen }));
+    },
+  };
+};
+
 export const useJob = ({ id }: JobProps) => {
   const [back] = useState(backToList);
   const detail = useJobDetail(id);
   const now = useNow();
+  const runs = useRuns();
   if (detail === null || detail === 'missing')
     return { isMissing: detail === 'missing', back, job: null };
   const { summary, steps, item, controls, activity, spec, checks, inputs } = detail;
@@ -54,7 +66,7 @@ export const useJob = ({ id }: JobProps) => {
       steps,
       item,
       steering: { jobId: id, controls },
-      activity,
+      runs: { ...runs, activity, steps, job: summary },
       spec,
       checks,
       summary,

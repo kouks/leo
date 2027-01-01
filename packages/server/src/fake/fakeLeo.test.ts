@@ -67,9 +67,9 @@ it('starts with jobs in every state, and moves the running ones to their end', a
     { type: 'step_ended' },
   ]);
 
-  // What the checks had to say goes along to the next round.
-  const notes = leo.log.eventsOf('8').map((event) => ('note' in event ? event.note : undefined));
-  expect(notes).toContain('1 of 212 tests failed');
+  // What sent it back goes along to the next round, and a step that is happy says nothing.
+  const notes = leo.log.eventsOf('8').flatMap((event) => ('note' in event ? event.note : []));
+  expect(notes).toEqual(['The limiter also counts successful logins', '1 of 212 tests failed']);
   leo.db.close();
 });
 
@@ -99,7 +99,7 @@ it('stands still once it is closed', async () => {
 it('has changes and checks to show', async () => {
   const leo = await openFakeLeo();
   const limit = jobState(leo.log.eventsOf('8'));
-  expect(limit.commit).toBe('made-up-1');
+  expect(limit.commit).toBe('made-up-2');
   const { files } = await leo.diffOf(limit);
   expect(files.map(({ path, added, removed }) => [path, added, removed])).toEqual([
     ['src/auth/limiter.ts', 6, 2],
@@ -110,6 +110,9 @@ it('has changes and checks to show', async () => {
     .eventsOf('8')
     .flatMap((event) => (event.type === 'step_ended' ? (event.checks ?? []) : []));
   expect(checks.map(({ name, exitCode }) => [name, exitCode])).toEqual([
+    ['Tests', 0],
+    ['Lint', 0],
+    ['Types', 0],
     ['Tests', 1],
     ['Lint', 0],
     ['Types', 0],

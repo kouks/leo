@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
+import { activityOf, runOf } from './activityTab';
 import { expectAccessible, test } from './leoTest';
 
 test.use({ leoArgs: ['--fake'] });
@@ -8,15 +9,14 @@ const status = (page: Page, name: string) =>
   page.getByRole('main').locator('header').getByText(name, { exact: true });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const box = (page: Page) => page.getByRole('textbox', { name: 'Message the agent' });
-const newest = (page: Page) =>
-  page.getByRole('tabpanel', { name: 'Activity' }).getByRole('listitem').first();
+const newest = (page: Page) => activityOf(page).getByRole('listitem').first();
 
 test('an agent is told something, interrupted and resumed', async ({ ownersPage: page }) => {
   await page.getByRole('link', { name: /CSV export ?, Spec, Working$/ }).click();
   await expect(button(page, 'Send')).toBeDisabled();
   await box(page).fill('Skip archived rows');
   await box(page).press('Control+Enter');
-  const activity = page.getByRole('tabpanel', { name: 'Activity' });
+  const activity = activityOf(page);
   await expect(activity).toContainText('You: Skip archived rows');
   await expect(box(page)).toHaveValue('');
   await expect(box(page)).toBeFocused();
@@ -33,7 +33,7 @@ test('an agent is told something, interrupted and resumed', async ({ ownersPage:
   // A paused agent can be told what to do next.
   await box(page).fill('Ask me first');
   await button(page, 'Send').click();
-  await expect(newest(page)).toContainText('You: Ask me first');
+  await expect(runOf(page, 'Spec Paused').lines.first()).toContainText('You: Ask me first');
   await button(page, 'Resume').click();
   await expect(status(page, 'Working')).toBeVisible();
   await expect(activity).toContainText('Resumed');

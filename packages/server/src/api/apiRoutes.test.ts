@@ -157,26 +157,19 @@ describe('one job', () => {
 
   it('tells what it did in words', async () => {
     expect(await lines(await api.run(FAKE_SCENARIOS.sensitive))).toEqual([
-      'Spec, round 1',
-      'Spec done',
-      'Build, round 1',
-      'Build done',
-      'Checks passed',
-      'Review, round 1',
-      'Review done',
-      'Evaluate: sensitive',
-      'Your review: Approve this change?',
+      'Started', // Spec
+      'Done',
+      'Started', // Build
+      'Done',
+      'Started', // Checks
+      'Passed',
+      'Started', // Review
+      'Done',
+      'Started', // Evaluate
+      'Sensitive',
+      'Started', // Your review
+      'Approve this change?',
     ]);
-  });
-
-  it('says which step sent it back, and why', async () => {
-    const id = await api.run(FAKE_SCENARIOS['checks-fail']);
-    const told = await lines(id);
-    expect((await detail(id)).summary.round).toBe(2);
-    expect(told).toContain('Checks failed');
-    expect(told).toContain('Build, round 2. From Checks');
-    expect(told.at(-1)).toBe('Done');
-    expect(told.filter((line) => line.startsWith('Review, round'))).toEqual(['Review, round 1']);
   });
 
   it('shows what an agent said, its code apart, newest first', async () => {
@@ -186,34 +179,21 @@ describe('one job', () => {
       { said: [{ type: 'session', id: 'abc' }, said, { type: 'output', text: 'Read it' }] },
     );
     const at = expect.any(String) as string;
+    const run = { step: 'spec', round: 1 };
     expect((await detail(id)).activity).toEqual([
-      { seq: 6, at, text: 'Spec: Carry on like this?' },
-      { seq: 5, at, text: 'Read it' },
-      { seq: 4, at, text: 'Running', code: 'npm test' },
-      { seq: 2, at, text: 'Spec, round 1' },
+      { seq: 6, at, text: 'Carry on like this?', run },
+      { seq: 5, at, text: 'Read it', run },
+      { seq: 4, at, text: 'Running', code: 'npm test', run },
+      { seq: 2, at, text: 'Started', run },
     ]);
   });
 
-  it('shows the notes steps leave: the spec, and why the job went back', async () => {
+  it('has the spec that its step left', async () => {
     const id = await api.run({ spec: [null] });
-    const step = (key: string, outcome: string, left: { spec?: string; note?: string }) => {
-      api.log.append({ jobId: id, type: 'step_ended', step: key, outcome, ...left });
-    };
     api.log.append({ jobId: id, type: 'answered', answer: { choice: 'Yes' } });
-    step('spec', 'ok', { spec: 'Export the table.', note: 'Wrote it' });
-    api.log.append({ jobId: id, type: 'step_started', step: 'build' });
-    step('build', 'ok', { note: '- not a spec' });
-    api.log.append({ jobId: id, type: 'step_started', step: 'checks' });
-    step('checks', 'fail', { note: '1 of 212 tests failed' });
-    api.log.append({ jobId: id, type: 'step_started', step: 'build' });
-    api.log.append({ jobId: id, type: 'paused', reason: 'owner' });
-
-    const { spec } = await detail(id);
-    expect(spec).toEqual([{ kind: 'text', text: 'Export the table.' }]);
-    expect((await lines(id)).slice(-2)).toEqual([
-      'Build, round 2. From Checks: 1 of 212 tests failed',
-      'Paused by you',
-    ]);
+    const left = { outcome: 'ok', spec: 'Export the table.', note: '- not the spec' };
+    api.log.append({ jobId: id, type: 'step_ended', step: 'spec', ...left });
+    expect((await detail(id)).spec).toEqual([{ kind: 'text', text: 'Export the table.' }]);
   });
 
   it('names the step that took too long', async () => {
@@ -235,7 +215,7 @@ describe('one job', () => {
     const said = [{ type: 'waiting', ask }] as const;
     const id = await api.run({}, { said });
     const last = async () => (await detail(id)).activity[0];
-    expect(await last()).toMatchObject({ text: 'Spec: Run this command?', code: 'make' });
+    expect(await last()).toMatchObject({ text: 'Run this command?', code: 'make' });
     api.log.append({ jobId: id, type: 'answered', answer: { choice: 'always' } });
     expect(await last()).toMatchObject({ text: 'You: Always allow Spec to run', code: 'make' });
   });

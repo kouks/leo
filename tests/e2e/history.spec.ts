@@ -28,7 +28,7 @@ test.describe('with finished jobs', () => {
     await page.getByRole('link', { name: 'History' }).click();
     await page.getByRole('link', { name: /Team invites$/ }).click();
     const main = page.getByRole('main');
-    await expect(main.getByText('Failed', { exact: true })).toBeVisible();
+    await expect(main.locator('header').getByText('Failed', { exact: true })).toBeVisible();
     await expect(main).toContainText('Failed: The agent’s container ran out of memory');
     await page.reload();
     await main.getByRole('link', { name: 'History' }).click();

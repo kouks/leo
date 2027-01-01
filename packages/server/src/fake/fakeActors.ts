@@ -45,12 +45,13 @@ const leftBy = (key: string, round: number, note: string | undefined) => ({
 });
 
 /** How a step ends or waits, with everything that it leaves. */
-const withMore = (event: StepEvent, { job, round }: StepContext): StepEvent => {
+const withMore = (event: StepEvent, { job, round, step }: StepContext): StepEvent => {
   const { source, notes } = castOf(job);
   const key = job.currentStep ?? '';
   if (event.type === 'waiting') return { ...event, ask: FAKE_ASKS[source] ?? event.ask };
   if (event.type !== 'ended') return event;
-  const left = leftBy(key, round, notes[key]);
+  const isGood = event.outcome === step.definition.outcomes[0];
+  const left = leftBy(key, round, key === 'spec' || !isGood ? notes[key] : undefined);
   return { ...event, ...left, ...(key === 'checks' && fakeChecks(event.outcome)) };
 };
 

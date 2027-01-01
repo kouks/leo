@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
+import { activityOf, runOf } from './activityTab';
 import { expectAccessible, test } from './leoTest';
 
 test.use({ leoArgs: ['--fake'] });
@@ -35,8 +36,7 @@ test('a permission is given by keyboard, and can be taken back', async ({ owners
   await always.click();
   await expect(status(page, 'Working')).toBeVisible({ timeout: 10_000 });
   await expectShut(page);
-  const activity = page.getByRole('tabpanel', { name: 'Activity' });
-  await expect(activity).toContainText('You: Always allow Build to run npm install');
+  await expect(activityOf(page)).toContainText('You: Always allow Build to run npm install');
   await expect(page.getByRole('link', { name: 'Dashboard 1 waiting for you' })).toBeVisible();
 });
 
@@ -53,9 +53,11 @@ test('an answer is on its way as soon as its owner leaves', async ({ leo, owners
   await expect(page.getByText('Approve this change?')).toBeHidden();
 
   await page.goto(new URL('/jobs/6', leo.link).href);
-  const activity = page.getByRole('tabpanel', { name: 'Activity' });
-  await expect(activity).toContainText('You: Send back to Build. Keep the cookie');
-  await expect(activity).toContainText('Build, round 2. From Your review: Keep the cookie');
+  const review = runOf(page, 'Your review Changes requested Back to Build');
+  await expect(review.header).toContainText('Keep the cookie');
+  await review.header.click();
+  await expect(review.lines.nth(1)).toContainText('You: Send back to Build. Keep the cookie');
+  await expect(runOf(page, 'Build round 2 Working').lines.last()).toContainText('Started');
 });
 
 test('another tab that answers first shuts this one', async ({ leo, ownersPage: page }) => {
