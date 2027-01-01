@@ -1,0 +1,93 @@
+import type { Activity } from '@leo/core/api';
+import { must } from '@leo/core/assert';
+import type { LoggedEvent } from '@leo/core/eventLog';
+import type { Job, PauseReason } from '@leo/core/job';
+
+import { nameOf } from './jobSummary';
+
+type EventOf<Type extends LoggedEvent['type']> = Extract<LoggedEvent, { readonly type: Type }>;
+type Line = Pick<Activity, 'text' | 'code'>;
+
+const ENDINGS: Readonly<Record<string, string>> = {
+  ok: 'done',
+  pass: 'passed',
+  fail: 'failed',
+};
+
+const PAUSES: Readonly<Record<PauseReason, string>> = {
+  owner: 'Paused by you',
+  usage_limit: 'Paused at the usage limit',
+};
+
+/** The step that sent the job back to `step`, or null when the job got there on its way forward. */
+const sentBackBy = ({ template, currentStep }: Job, step: string): string | null => {
+  const order = Object.keys(template.steps);
+  return currentStep !== null && order.indexOf(currentStep) >= order.indexOf(step)
+    ? currentStep
+    : null;
+};
+
+/** Only an agent's start is worth a line: the other steps are over at once. */
+const started = (job: Job, { step }: EventOf<'step_started'>): Line | null => {
+  if (job.template.steps[step]?.use.definition.type !== 'agent') return null;
+  const text = `${nameOf(job, step)}, round ${(job.rounds[step] ?? 0) + 1}`;
+  const from = sentBackBy(job, step);
+  if (from === null) return { text };
+  const reason = job.note === null ? '' : `: ${job.note}`;
+  return { text: `${text}. From ${nameOf(job, from)}${reason}` };
+};
+
+const ended = (job: Job, { step, outcome }: EventOf<'step_ended'>): Line => {
+  const ending = ENDINGS[outcome];
+  return { text: nameOf(job, step) + (ending === undefined ? `: ${outcome}` : ` ${ending}`) };
+};
+
+const waiting = (job: Job, { step, reason }: EventOf<'waiting'>): Line => {
+  const name = nameOf(job, step);
+  return { text: reason === 'human' ? `${name}: waiting for you` : `${name} is out of rounds` };
+};
+
+const said = ({ event: { text, code } }: EventOf<'step_event'>): Line => ({
+  text,
+  ...(code !== undefined && { code }),
+});
+
+const stepLine = (job: Job, event: Extract<LoggedEvent, { readonly step: string }>) => {
+  switch (event.type) {
+    case 'step_started':
+      return started(job, event);
+    case 'step_queued':
+      return { text: 'Waiting for another agent to finish' };
+    case 'slot_taken':
+      return null;
+    case 'step_event':
+      return said(event);
+    case 'step_ended':
+      return ended(job, event);
+    case 'waiting':
+      return waiting(job, event);
+  }
+};
+
+const jobLine = (event: EventOf<'paused' | 'resumed' | 'stopped' | 'failed' | 'done'>): Line => {
+  switch (event.type) {
+    case 'paused':
+      return { text: PAUSES[event.reason] };
+    case 'resumed':
+      return { text: 'Resumed' };
+    case 'stopped':
+      return { text: 'Stopped by you' };
+    case 'failed':
+      return { text: `Failed: ${event.reason}` };
+    case 'done':
+      return { text: 'Done' };
+  }
+};
+
+/** An event in words, given the job before it. Null when it says nothing worth a line. */
+export const activityOf = (before: Job | undefined, event: LoggedEvent): Activity | null => {
+  if (event.type === 'started') return null;
+  const job = must(before, `Job ${event.jobId} has not started`);
+  const line = 'step' in event ? stepLine(job, event) : jobLine(event);
+  return line && { seq: event.seq, at: event.at, ...line };
+};

@@ -49,35 +49,29 @@ const startJobs = async (count: number, options?: { readonly agentSlots: number 
 describe('agent slots', () => {
   it('run only so many agent steps at once, and the next when one ends', async () => {
     const { agents, engine } = await startJobs(4, { agentSlots: 2 });
-    expect(agents.running()).toEqual(['job-1 spec', 'job-2 spec']);
-    expect(engine.queue()).toEqual(['job-3', 'job-4']);
+    expect(agents.running()).toEqual(['1 spec', '2 spec']);
+    expect(engine.queue()).toEqual(['3', '4']);
 
-    await agents.end('job-2 spec');
-    expect(agents.running()).toEqual(['job-1 spec', 'job-3 spec']);
-    expect(engine.queue()).toEqual(['job-4', 'job-2']);
+    await agents.end('2 spec');
+    expect(agents.running()).toEqual(['1 spec', '3 spec']);
+    expect(engine.queue()).toEqual(['4', '2']);
 
-    await agents.end('job-1 spec');
-    await agents.end('job-3 spec');
-    expect(agents.started).toEqual([
-      'job-1 spec',
-      'job-2 spec',
-      'job-3 spec',
-      'job-4 spec',
-      'job-2 build',
-    ]);
+    await agents.end('1 spec');
+    await agents.end('3 spec');
+    expect(agents.started).toEqual(['1 spec', '2 spec', '3 spec', '4 spec', '2 build']);
   });
 
   it('are three unless told otherwise', async () => {
     const { agents, engine } = await startJobs(4);
     expect(agents.running()).toHaveLength(3);
-    expect(engine.queue()).toEqual(['job-4']);
+    expect(engine.queue()).toEqual(['4']);
   });
 
   it('come back when a step breaks', async () => {
     const { leo, agents, engine } = await startJobs(2, { agentSlots: 1 });
-    await agents.end('job-1 spec', new Error('boom'));
-    expect(leo.job('job-1').status).toBe('failed');
-    expect(agents.running()).toEqual(['job-2 spec']);
+    await agents.end('1 spec', new Error('boom'));
+    expect(leo.job('1').status).toBe('failed');
+    expect(agents.running()).toEqual(['2 spec']);
     expect(engine.queue()).toEqual([]);
   });
 
@@ -91,8 +85,8 @@ describe('agent slots', () => {
     const steps = { checks: first, evaluate, your_review, open_pr, watch_ci };
     engine.startJob({ ...TEMPLATE, steps: steps as Template['steps'] }, INPUTS);
     await settle();
-    expect(agents.running()).toEqual(['job-1 spec']);
-    expect(leo.path('job-2')).toEqual([...Object.keys(steps), 'done']);
+    expect(agents.running()).toEqual(['1 spec']);
+    expect(leo.path('2')).toEqual([...Object.keys(steps), 'done']);
   });
 
   it('come back when a step has to wait for the owner', async () => {
@@ -102,9 +96,9 @@ describe('agent slots', () => {
     engine.startJob(TEMPLATE, INPUTS);
     engine.startJob(TEMPLATE, INPUTS);
     await settle();
-    await agents.end('job-1 spec');
-    expect(leo.job('job-1').status).toBe('waiting');
-    expect(agents.running()).toEqual(['job-2 spec']);
+    await agents.end('1 spec');
+    expect(leo.job('1').status).toBe('waiting');
+    expect(agents.running()).toEqual(['2 spec']);
   });
 
   it('let every job finish', async () => {
@@ -121,10 +115,10 @@ describe('a queued job', () => {
   it('is running, in the step it waits for, and marked as queued', async () => {
     const { leo, agents } = await startJobs(2, { agentSlots: 1 });
     const queued = { status: 'running', currentStep: 'spec', queued: true, rounds: { spec: 1 } };
-    expect(leo.job('job-2')).toMatchObject(queued);
-    await agents.end('job-1 spec');
-    expect(leo.job('job-2')).toMatchObject({ ...queued, queued: false });
-    expect(leo.log.eventsOf('job-2').map(({ type }) => type)).toEqual([
+    expect(leo.job('2')).toMatchObject(queued);
+    await agents.end('1 spec');
+    expect(leo.job('2')).toMatchObject({ ...queued, queued: false });
+    expect(leo.log.eventsOf('2').map(({ type }) => type)).toEqual([
       'started',
       'step_started',
       'step_queued',
@@ -136,22 +130,22 @@ describe('a queued job', () => {
 describe('after a restart', () => {
   it('the queue is as it was, behind the steps that were running', async () => {
     const { leo, agents, engine } = await startJobs(4, { agentSlots: 2 });
-    await agents.end('job-1 spec');
-    expect(agents.running()).toEqual(['job-2 spec', 'job-3 spec']);
-    expect(engine.queue()).toEqual(['job-4', 'job-1']);
+    await agents.end('1 spec');
+    expect(agents.running()).toEqual(['2 spec', '3 spec']);
+    expect(engine.queue()).toEqual(['4', '1']);
     const events = leo.log.eventsSince(0).length;
 
     const again = gated();
     const next = leo.engine(again.executors, { agentSlots: 2 });
     next.resume();
     await settle();
-    expect(again.running()).toEqual(['job-2 spec', 'job-3 spec']);
-    expect(next.queue()).toEqual(['job-4', 'job-1']);
+    expect(again.running()).toEqual(['2 spec', '3 spec']);
+    expect(next.queue()).toEqual(['4', '1']);
     expect(leo.log.eventsSince(0)).toHaveLength(events);
 
-    await again.end('job-3 spec');
-    await again.end('job-2 spec');
-    expect(again.started.slice(2)).toEqual(['job-4 spec', 'job-1 build']);
+    await again.end('3 spec');
+    await again.end('2 spec');
+    expect(again.started.slice(2)).toEqual(['4 spec', '1 build']);
   });
 
   it('a queued job takes a slot that is free', async () => {
@@ -160,7 +154,7 @@ describe('after a restart', () => {
     const next = leo.engine(again.executors, { agentSlots: 2 });
     next.resume();
     await settle();
-    expect(again.running()).toEqual(['job-1 spec', 'job-2 spec']);
-    expect(leo.job('job-2').queued).toBe(false);
+    expect(again.running()).toEqual(['1 spec', '2 spec']);
+    expect(leo.job('2').queued).toBe(false);
   });
 });

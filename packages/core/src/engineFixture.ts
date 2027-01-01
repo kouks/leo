@@ -23,7 +23,6 @@ export const setup = () => {
   const log = createEventLog(db, () => new Date(0));
   const library = createStepLibrary(db);
   seedSteps(library, path.join(ROOT, 'steps'));
-  let jobs = 0;
   return {
     log,
     library,
@@ -32,12 +31,11 @@ export const setup = () => {
         log,
         steps: library,
         executors,
-        newId: () => `job-${++jobs}`,
         ...options,
       }),
-    job: (id = 'job-1') => jobState(log.eventsOf(id)),
+    job: (id = '1') => jobState(log.eventsOf(id)),
     /** The steps the job entered, in order, and what it came to. */
-    path: (id = 'job-1') => [
+    path: (id = '1') => [
       ...log.eventsOf(id).flatMap((event) => (event.type === 'step_started' ? [event.step] : [])),
       jobState(log.eventsOf(id)).status,
     ],

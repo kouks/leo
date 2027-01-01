@@ -115,6 +115,7 @@ The plan also has `docker/`. Create it with the milestone that fills it.
 
 - **The `Integration` type belongs in `core`,** since template validation needs it. `integrations/sdk` builds on it, and an integration sees only the SDK.
 - **Adding an integration must not touch the engine.** It gets a folder, a layer, a line in the root `tsconfig.json`, and its place in `server`.
+- **What the server tells the web** is typed in `packages/core/src/api.ts` and made from the event log in `packages/server/src/api/`. It holds what a screen shows: no prompts, step definitions or tokens.
 - **`web` runs in a browser and `core` on Node,** so the web imports core's types only (`import type`).
 - **Names:** a package is `@leo/` and its folder, `/` written as `-`: `packages/integrations/github` is `@leo/integrations-github`.
 - **Imports:** `@leo/<package>/<file>` across packages. Inside a package, `@/…` for anything outside the current folder; relative paths for siblings and at most one level up (`../`). `../../` is banned.

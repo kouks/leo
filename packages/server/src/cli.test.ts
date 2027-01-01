@@ -35,10 +35,7 @@ describe('leo run', () => {
   it('prints each step and how the job ended', async () => {
     const { code, lines, moves } = await leo('run', 'implement-feature', '--fake', 'happy');
     expect(moves).toEqual(HAPPY);
-    expect(lines[0]?.slice(0, 2)).toEqual([
-      expect.stringMatching(/^[0-9a-f]{8}$/),
-      expect.stringMatching(/^\d\d:\d\d:\d\d$/),
-    ]);
+    expect(lines[0]?.slice(0, 2)).toEqual(['1', expect.stringMatching(/^\d\d:\d\d:\d\d$/)]);
     expect(code).toBe(0);
   });
 
