@@ -6,6 +6,7 @@ import { createActivity } from './agentActivity';
 import { refuseApiKey } from './agentEnv';
 import { endOf, isGone, tokensOf } from './agentOutcome';
 import { createAsking } from './agentPermission';
+import { createPlanWatch } from './agentPlan';
 import { openSession, type SessionOptions } from './agentSession';
 import { createTalk } from './agentTalk';
 import type { Workspace, WorkspaceOf } from './workspace';
@@ -26,9 +27,11 @@ const turn = {
     const { canUseTool } = asking;
     const talk = createTalk(context, workspace);
     const activity = createActivity(workspace);
+    const plan = createPlanWatch();
     let end: SDKResultMessage | undefined;
     const opening = { context, workspace, prompt: talk.says, canUseTool };
     for await (const message of openSession(options, opening)) {
+      yield* plan.heard(message);
       yield* talk.heard(message);
       yield* activity.take(message);
       if (message.type !== 'result') continue;
@@ -41,7 +44,8 @@ const turn = {
     if (job.session !== null && isGone(end)) return false;
     yield { type: 'usage', session: end.session_id, tokens: tokensOf(end) };
     const ask = asking.asked();
-    yield ask === null ? endOf(end, step.definition.outcomes) : { type: 'waiting', ask };
+    const ending = (): StepEvent => plan.limitAt(end) ?? endOf(end, step.definition.outcomes);
+    yield ask === null ? ending() : { type: 'waiting', ask };
     return true;
   },
 };

@@ -78,6 +78,7 @@ it('sends a message for each event as it happens', async () => {
     checks: null,
     item,
     controls,
+    plan: null,
   });
   expect(item?.ask.prompt).toBe('Approve this change?');
   expect(received.at(-2)?.message.item).toBeNull();

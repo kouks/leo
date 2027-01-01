@@ -18,3 +18,9 @@ it('follows what the owner can do to a job', () => {
   const paused = applyMessage(before, messageOf({ seq: 20 }, { controls: CONTROLS.paused }));
   expect(paused.details['14']).toMatchObject({ controls: CONTROLS.paused });
 });
+
+it('keeps the last news of the plan', () => {
+  const plan = { used: 0.5, resetsAt: '2026-01-05T14:10:00.000Z', isReached: false };
+  const told = applyMessage(EMPTY, messageOf({ seq: 20 }, { plan }));
+  expect(applyMessage(told, messageOf({ seq: 21 })).plan).toEqual(plan);
+});

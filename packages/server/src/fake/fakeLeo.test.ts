@@ -60,8 +60,9 @@ it('starts with jobs in every state, and moves the running ones to their end', a
   engine.resolve(permission?.id ?? '', { choice: 'always' });
   await engine.idle();
   expect(places(leo)).toMatchObject({ 'Slug collisions': 'done: watch_ci' });
-  expect(leo.log.eventsOf('10').slice(before, before + 3)).toMatchObject([
+  expect(leo.log.eventsOf('10').slice(before, before + 4)).toMatchObject([
     { type: 'answered' },
+    { type: 'step_event', event: { type: 'plan' } },
     { type: 'step_event', event: { type: 'usage' } },
     { type: 'step_ended' },
   ]);

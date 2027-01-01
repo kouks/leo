@@ -14,6 +14,16 @@ export type StepContext = {
   readonly messages: AsyncIterable<string>;
 };
 
+/** What is known of the owner's Claude plan, as an agent was told. */
+export type PlanUsage = {
+  /** The share of its limit that was used, from 0 to 1. Null when nobody said. */
+  readonly used: number | null;
+  /** When the limit resets, as an ISO time. */
+  readonly resetsAt: string;
+  /** Whether nothing is left until then. */
+  readonly isReached: boolean;
+};
+
 /** What a step says while it works. */
 export type StepReport =
   | { readonly type: 'output'; readonly text: string; readonly code?: string }
@@ -21,6 +31,8 @@ export type StepReport =
   | { readonly type: 'session'; readonly id: string }
   /** The agent has read the next so many of the owner's messages. */
   | { readonly type: 'read'; readonly messages: number }
+  /** What an agent was told of the owner's Claude plan. */
+  | { readonly type: 'plan'; readonly usage: PlanUsage }
   /** What a session has used so far, over all of its runs. */
   | { readonly type: 'usage'; readonly session: string; readonly tokens: number };
 
@@ -35,11 +47,13 @@ export type CheckResult = {
   readonly output: string;
 };
 
-/** A run is over at its first `ended` or `waiting`. */
+/** A run is over at its first `ended`, `waiting` or `limited`. */
 export type StepEvent =
   | StepReport
   /** The step needs the owner. It is run again once they answer, with what they said in `job.answer`. */
   | { readonly type: 'waiting'; readonly ask: Ask }
+  /** The owner's plan has no more to give before `until`, an ISO time. The step is run again then. */
+  | { readonly type: 'limited'; readonly until: string }
   | {
       readonly type: 'ended';
       readonly outcome: string;

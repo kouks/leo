@@ -16,10 +16,21 @@ const ENDINGS: Readonly<Record<string, string>> = {
   fail: 'failed',
 };
 
-const PAUSES: Readonly<Record<PauseReason, string>> = {
+const PAUSES: Readonly<Record<Exclude<PauseReason, 'usage_limit'>, string>> = {
   owner: 'Paused by you',
   interrupt: 'Interrupted by you',
-  usage_limit: 'Paused at the usage limit',
+};
+
+const clock = (date: Date): string =>
+  date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+/** Why a job is paused, and when it goes on by itself: in the owner's time, with a day if it isn't today. */
+const paused = (event: EventOf<'paused'>): string => {
+  if (event.reason !== 'usage_limit') return PAUSES[event.reason];
+  const until = new Date(event.until);
+  const isToday = until.toDateString() === new Date(event.at).toDateString();
+  const day = until.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return `Paused: usage limit, resumes ${isToday ? '' : `${day}, `}${clock(until)}`;
 };
 
 /** The step that sent the job back to `step`, or null when the job got there on its way forward. */
@@ -62,7 +73,7 @@ const stepLine = (job: Job, event: Extract<LoggedEvent, { readonly step: string 
     case 'step_started':
       return started(job, event);
     case 'step_queued':
-      return { text: 'Waiting for another agent to finish' };
+      return { text: 'Waiting for a free agent' };
     case 'slot_taken':
     case 'step_restarted':
       return null;
@@ -103,7 +114,7 @@ const jobLine = (
     case 'answered':
       return answered(job, event.answer);
     case 'paused':
-      return { text: PAUSES[event.reason] };
+      return { text: paused(event) };
     case 'resumed':
       return { text: 'Resumed' };
     case 'stopped':

@@ -22,6 +22,7 @@ import {
   resumed,
   say,
   session_id,
+  spendPlan,
   waiting,
   wishIn,
 } from './fakeClaudeIo.ts';
@@ -74,6 +75,8 @@ const runCommand = async (): Promise<boolean> => {
 const spec = async (message: string): Promise<Answer | null> => {
   need(readdirSync(inputs).join() === 'ticket.md', 'the task alone in the inputs folder');
   const ticket = readFileSync(inInputs('ticket.md'), 'utf8');
+  say({ type: 'assistant', session_id, message: { content: [] } });
+  spendPlan(ticket);
   const wish = wishIn(`${message}\n${await takeLong(ticket)}`);
   const answer = answerIn(message);
   if (answer === undefined && (await askFirst(ticket))) return null;

@@ -11,7 +11,7 @@ import { NEW_JOB } from '../work/newJob';
 import { type ControlOptions, controlRoutes } from './controlRoutes';
 import { streamEvents } from './eventStream';
 import { type InboxOptions, inboxRoutes } from './inboxRoutes';
-import { createJobBoard } from './jobBoard';
+import { createJobBoard, type JobBoard } from './jobBoard';
 import { detailOf } from './jobDetail';
 import { eventsOf } from './jobEvents';
 
@@ -37,18 +37,23 @@ export type ApiOptions = InboxOptions &
     readonly diffOf: (job: Job, commit: string) => Promise<JobDiff>;
   };
 
-const jobRoutes = ({ log, steps, startJob, diffOf }: ApiOptions): Routes => {
-  const board = createJobBoard(log);
+const leoRoutes = ({ steps }: ApiOptions, board: JobBoard): Routes => ({
+  '/api/health': ({ response }) => {
+    sendJson(response, 200, { ok: true });
+  },
+  '/api/events': (exchange) => {
+    streamEvents(exchange, board);
+  },
+  '/api/templates': ({ response }) => {
+    sendJson(response, 200, templatesWith(steps));
+  },
+  '/api/usage': ({ response }) => {
+    sendJson(response, 200, board.plan());
+  },
+});
+
+const jobRoutes = ({ log, startJob, diffOf }: ApiOptions, board: JobBoard): Routes => {
   return {
-    '/api/health': ({ response }) => {
-      sendJson(response, 200, { ok: true });
-    },
-    '/api/events': (exchange) => {
-      streamEvents(exchange, board);
-    },
-    '/api/templates': ({ response }) => {
-      sendJson(response, 200, templatesWith(steps));
-    },
     '/api/jobs': ({ response, url }) => {
       const { searchParams: query } = url;
       if (query.get('finished') !== 'true') sendJson(response, 200, board.active());
@@ -69,8 +74,12 @@ const jobRoutes = ({ log, steps, startJob, diffOf }: ApiOptions): Routes => {
 };
 
 /** What the web can ask. The answers' types are in core's `api.ts`. */
-export const apiRoutes = (options: ApiOptions): Routes => ({
-  ...jobRoutes(options),
-  ...inboxRoutes(options),
-  ...controlRoutes(options),
-});
+export const apiRoutes = (options: ApiOptions): Routes => {
+  const board = createJobBoard(options.log);
+  return {
+    ...leoRoutes(options, board),
+    ...jobRoutes(options, board),
+    ...inboxRoutes(options),
+    ...controlRoutes(options),
+  };
+};

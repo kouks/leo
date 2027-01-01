@@ -6,6 +6,8 @@ import { createLeoStore } from './leoStore';
 
 const JOBS = [jobOf(), jobOf({ id: '12', name: 'Login rate limit', seq: 8 })];
 
+const PLAN = { used: 0.4, resetsAt: '2026-01-05T14:10:00.000Z', isReached: false };
+
 let answers: Answers;
 let leo: ReturnType<typeof stubLeo>;
 let store: ReturnType<typeof createLeoStore>;
@@ -32,6 +34,7 @@ beforeEach(() => {
     '/api/jobs': JOBS,
     '/api/jobs/14': detailOf(),
     '/api/health': { ok: true },
+    '/api/usage': PLAN,
   };
   leo = stubLeo(answers);
   store = createLeoStore();
@@ -56,6 +59,7 @@ describe('loading', () => {
       jobs: JOBS,
       finished: null,
       details: {},
+      plan: PLAN,
       diff: null,
     });
   });

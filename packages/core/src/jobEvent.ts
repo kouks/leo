@@ -32,7 +32,9 @@ export type JobEvent = { readonly jobId: string } & (
   | { readonly type: 'answered'; readonly answer: Answer }
   /** The owner says something to the agent at work. */
   | { readonly type: 'message'; readonly text: string }
-  | { readonly type: 'paused'; readonly reason: PauseReason }
+  | { readonly type: 'paused'; readonly reason: Exclude<PauseReason, 'usage_limit'> }
+  /** The plan has no more to give before `until`, an ISO time. Leo goes on with the job then. */
+  | { readonly type: 'paused'; readonly reason: 'usage_limit'; readonly until: string }
   /** Carries on after a pause. */
   | { readonly type: 'resumed' }
   | { readonly type: 'stopped' }

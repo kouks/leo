@@ -27,6 +27,9 @@ export const useActiveJobs = () => useLeo(({ jobs }) => jobs);
 export const useWaitingCount = () =>
   useLeo(({ jobs }) => jobs?.filter(({ waitingOn }) => waitingOn !== null).length ?? 0);
 
+/** Where the owner's Claude plan stands. Null when nobody knows. */
+export const usePlan = () => useLeo(({ plan }) => plan);
+
 /** All about one job. Null until it is loaded. */
 export const useJobDetail = (id: string) => {
   const { watchJob } = useStore();

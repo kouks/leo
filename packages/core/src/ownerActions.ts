@@ -53,7 +53,7 @@ const jobControls = ({ log, runs }: Parts): Pick<OwnerActions, Control> => {
     const problem = controlProblems(jobState(log.eventsOf(jobId)))[control];
     invariant(problem === null, `Cannot ${control} job ${jobId}: ${problem}`);
   };
-  const pauseFor = (jobId: string, reason: PauseReason): void => {
+  const pauseFor = (jobId: string, reason: Exclude<PauseReason, 'usage_limit'>): void => {
     runs.abort(jobId);
     record({ jobId, type: 'paused', reason });
   };

@@ -5,7 +5,7 @@ import type { Job } from './job';
 import { applyEvent, jobState } from './jobState';
 import { messagesTo } from './messages';
 import { type RecordEvent, runJob } from './runJob';
-import { createScheduler } from './scheduler';
+import { createScheduler, type Scheduler } from './scheduler';
 import { timeAtWork } from './timeAtWork';
 
 export type JobRunsOptions = {
@@ -23,7 +23,8 @@ export type JobRuns = {
   readonly abort: (jobId: string) => void;
   /** Writes an event to the log, until the runs are closed. */
   readonly record: RecordEvent;
-  readonly queue: () => readonly string[];
+  /** Who waits for an agent slot, and the way to keep them all waiting. */
+  readonly agents: Pick<Scheduler, 'queue' | 'hold' | 'letGo'>;
   readonly idle: () => Promise<void>;
   /** Cuts every step short, and resolves once they have ended. */
   readonly close: () => Promise<void>;
@@ -110,7 +111,7 @@ export const createJobRuns = ({ log, executors, agentSlots = 3 }: JobRunsOptions
       runs.get(jobId)?.stopping.abort();
     },
     record: recordUntil(closing.signal),
-    queue: scheduler.queue,
+    agents: scheduler,
     idle,
     close: () => {
       closing.abort();

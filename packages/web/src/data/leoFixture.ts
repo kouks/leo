@@ -98,6 +98,7 @@ export const messageOf = (
   checks: null,
   item: null,
   controls: CONTROLS.running,
+  plan: null,
   ...news,
 });
 

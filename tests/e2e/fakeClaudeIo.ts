@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 /** How the stand-in for Claude Code hears and speaks. */
@@ -31,6 +32,35 @@ export const need = (condition: boolean, what: string) => {
 
 export const say = (message: Readonly<Record<string, unknown>>) => {
   process.stdout.write(`${JSON.stringify(message)}\n`);
+};
+
+const HOUR_S = 3600;
+
+/**
+ * Finds nothing left of its owner's plan when the task says "Run out for 9 seconds", and ends its
+ * turn with Claude Code's words for it. Once the limit has reset, it finds a new one.
+ */
+export const spendPlan = (ticket: string) => {
+  const [, seconds] = /Run out for (\d+) seconds/.exec(ticket) ?? [];
+  if (seconds === undefined) return;
+  const now = Math.ceil(Date.now() / 1000);
+  const mark = atHome('ran-out');
+  if (!existsSync(mark)) writeFileSync(mark, String(now + Number(seconds)));
+  const reset = Number(readFileSync(mark, 'utf8'));
+  const isOut = now < reset;
+  const resetsAt = isOut ? reset : now + HOUR_S;
+  const rate_limit_info = {
+    status: isOut ? 'rejected' : 'allowed',
+    rateLimitType: 'five_hour',
+    resetsAt,
+    unifiedWindows: { five_hour: { utilization: isOut ? 1 : 0.01, resetsAt } },
+  };
+  say({ type: 'rate_limit_event', session_id, rate_limit_info });
+  if (!isOut) return;
+  const text = "You've hit your 5-hour limit";
+  const content = [{ type: 'text', text }];
+  say({ type: 'assistant', session_id, error: 'rate_limit', message: { content } });
+  throw new Error(text);
 };
 
 type UserMessage = { readonly uuid: string; readonly message: { readonly content: string } };

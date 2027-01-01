@@ -1,14 +1,15 @@
 import type { InboxItem } from './ask';
-import type { EventLog, LoggedEvent } from './eventLog';
+import type { EventLog } from './eventLog';
 import type { Executors } from './executor';
 import { openItems } from './inbox';
 import type { Job, JobTemplate } from './job';
+import { inLine, placeInLine } from './inLine';
 import { createJobRuns } from './jobRuns';
-import { jobState } from './jobState';
 import { type OwnerActions, ownerActions } from './ownerActions';
 import type { RecordEvent } from './runJob';
 import type { StepLibrary } from './stepLibrary';
 import type { Template } from './template';
+import { createUsageLimit } from './usageLimit';
 
 export type EngineOptions = {
   readonly log: EventLog;
@@ -43,20 +44,6 @@ const snapshot = (template: Template, { resolveStep }: EngineOptions['steps']): 
   ),
 });
 
-const IN_LINE = { running: 0, queued: 1, neither: 2 } as const;
-
-const placeInLine = ({ queued, currentStep, outcome }: Job): keyof typeof IN_LINE => {
-  if (queued) return 'queued';
-  return currentStep !== null && outcome === null ? 'running' : 'neither';
-};
-
-/** Every job, in the order they get slots after a restart: running steps, then the queue as it was. */
-const inLine = (events: readonly LoggedEvent[]): readonly Job[] =>
-  [...Map.groupBy(events, ({ jobId }) => jobId).values()]
-    .map((own) => ({ job: jobState(own), last: own.at(-1)?.seq ?? 0 }))
-    .sort((a, b) => IN_LINE[placeInLine(a.job)] - IN_LINE[placeInLine(b.job)] || a.last - b.last)
-    .map(({ job }) => job);
-
 /** Marks a step that was under way when Leo stopped as run again. */
 const restart = (job: Job, record: RecordEvent): void => {
   const { id: jobId, status, currentStep: step } = job;
@@ -68,6 +55,7 @@ const restart = (job: Job, record: RecordEvent): void => {
 export const createEngine = (options: EngineOptions): Engine => {
   const { log, steps } = options;
   const runs = createJobRuns(options);
+  const limit = createUsageLimit({ log, runs });
   const { record } = runs;
 
   return {
@@ -79,17 +67,23 @@ export const createEngine = (options: EngineOptions): Engine => {
       return jobId;
     },
     carryOn: () => {
+      const events = log.eventsSince(0);
+      limit.begin(events);
       // shortcut: reads the whole log. Keep a table of unfinished jobs once that slows the start.
-      for (const job of inLine(log.eventsSince(0))) {
+      for (const job of inLine(events)) {
         if (runs.has(job.id)) continue;
         restart(job, record);
         runs.start(job.id);
       }
+      limit.check();
     },
     inbox: () => openItems(log),
     ...ownerActions({ log, steps, runs }),
-    queue: runs.queue,
+    queue: runs.agents.queue,
     idle: runs.idle,
-    close: runs.close,
+    close: () => {
+      limit.close();
+      return runs.close();
+    },
   };
 };
