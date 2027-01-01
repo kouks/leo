@@ -6,7 +6,6 @@ import type {
   Spec,
   TemplateSummary,
 } from '@leo/core/api';
-import type { Ask, InboxItem } from '@leo/core/ask';
 
 import { EMPTY, type LeoState } from './leoState';
 import type { LeoStore } from './leoStore';
@@ -99,25 +98,6 @@ export const messageOf = (
   ...news,
 });
 
-/** What `jobOf()` could ask. */
-export const itemOf = (ask: Partial<Ask> = {}): InboxItem => ({
-  id: '20',
-  jobId: '14',
-  step: 'build',
-  raisedAt: '2026-01-05T12:38:00.000Z',
-  ask: {
-    kind: 'question',
-    prompt: 'Should the export include archived rows?',
-    reason: 'The ticket says “all rows”. Archived rows are hidden in the app today.',
-    choices: [
-      { id: 'active', label: 'Active rows only' },
-      { id: 'all', label: 'Include archived' },
-    ],
-    takesText: true,
-    ...ask,
-  },
-});
-
 /** A store that never changes. */
 export const fixtureStore = (state: Partial<LeoState> = {}): LeoStore => {
   const whole = { ...EMPTY, connection: 'live', ...state } as const;
@@ -129,5 +109,6 @@ export const fixtureStore = (state: Partial<LeoState> = {}): LeoStore => {
     openDiff: stop,
     openHistory: stop,
     loadOlder: stop,
+    answer: () => Promise.resolve(null),
   };
 };

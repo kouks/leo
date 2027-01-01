@@ -6,6 +6,7 @@ import { JobChanges } from '@/jobs/JobChanges/JobChanges';
 import { JobFacts } from '@/jobs/JobFacts/JobFacts';
 import { SpecText } from '@/jobs/SpecText/SpecText';
 import { StepRail } from '@/jobs/StepRail/StepRail';
+import { TurnPanel } from '@/jobs/TurnPanel/TurnPanel';
 import { Bar } from '@/layout/Bar/Bar';
 import { Chip } from '@/ui/Chip/Chip';
 import { Tabs } from '@/ui/Tabs/Tabs';
@@ -51,7 +52,7 @@ export const Job = (props: JobProps) => {
   const { isMissing, back, job } = useJob(props);
   if (isMissing) return <NotFound title="Job not found" />;
   if (job === null) return <Bar title={`Job ${props.id}`} back={back} />;
-  const { name, status, meta, position, steps, facts } = job;
+  const { name, status, meta, position, steps, item, facts } = job;
   return (
     <>
       <Bar title={name} back={back}>
@@ -63,6 +64,7 @@ export const Job = (props: JobProps) => {
       </div>
       <div className={css.body}>
         <div className={css.main}>
+          <TurnPanel item={item} />
           <Tabs label="Job" tabs={tabsOf(job)} />
         </div>
         <div className={css.side}>

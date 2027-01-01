@@ -5,6 +5,7 @@
     "types": ["node"],
     "incremental": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "tsBuildInfoFile": "../../node_modules/.cache/e2e.tsbuildinfo"
   },
   "include": ["**/*.ts"]

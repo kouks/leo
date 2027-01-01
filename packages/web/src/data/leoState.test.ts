@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 
-import { detailOf, itemOf, messageOf } from './leoFixture';
+import { itemOf } from './askFixture';
+import { detailOf, messageOf } from './leoFixture';
 import { applyMessage, EMPTY } from './leoState';
 
 it('brings what a job asks, and takes it away again', () => {

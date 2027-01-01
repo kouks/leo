@@ -33,8 +33,8 @@ describe('a human step', () => {
       kind: 'question',
       prompt: 'Approve this change?',
       choices: [
-        { id: 'approve', label: 'Approve', needsNote: false },
-        { id: 'changes', label: 'Changes', needsNote: true },
+        { id: 'approve', label: 'Approve' },
+        { id: 'changes', label: 'Send back to Build', needsNote: true },
       ],
     },
   };

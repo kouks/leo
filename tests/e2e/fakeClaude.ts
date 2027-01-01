@@ -4,23 +4,26 @@
  * what its step should, except that the first thing it builds fails the repository's lint.
  */
 import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 
-type Permission = { readonly behavior: string; readonly interrupt?: boolean };
+import {
+  argument,
+  atHome,
+  inInputs,
+  inputs,
+  mayUse,
+  need,
+  type Permission,
+  resumed,
+  say,
+  session_id,
+  waiting,
+} from './fakeClaudeIo.ts';
+
 type Answer = { readonly outcome: string; readonly summary: string };
 
-const argument = (name: string) =>
-  process.argv.find((arg) => arg.startsWith(`${name}=`))?.slice(name.length + 1);
-
-const inputs = argument('--add-dir') ?? '';
-const inInputs = (file: string) => path.join(inputs, file);
-const atHome = (file: string) => path.join(process.env['HOME'] ?? '', file);
-
-const resumed = argument('--resume');
-const session_id = resumed ?? randomUUID();
 /** Holds the task of the session, which it remembers when it is resumed. */
 const memory = atHome(`session-${session_id}`);
 
@@ -33,18 +36,6 @@ const takeLong = async (ticket: string) => {
   await new Promise(() => undefined);
 };
 
-/** Ends the session as Claude does when something is wrong, and so fails the job. */
-const need = (condition: boolean, what: string) => {
-  if (!condition) throw new Error(`The stand-in for Claude needs ${what}`);
-};
-
-const say = (message: Readonly<Record<string, unknown>>) => {
-  process.stdout.write(`${JSON.stringify(message)}\n`);
-};
-
-/** What Claude Code waits for, by the id of its request. */
-const waiting = new Map<string, (answer: Permission | undefined) => void>();
-
 /** What the owner answered, in the message that the session goes on with. */
 const answerIn = (message: string) => /^Their answer: (.+)$/m.exec(message)?.[1];
 
@@ -52,22 +43,26 @@ const answerIn = (message: string) => /^Their answer: (.+)$/m.exec(message)?.[1]
 const askFirst = async (ticket: string): Promise<boolean> => {
   if (!ticket.includes('Ask first')) return false;
   writeFileSync(atHome('asked'), String(process.pid));
-  const { promise, resolve } = Promise.withResolvers<Permission | undefined>();
-  waiting.set('ask', resolve);
   const options = [
     { label: 'Numbers', description: 'Nothing else' },
     { label: 'Text too', description: 'Joins it' },
   ];
   const question = { question: 'What should sum take?', header: 'Sum', options };
-  const input = { questions: [{ ...question, multiSelect: false }] };
-  const request = {
-    subtype: 'can_use_tool',
-    tool_name: 'AskUserQuestion',
-    tool_use_id: '1',
-    input,
-  };
-  say({ type: 'control_request', request_id: 'ask', request });
-  need((await promise)?.interrupt === true, 'its turn to end once it asks');
+  await mayUse('AskUserQuestion', { questions: [{ ...question, multiSelect: false }] });
+  return true;
+};
+
+const COMMAND = ['truncate', '--size=0', 'NOTES.md'] as const;
+
+/** Runs a command that its step may not run on its own, when the task says so. */
+const runCommand = async (): Promise<boolean> => {
+  if (!readFileSync(inInputs('ticket.md'), 'utf8').includes('Ask to run')) return true;
+  const allowed = argument('--allowedTools') ?? '';
+  const input = { command: COMMAND.join(' '), description: 'Start the notes' };
+  const isAllowed = allowed.split(',').includes('Bash(truncate *)');
+  if (!isAllowed && !(await mayUse('Bash', input))) return false;
+  const [program, ...args] = COMMAND;
+  execFileSync(program, args);
   return true;
 };
 
@@ -83,9 +78,10 @@ const spec = async (message: string): Promise<Answer | null> => {
   return { outcome: 'ok', summary: 'Wrote the spec' };
 };
 
-const build = (task: string, round: number): Answer => {
+const build = async (task: string, round: number): Promise<Answer | null> => {
   need(existsSync(inInputs('SPEC.md')), 'a spec');
   if (round > 1) need(task.includes('sum.js: no semicolon'), 'the output of the failed check');
+  if (!(await runCommand())) return null;
   const end = round > 1 ? ';' : '';
   const input = { file_path: path.resolve('sum.js') };
   const content = [{ type: 'tool_use', name: 'Edit', input }];

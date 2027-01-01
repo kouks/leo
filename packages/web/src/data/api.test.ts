@@ -17,9 +17,15 @@ it('gives the answer as a value', async () => {
   expect(await get('/api/health')).toEqual({ value: { ok: true }, error: null });
 });
 
+it('takes an answer without a body', async () => {
+  answerWith(() => Promise.resolve(new Response(null, { status: 204 })));
+  expect(await post('/api/jobs/14/stop', {})).toEqual({ value: null, error: null });
+});
+
 it.each([
   [401, 'expired'],
   [404, 'missing'],
+  [409, 'late'],
   [500, 'failed'],
 ])('gives a %i as a value too', async (status, error) => {
   answerWith(() => Promise.resolve(new Response('', { status })));
@@ -39,6 +45,7 @@ it('posts JSON', async () => {
   await post('/api/jobs/14/stop', { now: true });
   expect(fetch).toHaveBeenCalledWith('/api/jobs/14/stop', {
     method: 'POST',
+    keepalive: true,
     headers: { 'content-type': 'application/json' },
     body: '{"now":true}',
   });

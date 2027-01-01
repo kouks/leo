@@ -1,6 +1,7 @@
 import type { JobSummary, TemplateSummary } from '@leo/core/api';
+import type { Answer } from '@leo/core/ask';
 
-import { get } from './api';
+import { type ApiError, get, post } from './api';
 import { type Cell, createCell } from './cell';
 import { createFinishedJobs } from './finishedJobs';
 import { EMPTY, type LeoState } from './leoState';
@@ -19,6 +20,8 @@ export type LeoStore = Pick<Cell<LeoState>, 'get' | 'subscribe'> & {
   readonly openHistory: () => void;
   /** Loads the page after the last finished job there is. */
   readonly loadOlder: () => void;
+  /** Answers an open item. The stream brings what comes of it. Returns what went wrong. */
+  readonly answer: (itemId: string, answer: Answer) => Promise<ApiError | null>;
 };
 
 export type LiveStore = LeoStore & {
@@ -49,6 +52,7 @@ export const createLeoStore = (): LiveStore => {
     openDiff: diff.openDiff,
     openHistory: finished.openHistory,
     loadOlder: finished.loadOlder,
+    answer: async (itemId, answer) => (await post(`/api/inbox/${itemId}/resolve`, answer)).error,
     connect: () => {
       const onConnection = (connection: LeoState['connection']) => {
         state.set({ ...state.get(), connection });

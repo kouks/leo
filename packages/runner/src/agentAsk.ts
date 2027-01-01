@@ -54,7 +54,8 @@ const subjectOf = (tool: string, input: unknown): Subject => {
 
 export const permissionOf = (tool: string, input: unknown): Ask => {
   const subject = subjectOf(tool, input);
-  const always = subject.rule === undefined ? [] : [{ id: ALWAYS, label: 'Always allow' }];
+  const { rule } = subject;
+  const always = rule === undefined ? [] : [{ id: ALWAYS, label: `Always allow ${rule}` }];
   return {
     kind: 'permission',
     ...subject,

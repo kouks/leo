@@ -49,3 +49,6 @@ export const useFinishedJobs = () => {
   useEffect(openHistory, [openHistory]);
   return { finished: useLeo(({ finished }) => finished), loadOlder };
 };
+
+/** Sends the owner's answer to an open item. */
+export const useAnswer = () => useStore().answer;

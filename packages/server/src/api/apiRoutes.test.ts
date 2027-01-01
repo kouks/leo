@@ -249,7 +249,7 @@ describe('one job', () => {
 
   it.each([
     [{ choice: 'approve' }, 'You: Approve'],
-    [{ choice: 'changes', note: 'Keep the old route' }, 'You: Changes. Keep the old route'],
+    [{ choice: 'changes', note: 'Keep it' }, 'You: Send back to Build. Keep it'],
     [{ text: 'Only the active ones' }, 'You: Only the active ones'],
   ])('says what the owner answered: %o', async (answer, line) => {
     const id = await api.run(FAKE_SCENARIOS.sensitive);

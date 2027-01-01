@@ -2,6 +2,8 @@ export type ToastContent = {
   readonly text: string;
   /** One thing to do about it: "Undo". */
   readonly action?: { readonly label: string; readonly onPress: () => void };
+  /** Called once the toast is off the screen, or another one takes its place. */
+  readonly onEnd?: () => void;
 };
 
 /** The number tells a toast from the one before it, even if they say the same. */
@@ -12,8 +14,10 @@ let count = 0;
 const listeners = new Set<() => void>();
 
 const change = (next: ShownToast | null) => {
+  const before = shown;
   shown = next;
   for (const listener of listeners) listener();
+  before?.onEnd?.();
 };
 
 /** Shows a toast, from anywhere. It takes the place of the one on screen. */
