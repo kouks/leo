@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { openDatabase } from './database';
+import { ASK } from './engineFixture';
 import { createEventLog, type LoggedEvent } from './eventLog';
 import type { JobEvent } from './jobEvent';
 
@@ -41,7 +42,8 @@ const EVENTS: readonly JobEvent[] = [
   STARTED,
   { jobId: 'one', type: 'step_started', step: 'ask' },
   { jobId: 'one', type: 'step_event', step: 'ask', event: { type: 'output', text: 'hm' } },
-  { jobId: 'one', type: 'waiting', step: 'ask', reason: 'human' },
+  { jobId: 'one', type: 'waiting', step: 'ask', reason: 'human', ask: ASK },
+  { jobId: 'one', type: 'answered', answer: { text: 'The active ones' } },
   { jobId: 'one', type: 'paused', reason: 'usage_limit' },
   { jobId: 'one', type: 'resumed' },
   { jobId: 'one', type: 'step_ended', step: 'ask', outcome: 'approve' },

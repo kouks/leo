@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { all, INPUTS, setup, TEMPLATE } from './engineFixture';
+import { all, ASK, INPUTS, setup, TEMPLATE } from './engineFixture';
 import type { StepContext } from './executor';
 import { fakeExecutors } from './fakeExecutors';
 
@@ -84,8 +84,13 @@ describe('stop', () => {
     engine.startJob(TEMPLATE, INPUTS);
     await engine.idle();
     expect(leo.job().status).toBe('waiting');
+    const [item] = engine.inbox();
     engine.stop('1');
-    expect(leo.job()).toMatchObject({ status: 'stopped', reason: null });
+    expect(leo.job()).toMatchObject({ status: 'stopped', reason: null, ask: null });
+    expect(engine.inbox()).toEqual([]);
+    expect(() => {
+      engine.resolve(item?.id ?? '', { choice: 'Yes' });
+    }).toThrow('waits for an answer');
 
     const done = leo.engine(fakeExecutors());
     done.startJob(TEMPLATE, INPUTS);
@@ -153,13 +158,14 @@ describe('the time limit of a step', () => {
     const asking = leo.engine(
       all(async function* () {
         await sleep(20);
-        yield { type: 'waiting' };
+        yield { type: 'waiting', ask: ASK };
       }),
     );
     asking.startJob(TEMPLATE, INPUTS);
     await minutes(20 + 600);
-    leo.log.append({ jobId: '1', type: 'resumed' });
-    leo.engine(endless().executors).resume();
+    await asking.close();
+    const next = leo.engine(endless().executors);
+    next.resolve(next.inbox()[0]?.id ?? '', { choice: 'yes' });
     await minutes(9);
     expect(leo.job().status).toBe('running');
     await minutes(1);

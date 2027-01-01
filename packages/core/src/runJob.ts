@@ -2,7 +2,7 @@ import { must } from './assert';
 import type { Executors, StepContext, StepEvent } from './executor';
 import type { Job } from './job';
 import type { JobEvent } from './jobEvent';
-import { nextTransition } from './jobState';
+import { nextTransition } from './nextTransition';
 import type { Scheduler } from './scheduler';
 
 /** Writes an event to the log and returns the job after it. */
@@ -40,7 +40,7 @@ const eventOf = (jobId: string, step: string, event: StepEvent): JobEvent => {
     case 'usage':
       return { jobId, type: 'step_event', step, event };
     case 'waiting':
-      return { jobId, type: 'waiting', step, reason: 'human' };
+      return { jobId, type: 'waiting', step, reason: 'human', ask: event.ask };
     case 'ended':
       return { ...event, jobId, type: 'step_ended', step };
   }

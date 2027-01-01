@@ -1,4 +1,5 @@
 import type { Activity } from '@leo/core/api';
+import type { Answer, Ask } from '@leo/core/ask';
 import { must } from '@leo/core/assert';
 import type { LoggedEvent } from '@leo/core/eventLog';
 import type { Job, PauseReason } from '@leo/core/job';
@@ -75,11 +76,22 @@ const failed = (job: Job, { reason }: EventOf<'failed'>): Line => ({
   text: `Failed: ${reason === 'timeout' ? `${nameOf(job, job.currentStep ?? '')} ran out of time` : reason}`,
 });
 
+const labelOf = ({ choices }: Ask, answer: string): string =>
+  choices.find(({ id }) => id === answer)?.label ?? answer;
+
+const answered = ({ ask }: Job, answer: Answer): Line => {
+  if ('text' in answer) return { text: `You: ${answer.text}` };
+  const label = labelOf(must(ask, 'An answer has an ask'), answer.choice);
+  return { text: `You: ${label}${answer.note === undefined ? '' : `. ${answer.note}`}` };
+};
+
 const jobLine = (
   job: Job,
-  event: EventOf<'paused' | 'resumed' | 'stopped' | 'failed' | 'done'>,
+  event: EventOf<'answered' | 'paused' | 'resumed' | 'stopped' | 'failed' | 'done'>,
 ): Line => {
   switch (event.type) {
+    case 'answered':
+      return answered(job, event.answer);
     case 'paused':
       return { text: PAUSES[event.reason] };
     case 'resumed':

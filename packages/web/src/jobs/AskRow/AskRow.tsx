@@ -1,6 +1,6 @@
 import { Link } from 'react-aria-components';
 
-import type { Ask } from '@leo/core/api';
+import type { AskSummary } from '@leo/core/api';
 
 import { Chip } from '@/ui/Chip/Chip';
 import { Icon } from '@/ui/Icon/Icon';
@@ -8,7 +8,7 @@ import { Icon } from '@/ui/Icon/Icon';
 import { KINDS } from '../jobStatus';
 import * as css from './AskRow.css';
 
-export type AskRowProps = Ask & {
+export type AskRowProps = AskSummary & {
   /** The job and its step: "CSV export · Spec". */
   readonly where: string;
   /** How long it has waited: "2 min". */

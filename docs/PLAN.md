@@ -105,7 +105,7 @@ steps:
 
 A template only arranges steps, wires each outcome to the next step, and sets limits. Everything inside a step belongs to the step. Validate on save: every outcome is wired, every target exists, every input type comes from an enabled integration.
 
-`max_rounds` is shared by all send-backs to the same step. When it runs out, the job stops and asks the owner.
+`max_rounds` is shared by all send-backs to the same step. When it runs out, the job asks the owner: one more round, or stop.
 
 ### Job
 
@@ -129,6 +129,9 @@ interface StepExecutor {
 }
 ```
 
+- A step that needs the owner ends its run with what it asks: a prompt, its choices and whether free text will do. The job waits without a slot, and the step is run again once they answer, with the answer in its context. So a wait survives a restart, and nothing that only lives in memory holds a job up.
+- The inbox is read from the log: a job asks one thing at a time, so an open item is the last event of a job that waits. An answer that does not fit its item, or comes second, changes nothing.
+- A human step asks its prompt with a button per outcome. An outcome that sends the job back needs a note, which the next step gets.
 - A scheduler caps how many agent steps run at once (default 3). Extra jobs queue.
 - Stopping Leo ends the steps that run and records nothing more. At the next start, each job runs its current step again, in the same clone.
 - Stopping a job ends its step and the job for good, wherever it is: in a step, in the queue or waiting for the owner.

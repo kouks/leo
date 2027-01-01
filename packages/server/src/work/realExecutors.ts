@@ -2,6 +2,7 @@ import path from 'node:path';
 
 import { must } from '@leo/core/assert';
 import type { Executors, StepContext, StepExecutor } from '@leo/core/executor';
+import { humanExecutor } from '@leo/core/humanExecutor';
 import type { Job } from '@leo/core/job';
 import { createAgentExecutor } from '@leo/runner/agentExecutor';
 import { createScriptExecutor } from '@leo/runner/scriptExecutor';
@@ -12,7 +13,7 @@ import { readAgentFile } from './agentFile';
 import { readToken } from './claudeToken';
 import { sourceOf } from './newJob';
 
-/** shortcut: a step Leo can't do yet ends with its first outcome. M4, M6 and M8 replace these. */
+/** shortcut: a step Leo can't do yet ends with its first outcome. M6 and M8 replace these. */
 const skipped: StepExecutor = {
   async *run({ step: { definition } }) {
     yield await Promise.resolve({ type: 'output' as const, text: `${definition.name}: skipped` });
@@ -49,6 +50,6 @@ export const realExecutors = ({ clones, home, env }: RealExecutorsOptions): Exec
     script: withResults(createScriptExecutor(options), collect),
     gate: skipped,
     action: skipped,
-    human: skipped,
+    human: humanExecutor,
   };
 };

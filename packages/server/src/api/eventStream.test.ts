@@ -126,7 +126,7 @@ it('sends nothing old to a client that never was connected', async () => {
 
 it('lets go of a client that does not read, and serves the others', async () => {
   const id = await api.run({ spec: [null] });
-  api.log.append({ jobId: id, type: 'resumed' });
+  api.log.append({ jobId: id, type: 'answered', answer: { choice: 'Yes' } });
   const other = await listen();
   const { hostname, port } = new URL(api.link);
   const stuck = connect(Number(port), hostname);

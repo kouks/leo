@@ -6,6 +6,7 @@ const AT_WORK: ReadonlySet<LoggedEvent['type']> = new Set([
   'slot_taken',
   'step_restarted',
   'step_event',
+  'answered',
   'resumed',
 ]);
 

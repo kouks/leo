@@ -90,21 +90,36 @@ describe('resume', () => {
     expect(runs.mock.calls.flat()).toEqual(['spec', 'build', 'checks']);
   });
 
-  it('leaves a waiting job waiting, and runs its step again once it may go on', async () => {
+  it('leaves a waiting job waiting, and what it asks open', async () => {
     const leo = setup();
     const first = leo.engine(fakeExecutors({ evaluate: ['sensitive'], your_review: [null] }));
     first.startJob(TEMPLATE, INPUTS);
     await first.idle();
+    const items = first.inbox();
 
-    const next = leo.engine(fakeExecutors());
+    const next = leo.engine(fakeExecutors({ your_review: [null] }));
     next.resume();
     await next.idle();
     expect(leo.job()).toMatchObject({ status: 'waiting', currentStep: 'your_review' });
+    expect(next.inbox()).toEqual(items);
 
-    leo.log.append({ jobId: '1', type: 'resumed' });
-    next.resume();
+    next.resolve(items[0]?.id ?? '', { choice: 'approve' });
     await next.idle();
     expect(leo.job()).toMatchObject({ status: 'done', rounds: { your_review: 1 } });
+  });
+
+  it('gives a step its answer again when Leo stopped before the step ended', async () => {
+    const leo = setup();
+    const script = { evaluate: ['sensitive'], your_review: [null] };
+    const first = leo.engine(fakeExecutors(script));
+    first.startJob(TEMPLATE, INPUTS);
+    await first.idle();
+    leo.log.append({ jobId: '1', type: 'answered', answer: { choice: 'approve' } });
+
+    const next = leo.engine(fakeExecutors(script));
+    next.resume();
+    await next.idle();
+    expect(leo.path().slice(-4)).toEqual(['your_review', 'open_pr', 'watch_ci', 'done']);
   });
 
   it('adds nothing to a job that is over', async () => {

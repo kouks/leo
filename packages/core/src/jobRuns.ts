@@ -14,7 +14,7 @@ export type JobRunsOptions = {
 
 /** The jobs under way in one engine. */
 export type JobRuns = {
-  /** Runs a job in the background, from where it is. */
+  /** Runs a job in the background, from where it is, once its last run is over. */
   readonly start: (job: Job) => void;
   readonly has: (jobId: string) => boolean;
   /** Cuts a job's step short. Nothing more is recorded of it. */
@@ -41,6 +41,20 @@ const recordTo =
     return after;
   };
 
+const runAfter = async (
+  before: Promise<unknown> | undefined,
+  signal: AbortSignal,
+  run: () => Promise<void>,
+): Promise<void> => {
+  await before;
+  try {
+    signal.throwIfAborted();
+    await run();
+  } catch (error) {
+    if (!signal.aborted) throw error;
+  }
+};
+
 export const createJobRuns = ({ log, executors, agentSlots = 3 }: JobRunsOptions): JobRuns => {
   const scheduler = createScheduler(agentSlots);
   const runs = new Map<string, Run>();
@@ -55,11 +69,12 @@ export const createJobRuns = ({ log, executors, agentSlots = 3 }: JobRunsOptions
       const stopping = new AbortController();
       const signal = AbortSignal.any([closing.signal, stopping.signal]);
       const record = recordTo(log, signal);
-      const ended = runJob(job, { executors, record, scheduler, signal, timeAtWork: timeOf })
-        .catch((error: unknown) => {
-          if (!signal.aborted) throw error;
-        })
-        .finally(() => runs.delete(job.id));
+      const options = { executors, record, scheduler, signal, timeAtWork: timeOf };
+      // A step that asks the owner may still be ending when they answer.
+      const before = runs.get(job.id)?.ended;
+      const ended = runAfter(before, signal, () => runJob(job, options)).finally(() => {
+        if (runs.get(job.id)?.ended === ended) runs.delete(job.id);
+      });
       runs.set(job.id, { stopping, ended });
     },
     has: (jobId) => runs.has(jobId),

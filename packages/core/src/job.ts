@@ -1,3 +1,4 @@
+import type { Answered, Ask } from './ask';
 import type { CheckResult } from './executor';
 import type { ResolvedInput } from './integration';
 import type { StepRevision } from './step';
@@ -26,6 +27,10 @@ export type Job = {
   readonly status: JobStatus;
   /** Why the job is waiting or paused, or why it failed. */
   readonly reason: string | null;
+  /** What the job waits for the owner to answer. */
+  readonly ask: Ask | null;
+  /** What the owner has answered since the current step started, or since it ended if it has. */
+  readonly answers: readonly Answered[];
   /** The step the job is in, as a key of `template.steps`. Null until the first one starts. */
   readonly currentStep: string | null;
   /** Whether the current step is waiting for a free slot. The job still counts as running. */

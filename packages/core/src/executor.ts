@@ -1,3 +1,4 @@
+import type { Ask } from './ask';
 import type { Job } from './job';
 import type { Step, StepRevision } from './step';
 
@@ -33,8 +34,8 @@ export type CheckResult = {
 /** A run is over at its first `ended` or `waiting`. */
 export type StepEvent =
   | StepReport
-  /** The step needs the owner. It is run again once the job carries on. */
-  | { readonly type: 'waiting' }
+  /** The step needs the owner. It is run again once they answer, with the answer in `job.answers`. */
+  | { readonly type: 'waiting'; readonly ask: Ask }
   | {
       readonly type: 'ended';
       readonly outcome: string;

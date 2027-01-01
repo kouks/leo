@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import type { Ask } from './ask';
 import { openDatabase } from './database';
 import { createEngine, type EngineOptions } from './engine';
 import { createEventLog } from './eventLog';
@@ -16,6 +17,13 @@ export const TEMPLATE = loadTemplate(
   readFileSync(path.join(ROOT, 'templates/implement-feature.yaml'), 'utf8'),
 );
 export const INPUTS = { ticket: [{ ref: 'LIN-482', title: 'CSV export' }] };
+
+export const ASK: Ask = {
+  kind: 'question',
+  prompt: 'All rows?',
+  choices: [{ id: 'yes', label: 'Yes' }],
+  takesText: true,
+};
 
 /** A database with the built-in steps. Each engine made on it is a new run of Leo. */
 export const setup = (now = () => new Date(0)) => {

@@ -1,5 +1,4 @@
-import type { Ask, JobInput, JobSummary, StepSummary } from '@leo/core/api';
-import { must } from '@leo/core/assert';
+import type { JobInput, JobSummary, StepSummary } from '@leo/core/api';
 import type { Job, JobTemplate } from '@leo/core/job';
 
 import type { Progress } from './progress';
@@ -28,23 +27,6 @@ export const inputsOf = ({
     })),
   );
 
-/** The step a job would enter next, had it any rounds left. */
-const nextOf = ({ template, currentStep, outcome }: Job): string =>
-  template.steps[currentStep ?? '']?.next[outcome ?? ''] ?? '';
-
-const askOf = (job: Job): Ask | null => {
-  const { status, reason, currentStep, template } = job;
-  if (status !== 'waiting') return null;
-  if (reason === 'round_limit') {
-    const rounds = `${nameOf(job, nextOf(job))} has had its ${template.limits.max_rounds} rounds`;
-    return { kind: 'question', ask: `${rounds}. Give it another?` };
-  }
-  const { definition } = must(template.steps[currentStep ?? ''], `Job ${job.id} is in no step`).use;
-  return definition.type === 'human'
-    ? { kind: 'review', ask: definition.prompt }
-    : { kind: 'question', ask: `${definition.name} has a question` };
-};
-
 export const summaryOf = ({ job, startedAt, tokens, last }: Progress): JobSummary => {
   const { id, status, currentStep, commit, template, rounds } = job;
   const [source = null] = inputsOf(job);
@@ -58,7 +40,7 @@ export const summaryOf = ({ job, startedAt, tokens, last }: Progress): JobSummar
     template: { name: template.name, title: template.title },
     round: Math.max(1, ...Object.values(rounds)),
     maxRounds: template.limits.max_rounds,
-    waitingOn: askOf(job),
+    waitingOn: job.ask && { kind: job.ask.kind, ask: job.ask.prompt },
     tokens,
     startedAt,
     updatedAt: last.at,

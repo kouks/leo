@@ -1,4 +1,5 @@
-import type { AskKind, JobSummary } from '@leo/core/api';
+import type { JobSummary } from '@leo/core/api';
+import type { AskKind } from '@leo/core/ask';
 import type { JobStatus } from '@leo/core/job';
 
 import type { ChipProps } from '@/ui/Chip/Chip';

@@ -1,8 +1,11 @@
+import type { Answer, InboxItem } from './ask';
 import type { EventLog, LoggedEvent } from './eventLog';
 import type { Executors } from './executor';
+import { itemFor, openItems } from './inbox';
 import type { Job, JobTemplate } from './job';
 import { createJobRuns } from './jobRuns';
 import { isOver, jobState } from './jobState';
+import { STOP } from './nextTransition';
 import type { RecordEvent } from './runJob';
 import type { StepLibrary } from './stepLibrary';
 import type { Template } from './template';
@@ -22,6 +25,10 @@ export type Engine = {
   readonly resume: () => void;
   /** Stops a job for good, and ends its step if one runs. Does nothing to a job that is over. */
   readonly stop: (jobId: string) => void;
+  /** What waits for the owner, oldest first. */
+  readonly inbox: () => readonly InboxItem[];
+  /** Answers an item, and its job carries on. Throws if it is not open or the answer doesn't fit. */
+  readonly resolve: (itemId: string, answer: Answer) => void;
   /** The ids of the jobs that wait for an agent slot, first in line first. */
   readonly queue: () => readonly string[];
   /** Resolves once every job is over or halted. */
@@ -66,6 +73,13 @@ export const createEngine = (options: EngineOptions): Engine => {
   const { log, steps } = options;
   const runs = createJobRuns(options);
   const { record } = runs;
+  const stop = (jobId: string): void => {
+    const job = jobState(log.eventsOf(jobId));
+    if (isOver(job)) return;
+    // First, so that its step has no more to say.
+    runs.abort(jobId);
+    record(job, { jobId, type: 'stopped' });
+  };
 
   return {
     startJob: (template, inputs) => {
@@ -80,12 +94,14 @@ export const createEngine = (options: EngineOptions): Engine => {
         if (!runs.has(job.id)) runs.start(restarted(job, record));
       }
     },
-    stop: (jobId) => {
+    stop,
+    inbox: () => openItems(log),
+    resolve: (itemId, answer) => {
+      const { jobId } = itemFor(log, itemId, answer);
       const job = jobState(log.eventsOf(jobId));
-      if (isOver(job)) return;
-      // First, so that its step has no more to say.
-      runs.abort(jobId);
-      record(job, { jobId, type: 'stopped' });
+      const isStop = job.reason === 'round_limit' && 'choice' in answer && answer.choice === STOP;
+      if (isStop) stop(jobId);
+      else runs.start(record(job, structuredClone({ jobId, type: 'answered', answer })));
     },
     queue: runs.queue,
     idle: runs.idle,

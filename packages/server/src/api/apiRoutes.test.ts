@@ -60,7 +60,7 @@ describe('the list of jobs', () => {
         template: TEMPLATE,
         round: 1,
         maxRounds: 3,
-        waitingOn: { kind: 'review', ask: 'Approve this change?' },
+        waitingOn: { kind: 'question', ask: 'Approve this change?' },
         tokens: 0,
         startedAt: api.log.eventsOf('1')[0]?.at,
         updatedAt: api.log.eventsOf('1').at(-1)?.at,
@@ -205,7 +205,7 @@ describe('one job', () => {
     const step = (key: string, outcome: string, left: { spec?: string; note?: string }) => {
       api.log.append({ jobId: id, type: 'step_ended', step: key, outcome, ...left });
     };
-    api.log.append({ jobId: id, type: 'resumed' });
+    api.log.append({ jobId: id, type: 'answered', answer: { choice: 'Yes' } });
     step('spec', 'ok', { spec: 'Export the table.', note: 'Wrote it' });
     api.log.append({ jobId: id, type: 'step_started', step: 'build' });
     step('build', 'ok', { note: '- not a spec' });
@@ -224,10 +224,20 @@ describe('one job', () => {
 
   it('names the step that took too long', async () => {
     const id = await api.run({ spec: [null] });
-    api.log.append({ jobId: id, type: 'resumed' });
+    api.log.append({ jobId: id, type: 'answered', answer: { choice: 'Yes' } });
     api.log.append({ jobId: id, type: 'step_restarted', step: 'spec' });
     api.log.append({ jobId: id, type: 'failed', reason: 'timeout' });
-    expect((await lines(id)).slice(-2)).toEqual(['Resumed', 'Failed: Spec ran out of time']);
+    expect((await lines(id)).slice(-2)).toEqual(['You: Yes', 'Failed: Spec ran out of time']);
+  });
+
+  it.each([
+    [{ choice: 'approve' }, 'You: Approve'],
+    [{ choice: 'changes', note: 'Keep the old route' }, 'You: Changes. Keep the old route'],
+    [{ text: 'Only the active ones' }, 'You: Only the active ones'],
+  ])('says what the owner answered: %o', async (answer, line) => {
+    const id = await api.run(FAKE_SCENARIOS.sensitive);
+    api.log.append({ jobId: id, type: 'answered', answer });
+    expect((await lines(id)).at(-1)).toBe(line);
   });
 
   it('adds up what its agents used', async () => {

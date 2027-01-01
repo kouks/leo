@@ -1,3 +1,4 @@
+import type { AskKind } from './ask';
 import type { CheckResult } from './executor';
 import type { ResolvedInput } from './integration';
 import type { Job, JobTemplate } from './job';
@@ -17,10 +18,8 @@ export type TemplateSummary = Pick<JobTemplate, 'name' | 'title'> & {
   readonly steps: readonly StepSummary[];
 };
 
-export type AskKind = 'question' | 'permission' | 'review' | 'plan';
-
 /** What a job wants from the owner: `ask` is the question in a line. */
-export type Ask = { readonly kind: AskKind; readonly ask: string };
+export type AskSummary = { readonly kind: AskKind; readonly ask: string };
 
 /** Something a job was given, such as a ticket. */
 export type JobInput = Omit<ResolvedInput, 'markdown'> & {
@@ -36,7 +35,7 @@ export type JobSummary = Pick<Job, 'id' | 'status' | 'currentStep' | 'commit'> &
   /** The most times the job has entered any one step. */
   readonly round: number;
   readonly maxRounds: number;
-  readonly waitingOn: Ask | null;
+  readonly waitingOn: AskSummary | null;
   /** What its agents have used so far, without what they read from the cache again and again. */
   readonly tokens: number;
   /** ISO times. */
