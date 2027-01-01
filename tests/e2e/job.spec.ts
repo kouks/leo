@@ -16,7 +16,7 @@ test('a job can be opened, followed and left again', async ({ ownersPage: page }
 
   // It goes on by itself, until it needs the owner.
   const lines = page.getByRole('tabpanel', { name: 'Activity' }).getByRole('listitem');
-  await expect(lines.first()).toContainText('Spec: waiting for you', { timeout: 15_000 });
+  await expect(lines.first()).toContainText('Spec: Carry on like this?', { timeout: 15_000 });
   await expect(lines.nth(1)).toContainText('Read src/table/columns.ts');
   await expect(status('Question')).toBeVisible();
 

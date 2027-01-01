@@ -38,14 +38,24 @@ const USAGE = {
 };
 
 export const result = (fields: Readonly<Record<string, unknown>>): SDKMessage =>
-  message({ type: 'result', subtype: 'success', is_error: false, modelUsage: USAGE, ...fields });
+  message({
+    type: 'result',
+    subtype: 'success',
+    is_error: false,
+    session_id: 'abc',
+    modelUsage: USAGE,
+    ...fields,
+  });
 
 type StubSession = { options?: Options; said: unknown[]; isOver: boolean };
 
-/** Runs the step in a session that sends `messages`, and keeps what the session was given. */
+/** What a session sends: the same every time, or what comes of its options. */
+type Play = readonly SDKMessage[] | ((options: Options) => AsyncIterable<SDKMessage>);
+
+/** Runs the step in a stand-in for a session, and keeps what the session was given. */
 export const runAgent = async (
   context: StepContext,
-  messages: readonly SDKMessage[],
+  play: Play,
   onEvent: (event: StepEvent) => unknown = () => undefined,
 ) => {
   const session: StubSession = { said: [], isOver: false };
@@ -54,7 +64,7 @@ export const runAgent = async (
       session.options = given.options;
       for await (const said of given.prompt) session.said.push(said.message.content);
       try {
-        yield* messages;
+        yield* typeof play === 'function' ? play(given.options) : play;
       } finally {
         session.isOver = true;
       }

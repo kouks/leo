@@ -35,6 +35,8 @@ export type Job = {
   readonly currentStep: string | null;
   /** Whether the current step is waiting for a free slot. The job still counts as running. */
   readonly queued: boolean;
+  /** The Claude session of the current step, once it has one. */
+  readonly session: string | null;
   /** What the current step ended with, or null while it has not ended. */
   readonly outcome: string | null;
   /** What the last step to end had to say to the next one. */

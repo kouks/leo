@@ -41,7 +41,7 @@ export const summaryOf = ({ job, startedAt, tokens, last }: Progress): JobSummar
     round: Math.max(1, ...Object.values(rounds)),
     maxRounds: template.limits.max_rounds,
     waitingOn: job.ask && { kind: job.ask.kind, ask: job.ask.prompt },
-    tokens,
+    tokens: Object.values(tokens).reduce((sum, used) => sum + used, 0),
     startedAt,
     updatedAt: last.at,
     seq: last.seq,

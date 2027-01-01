@@ -5,6 +5,8 @@ export type Choice = {
   readonly id: string;
   /** What its button says: "Approve". */
   readonly label: string;
+  /** What choosing it means, in a line. */
+  readonly hint?: string;
   /** Whether the owner has to say why. */
   readonly needsNote?: boolean;
 };
@@ -14,6 +16,10 @@ export type Ask = {
   readonly kind: AskKind;
   /** The question in a line. */
   readonly prompt: string;
+  /** What exactly it is about, such as the command to run. */
+  readonly code?: string;
+  /** Why the agent wants it, in its own words. */
+  readonly reason?: string;
   readonly choices: readonly Choice[];
   /** Whether the owner may answer in their own words instead. */
   readonly takesText?: boolean;
