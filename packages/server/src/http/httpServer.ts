@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 
 import { createGuard, type Guard } from './guard';
 import { sendJson, sendText } from './reply';
+import { Refusal } from './request';
 import { sendWebFile } from './webFiles';
 
 /** Only this computer can connect. */
@@ -30,8 +31,8 @@ export type Exchange = {
   readonly params: Readonly<Record<string, string | undefined>>;
 };
 
-/** What the server answers under `/api`, by path. All of it only reads so far. */
-export type Routes = Readonly<Record<string, (exchange: Exchange) => void>>;
+/** What the server answers under `/api`, by path: `/api/jobs` reads, and `POST /api/jobs` does. */
+export type Routes = Readonly<Record<string, (exchange: Exchange) => void | Promise<void>>>;
 
 export type HttpServerOptions = {
   /** 0 takes any free one. */
@@ -54,15 +55,15 @@ const signIn = (response: ServerResponse, guard: Guard, token: string | null): v
 };
 
 const createRouter = (routes: Routes) => {
-  const patterns = Object.entries(routes).map(([pathname, handle]) => ({
-    pattern: new URLPattern({ pathname }),
-    handle,
-  }));
-  return (exchange: Omit<Exchange, 'params'>): void => {
-    for (const { pattern, handle } of patterns) {
+  const patterns = Object.entries(routes).map(([name, handle]) => {
+    const [pathname = '', method = 'GET'] = name.split(' ').reverse();
+    return { pattern: new URLPattern({ pathname }), method, handle };
+  });
+  return async (exchange: Omit<Exchange, 'params'>): Promise<void> => {
+    for (const { pattern, method, handle } of patterns) {
       const params = pattern.exec(exchange.url)?.pathname.groups;
-      if (params !== undefined && exchange.request.method === 'GET') {
-        handle({ ...exchange, params });
+      if (params !== undefined && exchange.request.method === method) {
+        await handle({ ...exchange, params });
         return;
       }
     }
@@ -80,7 +81,7 @@ const createHandler = (origin: string, guard: Guard, options: HttpServerOptions)
     } else if (refusal !== null) {
       sendText(response, refusal, REFUSALS[refusal]);
     } else if (url.pathname.startsWith('/api/')) {
-      route({ request, response, url });
+      await route({ request, response, url });
     } else {
       await sendWebFile(response, options.webDir, url.pathname);
     }
@@ -98,6 +99,10 @@ export const startHttpServer = async (options: HttpServerOptions): Promise<HttpS
   server.on('request', (request, response) => {
     for (const [name, value] of Object.entries(HEADERS)) response.setHeader(name, value);
     handle(request, response).catch((error: unknown) => {
+      if (error instanceof Refusal) {
+        sendJson(response, error.status, { error: error.message });
+        return;
+      }
       options.complain(String(error));
       if (response.headersSent) response.destroy();
       else sendJson(response, 500, { error: 'Leo could not answer. Its terminal says why.' });

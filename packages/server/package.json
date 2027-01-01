@@ -9,6 +9,7 @@
     "@leo/integrations-linear": "workspace:*",
     "@leo/integrations-notion": "workspace:*",
     "@leo/integrations-sdk": "workspace:*",
-    "@leo/runner": "workspace:*"
+    "@leo/runner": "workspace:*",
+    "zod": "^4.6.7"
   }
 }

@@ -13,9 +13,14 @@ export type JobRunner = {
   readonly record: RecordEvent;
   /** Agent steps share its slots. */
   readonly scheduler: Scheduler;
+  /** Aborts once the engine closes. */
+  readonly signal: AbortSignal;
 };
 
-const contextOf = (job: Job): StepContext & { readonly key: string } => {
+const contextOf = (
+  job: Job,
+  { signal }: Pick<JobRunner, 'signal'>,
+): StepContext & { readonly key: string } => {
   const key = must(job.currentStep, `Job ${job.id} is in no step`);
   return {
     key,
@@ -23,7 +28,7 @@ const contextOf = (job: Job): StepContext & { readonly key: string } => {
     step: must(job.template.steps[key], `Job ${job.id} has no step "${key}"`).use,
     round: must(job.rounds[key], `Job ${job.id} never entered "${key}"`),
     note: job.note,
-    signal: new AbortController().signal,
+    signal,
   };
 };
 
@@ -46,8 +51,9 @@ const failure = (jobId: string, error: unknown): JobEvent => ({
   reason: error instanceof Error ? error.message : String(error),
 });
 
-const runExecutor = async (started: Job, { executors, record }: JobRunner): Promise<Job> => {
-  const { key, ...context } = contextOf(started);
+const runExecutor = async (started: Job, runner: JobRunner): Promise<Job> => {
+  const { executors, record } = runner;
+  const { key, ...context } = contextOf(started, runner);
   let job = started;
   try {
     for await (const event of executors[context.step.definition.type].run(context)) {
@@ -60,7 +66,7 @@ const runExecutor = async (started: Job, { executors, record }: JobRunner): Prom
   }
 };
 
-/** Takes a slot, after a wait in the queue if none is free. */
+/** Takes a slot, after a wait in the queue if none is free. The job is `queued` if it waited. */
 const takeSlot = async (job: Job, step: string, runner: JobRunner): Promise<Job> => {
   const { record, scheduler } = runner;
   const free = scheduler.tryTake();
@@ -68,15 +74,16 @@ const takeSlot = async (job: Job, step: string, runner: JobRunner): Promise<Job>
   // A job that was in the queue when Leo stopped is in the log as queued already.
   const queued = job.queued ? job : record(job, { jobId: job.id, type: 'step_queued', step });
   if (!free) await scheduler.wait(job.id);
-  return record(queued, { jobId: job.id, type: 'slot_taken', step });
+  return queued;
 };
 
 const runStep = async (job: Job, runner: JobRunner): Promise<Job> => {
-  const { key, step } = contextOf(job);
+  const { key, step } = contextOf(job, runner);
   if (step.definition.type !== 'agent') return runExecutor(job, runner);
   const ready = await takeSlot(job, key, runner);
   try {
-    return await runExecutor(ready, runner);
+    const taken = { jobId: job.id, type: 'slot_taken', step: key } as const;
+    return await runExecutor(ready.queued ? runner.record(ready, taken) : ready, runner);
   } finally {
     runner.scheduler.release();
   }

@@ -1,7 +1,10 @@
+import { rmSync } from 'node:fs';
+
 import type { FinishedJobs, JobDetail, JobSummary, TemplateSummary } from '@leo/core/api';
 import { FAKE_SCENARIOS } from '@leo/core/fakeScenarios';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { makeRepository } from '../git/gitFixture';
 import { startApi } from './apiFixture';
 
 const TEMPLATE = { name: 'implement-feature', title: 'Implement a feature' };
@@ -200,10 +203,21 @@ describe('one job', () => {
 
   it('gives away no prompts, commands or step definitions', async () => {
     const body = JSON.stringify(await detail(await api.run(FAKE_SCENARIOS['round-limit'])));
-    for (const secret of ['instructions', 'Turn the ticket', 'definition', 'command', 'globs']) {
+    for (const secret of ['instructions', 'inputs folder', 'definition', 'command', 'globs']) {
       expect(body).not.toContain(secret);
     }
   });
+});
+
+it('starts a job, and answers with its id', async () => {
+  const { folder, repository } = makeRepository();
+  const job = { template: 'implement-feature', repository, name: 'CSV export', task: 'Export it' };
+  const response = await api.post('/api/jobs', job);
+  expect(response.status).toBe(201);
+  expect(await response.json()).toEqual({ id: '1' });
+  expect((await api.post('/api/jobs', { ...job, name: '' })).status).toBe(400);
+  expect(api.jobs).toEqual([job]);
+  rmSync(folder, { recursive: true });
 });
 
 it.each(['/api/templates', '/api/jobs', '/api/jobs/1', '/api/events'])(

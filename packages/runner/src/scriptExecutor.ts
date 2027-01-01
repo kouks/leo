@@ -26,7 +26,7 @@ const noteOf = (failed: readonly CheckResult[]): string =>
 export const createScriptExecutor = (options: ScriptExecutorOptions): StepExecutor => ({
   async *run({ job, step: { definition: step }, signal }) {
     invariant(step.type === 'script', `"${step.id}" is not a script step`);
-    const { dir, home } = options.workspaceOf(job);
+    const { dir, home } = await options.workspaceOf(job);
     const env = { ...stepEnv(options.env, home), CI: '1' };
     const checks: CheckResult[] = [];
     for (const command of step.commands) {

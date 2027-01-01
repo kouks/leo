@@ -34,10 +34,7 @@ const sourceOf = (jobId: string, rest: Partial<JobSource> = {}): JobSource => ({
 });
 
 /** Opens a job's clone and returns its folder. */
-const open = async (source: JobSource): Promise<string> => {
-  await clones.open(source);
-  return clones.folderOf(source.jobId).dir;
-};
+const open = async (source: JobSource): Promise<string> => (await clones.open(source)).dir;
 
 const mirrorDir = () => {
   const mirrors = path.join(acme.dataDir, 'mirrors');
@@ -47,12 +44,22 @@ const mirrorDir = () => {
 
 describe("a job's clone", () => {
   it('is on a branch of its own, from the branch the repository is on', async () => {
-    const dir = await open(sourceOf('14'));
+    const { dir, home, inputs, base } = await clones.open(sourceOf('14'));
     expect(git(dir, 'branch', '--show-current')).toBe('leo/14-csv-export');
     expect(git(dir, 'rev-parse', 'HEAD')).toBe(acme.first);
+    expect(base).toBe(acme.first);
     expect(readFileSync(path.join(dir, 'README.md'), 'utf8')).toBe('# Acme\n');
-    expect(existsSync(clones.folderOf('14').inputs)).toBe(true);
-    expect(existsSync(clones.folderOf('14').home)).toBe(true);
+    expect([home, inputs].map((folder) => readdirSync(folder))).toEqual([[], []]);
+  });
+
+  it('comes with what the job was given, and later keeps what the steps made of it', async () => {
+    const source = sourceOf('1', { inputs: { 'ticket.md': 'Export it' } });
+    const { inputs } = await clones.open(source);
+    const ticket = path.join(inputs, 'ticket.md');
+    expect(readFileSync(ticket, 'utf8')).toBe('Export it');
+    writeFileSync(ticket, 'Changed');
+    await clones.open(source);
+    expect(readFileSync(ticket, 'utf8')).toBe('Changed');
   });
 
   it('starts from another branch when asked', async () => {
@@ -97,10 +104,10 @@ describe("a job's clone", () => {
   });
 
   it('is made again if Leo stopped halfway', async () => {
-    const { dir } = clones.folderOf('1');
-    mkdirSync(`${dir}.unfinished/.git`, { recursive: true });
+    const unfinished = path.join(acme.dataDir, 'jobs/1/work.unfinished');
+    mkdirSync(path.join(unfinished, '.git'), { recursive: true });
     expect(git(await open(sourceOf('1')), 'rev-parse', 'HEAD')).toBe(acme.first);
-    expect(existsSync(`${dir}.unfinished`)).toBe(false);
+    expect(existsSync(unfinished)).toBe(false);
   });
 
   it('can be made at the same time as others', async () => {

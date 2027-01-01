@@ -1,10 +1,12 @@
-import type { TemplateSummary } from '@leo/core/api';
+import type { NewJob, TemplateSummary } from '@leo/core/api';
 import type { EventLog } from '@leo/core/eventLog';
 import type { StepLibrary } from '@leo/core/stepLibrary';
 
 import type { Routes } from '../http/httpServer';
 import { sendJson } from '../http/reply';
+import { readJson } from '../http/request';
 import { readTemplate, templateNames } from '../leo';
+import { NEW_JOB } from '../work/newJob';
 import { streamEvents } from './eventStream';
 import { createJobBoard } from './jobBoard';
 import { detailOf } from './jobDetail';
@@ -22,10 +24,15 @@ const templatesWith = ({ resolveStep }: Pick<StepLibrary, 'resolveStep'>) =>
     };
   });
 
-export type ApiOptions = { readonly log: EventLog; readonly steps: StepLibrary };
+export type ApiOptions = {
+  readonly log: EventLog;
+  readonly steps: StepLibrary;
+  /** Returns the job's id. Throws a `Refusal` if it cannot start. */
+  readonly startJob: (job: NewJob) => string;
+};
 
 /** What the web can ask. The answers' types are in core's `api.ts`. */
-export const apiRoutes = ({ log, steps }: ApiOptions): Routes => {
+export const apiRoutes = ({ log, steps, startJob }: ApiOptions): Routes => {
   const board = createJobBoard(log);
   return {
     '/api/health': ({ response }) => {
@@ -41,6 +48,9 @@ export const apiRoutes = ({ log, steps }: ApiOptions): Routes => {
       const { searchParams: query } = url;
       if (query.get('finished') !== 'true') sendJson(response, 200, board.active());
       else sendJson(response, 200, board.finished(Number(query.get('before') ?? Infinity)));
+    },
+    'POST /api/jobs': async ({ request, response }) => {
+      sendJson(response, 201, { id: startJob(await readJson(request, NEW_JOB)) });
     },
     '/api/jobs/:id': ({ response, params }) => {
       const events = log.eventsOf(params['id'] ?? '');

@@ -1,0 +1,44 @@
+import type { IncomingMessage } from 'node:http';
+
+import { z } from 'zod';
+
+const MAX_BYTES = 1_000_000;
+
+/** What was asked cannot be done, in words for whoever asked. */
+export class Refusal extends Error {
+  readonly status: 400 | 404 | 409 | 413 | 415;
+
+  constructor(status: Refusal['status'], message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const readText = async (request: IncomingMessage): Promise<string> => {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request as AsyncIterable<Buffer>) {
+    size += chunk.length;
+    if (size > MAX_BYTES) throw new Refusal(413, 'That is too long.');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+};
+
+const parse = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Refusal(400, 'That is not JSON.');
+  }
+};
+
+/** Reads a request's JSON. Throws a `Refusal` that says what is wrong with it. */
+export const readJson = async <T>(request: IncomingMessage, schema: z.ZodType<T>): Promise<T> => {
+  if (request.headers['content-type'] !== 'application/json') {
+    throw new Refusal(415, 'Send JSON.');
+  }
+  const result = schema.safeParse(parse(await readText(request)));
+  if (!result.success) throw new Refusal(400, z.prettifyError(result.error));
+  return result.data;
+};

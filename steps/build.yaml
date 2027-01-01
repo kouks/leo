@@ -4,7 +4,12 @@ type: agent
 outcomes: [ok]
 model: sonnet
 instructions:
-  prompt: Implement the spec. Keep the change small.
+  prompt: |
+    Implement SPEC.md from the inputs folder. Keep the change small, and follow the repository's own conventions: read its CLAUDE.md or README first if it has one.
+    If a step sent the job back, fix what it found first. REVIEW.md in the inputs folder has the last review's findings.
+    Add or update tests for what you change, and run them.
+    Commit your work on the current branch with a clear message. Only what is committed there counts, so leave nothing uncommitted. Do not push and do not switch branches.
+    End with ok once everything is committed.
 access:
   integrations: { linear: off, notion: off, github: read }
   mcpServers: {}

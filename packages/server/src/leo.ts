@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import path from 'node:path';
 
 import { openDatabase } from '@leo/core/database';
@@ -9,6 +10,9 @@ import type { Template } from '@leo/core/template';
 
 const ROOT = path.join(import.meta.dirname, '../../..');
 const TEMPLATES = path.join(ROOT, 'templates');
+
+/** The folder with everything Leo keeps. */
+export const leoHome = (): string => process.env['LEO_HOME'] ?? path.join(homedir(), '.leo');
 
 /** The built web UI. */
 export const WEB_DIR = path.join(ROOT, 'packages/web/dist');

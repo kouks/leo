@@ -64,12 +64,12 @@ test('the page can follow what happens', async ({ ownersPage }) => {
 });
 
 test('a restart needs its new link', async ({ home, page }) => {
-  const first = await serveLeo(home, '--port', '0');
+  const first = await serveLeo(home, ['--port', '0']);
   const { origin, port } = new URL(first.link);
   await page.goto(first.link);
   await first.stop();
 
-  const second = await serveLeo(home, '--port', port);
+  const second = await serveLeo(home, ['--port', port]);
   expect((await page.goto(origin))?.status()).toBe(401);
   await page.goto(second.link);
   await expect(page.getByRole('heading', dashboard)).toBeVisible();
@@ -77,7 +77,7 @@ test('a restart needs its new link', async ({ home, page }) => {
 });
 
 test('one data folder takes one Leo', async ({ home, leo }) => {
-  const second = await runLeo(home, 'serve', '--port', '0');
-  expect(second).toEqual({ code: 1, complaints: `Another Leo is using ${home}.\n` });
+  const second = await runLeo(home, ['serve', '--port', '0']);
+  expect(second).toMatchObject({ code: 1, complaints: `Another Leo is using ${home}.\n` });
   expect((await fetch(new URL('/', leo.link))).status).toBe(401);
 });

@@ -15,6 +15,8 @@ export type ResolvedInput = {
   readonly title: string;
   /** Its page in the service. */
   readonly url?: string;
+  /** What it says, as every step of the job reads it. */
+  readonly markdown?: string;
 };
 
 /** Something a job can take as input, such as a ticket. */

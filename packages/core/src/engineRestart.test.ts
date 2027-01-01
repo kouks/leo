@@ -20,6 +20,37 @@ const stuckInChecks = () => {
   return { leo, engine, runs };
 };
 
+/** Executors that go on until they are cut short. */
+const endless = () =>
+  all(async function* ({ signal }) {
+    yield await Promise.resolve({ type: 'output' as const, text: 'Working' });
+    await new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => {
+        reject(new Error('Cut short'));
+      });
+    });
+  });
+
+describe('close', () => {
+  it('ends the steps that run, and leaves their jobs to carry on', async () => {
+    const leo = setup();
+    // The second job waits for the first one's slot.
+    const engine = leo.engine(endless(), { agentSlots: 1 });
+    for (const inputs of [INPUTS, INPUTS]) engine.startJob(TEMPLATE, inputs);
+    await vi.waitFor(() => expect(leo.log.eventsOf('1')).toHaveLength(3));
+    const before = leo.log.eventsSince(0);
+
+    await engine.close();
+    expect(leo.log.eventsSince(0)).toEqual(before);
+    expect(leo.job('1')).toMatchObject({ status: 'running', currentStep: 'spec' });
+
+    const next = leo.engine(fakeExecutors());
+    next.resume();
+    await next.idle();
+    expect([leo.path('1'), leo.path('2')]).toEqual([HAPPY, HAPPY]);
+  });
+});
+
 describe('resume', () => {
   it('runs a step again that had started but not ended', async () => {
     const { leo } = stuckInChecks();

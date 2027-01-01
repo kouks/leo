@@ -4,7 +4,7 @@ A personal tool that runs software development loops with Claude Code agents and
 
 `docs/PLAN.md` is the brief: the domain model, the engine, isolation, the screens and the milestones. Read the parts your task touches before starting. This file has the conventions every task needs. When a convention changes, update the nearest `CLAUDE.md` in the same commit.
 
-**State:** milestones 1 and 2 of the plan are done: `packages/core` runs a template with fake steps, `pnpm leo run` shows it, and `pnpm leo serve` serves the web UI with the Dashboard, Job and History screens, which only read. `--fake` fills it with made-up jobs. Milestone 3 is under way: `packages/runner` runs agent and script steps, but the server does not use it yet, so a job in a real database fails at its next step. The integrations are shells.
+**State:** milestones 1 and 2 of the plan are done: `packages/core` runs a template with fake steps, `pnpm leo run` shows it, and `pnpm leo serve` serves the web UI with the Dashboard, Job and History screens, which only read. `--fake` fills it with made-up jobs. Milestone 3 is under way: `pnpm leo start` starts a real job, whose agent and script steps run on the host with the owner's rights, so only on a throwaway repository until Docker (milestone 5). Gate, action and human steps are skipped with their first outcome. The integrations are shells.
 
 ## Where the rest is
 
@@ -14,7 +14,7 @@ A personal tool that runs software development loops with Claude Code agents and
 | `packages/web/CLAUDE.md` | Components, styling, accessibility and copy                      |
 | `packages/*/CLAUDE.md`   | A package's own conventions, added once it has some worth a file |
 
-What Leo keeps is outside the repository, in `~/.leo` or the folder `LEO_HOME` names: its database, a folder per job (`jobs/<id>/`, with its clone in `work`), Leo's own copies of the repositories (`mirrors/`), and later settings. One Leo uses it at a time.
+What Leo keeps is outside the repository, in `~/.leo` or the folder `LEO_HOME` names: its database, a folder per job (`jobs/<id>/`, with its clone in `work`), Leo's own copies of the repositories (`mirrors/`), the Claude token (`claude-token`), the link of the Leo that runs (`link`), and later settings. One Leo uses it at a time.
 
 ## Rules
 
@@ -44,6 +44,8 @@ Keep the list in step with `package.json`.
 pnpm install              # pnpm runs scripts on Node 24 (devEngines.runtime); `nvm use` for a bare shell
 pnpm leo serve            # Leo on port 5360 (`--port <n>`); open the link it prints. Needs `pnpm build` once
 pnpm leo serve --fake     # the same with made-up jobs that move by themselves, kept nowhere
+pnpm leo token            # saves the Claude token that `claude setup-token` prints; real jobs need it
+pnpm leo start <template> --repo <folder> --task <file>  # a real job, on the Leo that runs
 pnpm dev                  # the web UI with live reload, on a running `leo serve`: open its link first
 pnpm leo run <template> --fake <scenario>  # a job with fake steps; `--db <path>` keeps it
 pnpm build                # every package, then the web into packages/web/dist
@@ -166,6 +168,7 @@ Split long files by concern, extract helpers, and use early returns and lookup t
 - **A test must be able to fail.** Change what it checks and watch it go red before trusting it.
 - **End-to-end tests** (`tests/e2e/*.spec.ts`, Playwright) use Leo as the owner does: `leo serve` as its own process, the built web UI and a browser, on a desktop and a phone.
   - A ticket that adds something the owner relies on adds its end-to-end test, as complete as it can be: no mocks between the browser and the database. Only agents are fake, since a real one uses the owner's subscription. Once there are containers, the tests start real ones.
+  - A real job's agents are played by `tests/e2e/fakeClaude.ts`, which Leo starts in place of Claude Code when `LEO_CLAUDE_PATH` names it. The Agent SDK, the clone, git and the checks are real.
   - `leoTest.ts` has the fixtures. `leo` is a Leo with an empty data folder of its own, and `ownersPage` a page signed in to it, which fails the test on any error in the browser's console. Each screen gets `expectAccessible`.
 - **Component tests** (`Foo.test.tsx`): query by role and name, as a user finds things.
 

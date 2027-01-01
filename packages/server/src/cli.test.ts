@@ -61,7 +61,7 @@ describe('leo run', () => {
     ['a port that is none', ['serve', '--port', '99999'], /^"99999" is not a port/],
     ['a port in words', ['serve', '--port', 'x'], /^"x" is not a port/],
     ['a word after serve', ['serve', 'x'], /'x'/],
-    ['nothing at all', [], /^Usage: leo run [^]*leo serve/],
+    ['nothing at all', [], /^Usage: leo serve [^]*leo start [^]*leo token[^]*leo run /],
     ['an unknown flag', ['run', 'implement-feature', '--real'], /'--real'/],
   ])('refuses %s', async (_name, args, complaint) => {
     const { code, complaints, lines } = await leo(...args);

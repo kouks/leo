@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from 'node:child_process';
+import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
@@ -6,29 +6,34 @@ import { text } from 'node:stream/consumers';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 
+export type Env = Readonly<Record<string, string>>;
+
 /** Starts `leo` as its own process, on a data folder that is not the owner's. */
-const spawnLeo = (home: string, args: readonly string[]): ChildProcess => {
+const spawnLeo = (home: string, args: readonly string[], env: Env = {}) => {
   const leo = spawn(process.execPath, ['tools/run.ts', 'packages/server/src/main.ts', ...args], {
     cwd: ROOT,
-    env: { ...process.env, LEO_HOME: home },
-    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, LEO_HOME: home, ...env },
+    // A process group of its own, as in a terminal.
+    detached: true,
   });
   // A test that fails halfway leaves no Leo behind.
   process.once('exit', () => leo.kill());
   return leo;
 };
 
-const complaintsOf = ({ stderr }: ChildProcess) => (stderr === null ? '' : text(stderr));
-
-/** Runs `leo` to its end. */
-export const runLeo = async (home: string, ...args: readonly string[]) => {
+/** Runs `leo` to its end, with `typed` for it to read. */
+export const runLeo = async (home: string, args: readonly string[], typed = '') => {
   const leo = spawnLeo(home, args);
-  const [complaints] = await Promise.all([complaintsOf(leo), once(leo, 'exit')]);
-  return { complaints, code: leo.exitCode };
+  leo.stdin.end(typed);
+  const [lines, complaints] = await Promise.all([
+    text(leo.stdout),
+    text(leo.stderr),
+    once(leo, 'exit'),
+  ]);
+  return { lines, complaints, code: leo.exitCode };
 };
 
-const linkOf = async ({ stdout }: ChildProcess): Promise<string | undefined> => {
-  if (stdout === null) return undefined;
+const linkOf = async ({ stdout }: ChildProcessWithoutNullStreams): Promise<string | undefined> => {
   for await (const line of createInterface(stdout)) {
     const link = /^Open (\S+)$/.exec(line)?.[1];
     if (link !== undefined) return link;
@@ -36,19 +41,27 @@ const linkOf = async ({ stdout }: ChildProcess): Promise<string | undefined> => 
   return undefined;
 };
 
-export type RunningLeo = { readonly link: string; readonly stop: () => Promise<void> };
+export type RunningLeo = {
+  readonly link: string;
+  /** Presses Ctrl+C, which reaches Leo and what it runs at the same moment. */
+  readonly stop: () => Promise<void>;
+};
 
 /** Starts `leo serve` and waits for its link. */
-export const serveLeo = async (home: string, ...args: readonly string[]): Promise<RunningLeo> => {
-  const leo = spawnLeo(home, ['serve', ...args]);
-  const complaints = complaintsOf(leo);
+export const serveLeo = async (
+  home: string,
+  args: readonly string[],
+  env?: Env,
+): Promise<RunningLeo> => {
+  const leo = spawnLeo(home, ['serve', ...args], env);
+  const complaints = text(leo.stderr);
   const link = await linkOf(leo);
   if (link === undefined) throw new Error(`leo serve did not start: ${await complaints}`);
   return {
     link,
     stop: async () => {
-      if (leo.exitCode !== null || leo.signalCode !== null) return;
-      leo.kill();
+      if (leo.pid === undefined || leo.exitCode !== null || leo.signalCode !== null) return;
+      process.kill(-leo.pid, 'SIGINT');
       await once(leo, 'exit');
     },
   };

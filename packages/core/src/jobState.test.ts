@@ -153,6 +153,7 @@ describe('jobState', () => {
       queued: false,
       outcome: null,
       note: null,
+      checks: [],
       rounds: {},
     });
   });
@@ -182,6 +183,14 @@ describe('jobState', () => {
     const events = [...IN_STEP, noted, enter('checks')];
     expect(jobState(events).note).toBe('mind the gap');
     expect(jobState([...events, end('checks', 'pass')]).note).toBeNull();
+  });
+
+  it('keeps what commands found until the next step ends', () => {
+    const checks = [{ name: 'Lint', exitCode: 1, durationMs: 5, output: 'no' }];
+    const found = on({ type: 'step_ended', step: 'build', outcome: 'ok', checks });
+    const events = [...IN_STEP, found, enter('checks')];
+    expect(jobState(events).checks).toEqual(checks);
+    expect(jobState([...events, end('checks', 'pass')]).checks).toEqual([]);
   });
 
   it.each([

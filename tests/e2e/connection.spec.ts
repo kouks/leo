@@ -22,13 +22,13 @@ test('a lost connection comes back by itself', async ({ browser, leo }) => {
 });
 
 test('after a restart the page says how to get back in', async ({ home, page }) => {
-  const first = await serveLeo(home, '--port', '0');
+  const first = await serveLeo(home, ['--port', '0']);
   await page.goto(first.link);
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
   const { port } = new URL(first.link);
   await first.stop();
 
-  const second = await serveLeo(home, '--port', port);
+  const second = await serveLeo(home, ['--port', port]);
   await expect(page.getByRole('heading', { name: 'Session expired' })).toBeVisible();
   await expectAccessible(page);
   await page.goto(second.link);

@@ -6,7 +6,7 @@ import { serveLeo } from './leoProcess';
 import { test } from './leoTest';
 
 test('fake jobs move by themselves and leave nothing behind', async ({ home, page }) => {
-  const leo = await serveLeo(home, '--fake', '--port', '0');
+  const leo = await serveLeo(home, ['--fake', '--port', '0']);
   await page.goto(leo.link);
   const statuses = await page.evaluate(async () => {
     type Job = { readonly status: string };

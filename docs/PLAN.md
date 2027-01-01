@@ -112,7 +112,7 @@ A template only arranges steps, wires each outcome to the next step, and sets li
 A job is a template plus inputs. At start it:
 
 1. Copies the template and resolves every step tag to a concrete revision. A running job never changes underneath you.
-2. Snapshots every input to Markdown files in the job's workspace, so all steps read the same version.
+2. Snapshots every input to Markdown files in the job's inputs folder, beside the clone, so all steps read the same version. The steps hand their own files over there too: `SPEC.md` from spec, `REVIEW.md` from review. None of it ends up in a commit.
 3. Clones the repository into its own volume, on a branch `leo/<job id>-<slug>`. The commit it starts from stays in the mirror as `refs/leo/base/<job id>`.
 
 Job state is rebuilt from its event log, so a restart loses nothing.
@@ -130,6 +130,7 @@ interface StepExecutor {
 ```
 
 - A scheduler caps how many agent steps run at once (default 3). Extra jobs queue.
+- Stopping Leo ends the steps that run and records nothing more. At the next start, each job runs its current step again, in the same clone.
 - Hitting the plan's usage limit pauses jobs; it is not a failure. Resume when the limit resets.
 - Finished branches are fetched and turned into pull requests one at a time, because two green jobs can still conflict.
 
@@ -146,6 +147,7 @@ Use the Agent SDK's `query()` with streaming input, one session per step.
 - Auth: the owner runs `claude setup-token` once; the engine passes the result as `CLAUDE_CODE_OAUTH_TOKEN`. Never set `ANTHROPIC_API_KEY`: it takes precedence and bills separately. Do not use `--bare`, which ignores the subscription token.
 - The SDK's `env` option replaces the process's whole environment, so an agent gets an allowlist: `PATH`, `LANG`, its token and a `HOME` of its own, which keeps it off the owner's settings and logins. The commands it runs do not see the token.
 - Until the inbox exists, `permissionMode: 'dontAsk'` refuses whatever would ask, without calling `canUseTool`. An entry in `access.commands` allows the commands that start with it: `git diff` allows `git diff main`, not `git -C <path> diff`. Edits stay inside the workspace and out of its `.git`.
+- An agent's first message says which step and round it is, the commit the branch started at, the files in the inputs folder, the note of the step before, and how the last checks went, with the output of those that failed.
 - The outcome comes back through `outputFormat`, as JSON Schema draft 7. A refused token or an unknown model is a result with `subtype: 'success'` and `is_error: true`, so check both.
 - Leaving the message loop, or aborting, ends the session and every command it left running, in about two seconds.
 
@@ -188,6 +190,8 @@ CI: `gh pr checks <pr> --watch` waits without using Claude tokens (exit code 8 m
 ## Server
 
 - Bind to `127.0.0.1`. Require a token on every request and reject requests whose `Origin` is not the UI's own. A local dashboard that can start agents is remote code execution if any web page can call it.
+- `leo start` asks the running Leo over the same API. `leo serve` leaves its link in the data folder, readable by the owner only, and removes it when it stops.
+- The Claude token is a file in the data folder, mode `0600`, which `leo token` writes. Leo does not read it from the shell.
 - REST for commands (start job, answer, approve, send back, stop, edit step, edit template, toggle integration). One event stream for everything live.
 
 ## UI
@@ -258,7 +262,7 @@ Each one ends with something runnable.
 
 ## Checked and unchecked
 
-Checked by hand before writing this plan: the git worktree and hook behaviour, the arguments the SDK passes to `spawnClaudeCodeProcess`, and that an in-process SDK tool runs in the engine process (with a simulated agent). Since then, with Agent SDK 0.3.358: a real agent session on the subscription token (`pnpm smoke:agent` runs one), and everything under "Running agents" except what belongs to the inbox.
+Checked by hand before writing this plan: the git worktree and hook behaviour, the arguments the SDK passes to `spawnClaudeCodeProcess`, and that an in-process SDK tool runs in the engine process (with a simulated agent). Since then, with Agent SDK 0.3.358: a real agent session on the subscription token (`pnpm smoke:agent` runs one), and everything under "Running agents" except what belongs to the inbox. Whole jobs ran too, on throwaway repositories with the built-in prompts: spec, build, checks and review up to a commit in the mirror, a failed lint that the build step fixed from its output, a review that sent the job back, and a Leo that was stopped in the middle of a step and carried on.
 
 Not yet run: `canUseTool` and `resume`, the Docker launcher, the proxy, and the Linear and Notion calls. The Agent SDK and Claude Code change often, so read the current docs before relying on any option named here:
 

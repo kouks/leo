@@ -6,21 +6,20 @@ import { runLeo, serveLeo } from './leoProcess';
 import { test } from './leoTest';
 
 test('jobs outlive the Leo that ran them', async ({ home, page }) => {
-  await (await serveLeo(home, '--port', '0')).stop();
+  await (await serveLeo(home, ['--port', '0'])).stop();
   const database = ['--db', path.join(home, 'leo.db')];
   for (const scenario of ['happy', 'sensitive']) {
-    const { code } = await runLeo(
-      home,
+    const { code } = await runLeo(home, [
       'run',
       'implement-feature',
       '--fake',
       scenario,
       ...database,
-    );
+    ]);
     expect(code).toBe(0);
   }
 
-  const leo = await serveLeo(home, '--port', '0');
+  const leo = await serveLeo(home, ['--port', '0']);
   await page.goto(leo.link);
   const get = (target: string) =>
     page.evaluate(async (url) => (await fetch(url)).json() as Promise<unknown>, target);

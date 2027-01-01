@@ -66,8 +66,11 @@ it('has its past in the past, in order', async () => {
 });
 
 it('stands still once it is closed', async () => {
-  const leo = await openFakeLeo(5);
-  createEngine(leo).resume();
+  const leo = await openFakeLeo(60_000);
+  const engine = createEngine(leo);
+  engine.resume();
+  const before = leo.log.eventsSince(0).length;
+  await engine.close();
+  expect(leo.log.eventsSince(0)).toHaveLength(before);
   leo.db.close();
-  await new Promise((resolve) => setTimeout(resolve, 20));
 });

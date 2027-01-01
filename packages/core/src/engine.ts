@@ -24,6 +24,8 @@ export type Engine = {
   readonly queue: () => readonly string[];
   /** Resolves once every job is over or halted. */
   readonly idle: () => Promise<void>;
+  /** Ends the steps that run and resolves once they have. Their jobs carry on with `resume`. */
+  readonly close: () => Promise<void>;
 };
 
 const snapshot = (template: Template, { resolveStep }: EngineOptions['steps']): JobTemplate => ({
@@ -50,33 +52,43 @@ const inLine = (events: readonly LoggedEvent[]): readonly Job[] =>
     .sort((a, b) => IN_LINE[placeInLine(a.job)] - IN_LINE[placeInLine(b.job)] || a.last - b.last)
     .map(({ job }) => job);
 
-export const createEngine = (options: EngineOptions): Engine => {
-  const { log, steps, executors, agentSlots = 3 } = options;
-  const scheduler = createScheduler(agentSlots);
-  const moving = new Map<string, Promise<void>>();
-
-  const record: RecordEvent = (job, event) => {
+/** Writes events to the log until the signal aborts. */
+const recordTo =
+  (log: EventLog, signal: AbortSignal): RecordEvent =>
+  (job, event) => {
+    // A step that was cut short has not ended: it runs again once the job carries on.
+    signal.throwIfAborted();
     // Checked first: an event that cannot happen would make the job's log unreadable.
     const after = applyEvent(job, event);
     log.append(event);
     return after;
   };
 
+export const createEngine = (options: EngineOptions): Engine => {
+  const { log, steps, executors, agentSlots = 3 } = options;
+  const scheduler = createScheduler(agentSlots);
+  const moving = new Map<string, Promise<void>>();
+  const closing = new AbortController();
+  const { signal } = closing;
+
+  const record = recordTo(log, signal);
   const move = (job: Job): void => {
-    const run = runJob(job, { executors, record, scheduler }).finally(() => moving.delete(job.id));
+    const run = runJob(job, { executors, record, scheduler, signal })
+      .catch((error: unknown) => {
+        if (!signal.aborted) throw error;
+      })
+      .finally(() => moving.delete(job.id));
     moving.set(job.id, run);
+  };
+  const idle = async (): Promise<void> => {
+    while (moving.size > 0) await Promise.all(moving.values());
   };
 
   return {
     startJob: (template, inputs) => {
       const jobId = String(log.jobCount() + 1);
-      const started = {
-        jobId,
-        type: 'started',
-        template: snapshot(template, steps),
-        inputs,
-      } as const;
-      move(record(undefined, structuredClone(started)));
+      const started = { type: 'started', template: snapshot(template, steps), inputs } as const;
+      move(record(undefined, structuredClone({ jobId, ...started })));
       return jobId;
     },
     resume: () => {
@@ -84,8 +96,10 @@ export const createEngine = (options: EngineOptions): Engine => {
       for (const job of inLine(log.eventsSince(0))) if (!moving.has(job.id)) move(job);
     },
     queue: scheduler.queue,
-    idle: async () => {
-      while (moving.size > 0) await Promise.all(moving.values());
+    idle,
+    close: () => {
+      closing.abort();
+      return idle();
     },
   };
 };
