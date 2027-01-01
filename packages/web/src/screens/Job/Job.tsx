@@ -1,0 +1,57 @@
+import { ActivityList } from '@/jobs/ActivityList/ActivityList';
+import { JobFacts } from '@/jobs/JobFacts/JobFacts';
+import { SpecText } from '@/jobs/SpecText/SpecText';
+import { StepRail } from '@/jobs/StepRail/StepRail';
+import { Bar } from '@/layout/Bar/Bar';
+import { href } from '@/routes';
+import { Chip } from '@/ui/Chip/Chip';
+import { Tabs } from '@/ui/Tabs/Tabs';
+
+import { NotFound } from '../NotFound/NotFound';
+import * as css from './Job.css';
+import { useJob } from './Job.hooks';
+
+export type JobProps = { readonly id: string };
+
+const BACK = { href: href('dashboard'), label: 'Dashboard' };
+
+const none = (words: string) => <p className={css.none}>{words}</p>;
+
+/** One job in full: where it is, what it did and what it was given. */
+export const Job = (props: JobProps) => {
+  const { isMissing, job } = useJob(props);
+  if (isMissing) return <NotFound title="Job not found" />;
+  if (job === null) return <Bar title={`Job ${props.id}`} back={BACK} />;
+  const { name, status, meta, position, steps, activity, spec, facts } = job;
+  return (
+    <>
+      <Bar title={name} back={BACK}>
+        <Chip tone={status.tone}>{status.label}</Chip>
+        <span className={css.meta}>{meta}</span>
+      </Bar>
+      <div className={css.rail}>
+        <StepRail steps={steps} job={position} />
+      </div>
+      <div className={css.body}>
+        <div className={css.main}>
+          <Tabs
+            label="Job"
+            tabs={[
+              { id: 'activity', label: 'Activity', content: <ActivityList activity={activity} /> },
+              {
+                id: 'spec',
+                label: 'Spec',
+                content: spec === null ? none('Not written yet') : <SpecText spec={spec} />,
+              },
+              { id: 'diff', label: 'Diff', content: none('No changes yet') },
+              { id: 'checks', label: 'Checks', content: none('Not run yet') },
+            ]}
+          />
+        </div>
+        <div className={css.side}>
+          <JobFacts {...facts} />
+        </div>
+      </div>
+    </>
+  );
+};

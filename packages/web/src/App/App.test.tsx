@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it } from 'vitest';
 
-import { fixtureStore, jobOf } from '@/data/leoFixture';
+import { detailOf, fixtureStore, jobOf } from '@/data/leoFixture';
 import type { LeoState } from '@/data/leoState';
 import { LeoContext } from '@/data/useLeo';
 
@@ -28,6 +28,12 @@ it('opens on the dashboard and marks it in the menu', () => {
   expect(dashboardLink().getAttribute('aria-current')).toBe('page');
   expect(document.title).toBe('Dashboard · Leo');
   expect(document.activeElement).toBe(document.body);
+});
+
+it('opens a job at its address', () => {
+  history.replaceState(null, '', '/jobs/14');
+  open({ details: { '14': detailOf() } });
+  expect(heading()).toBe('CSV export');
 });
 
 it('says when there is no page at the address', () => {

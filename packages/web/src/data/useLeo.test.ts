@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { detailOf, jobOf, messageOf } from './leoFixture';
 import { stubLeo } from './leoServerFixture';
 import { createLeoStore } from './leoStore';
-import { LeoContext, useJob } from './useLeo';
+import { LeoContext, useJobDetail } from './useLeo';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -20,7 +20,7 @@ it('renders a job again for its own messages only', async () => {
   });
   const renders = { '12': 0, '14': 0 };
   const Job = ({ id }: { readonly id: keyof typeof renders }) => {
-    const job = useJob(id);
+    const job = useJobDetail(id);
     renders[id] += 1;
     return job === null || job === 'missing' ? 'Loading' : `${id} ${job.summary.currentStep}`;
   };

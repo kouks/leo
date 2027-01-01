@@ -29,3 +29,17 @@ export const Held: Story = { args: { job: { status: 'paused', currentStep: 'chec
 export const LastStep: Story = { args: { job: { status: 'running', currentStep: 'open_pr' } } };
 
 export const Done: Story = { args: { job: { status: 'done', currentStep: 'open_pr' } } };
+
+const NARROW: Pick<Story, 'decorators'> = {
+  decorators: [
+    (StoryView) => (
+      <div style={{ width: 300 }}>
+        <StoryView />
+      </div>
+    ),
+  ],
+};
+
+export const Narrow: Story = { ...Working, ...NARROW };
+
+export const NarrowLastStep: Story = { ...LastStep, ...NARROW };

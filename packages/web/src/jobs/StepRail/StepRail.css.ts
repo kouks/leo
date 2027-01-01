@@ -5,14 +5,15 @@ import { theme } from '@/theme/Theme.css';
 
 const { colour, duration } = theme;
 
-/** Room around the dots, so the pulse isn't cut off. */
-export const scroller = style({ margin: -8, padding: 8, overflowX: 'auto' });
+/** Too narrow for every name: only the step the job is in keeps its own. */
+const CRAMPED = '(max-width: 600px)';
+
+export const frame = style({ containerType: 'inline-size' });
 
 export const rail = style({
   display: 'grid',
   gridAutoFlow: 'column',
   gridAutoColumns: 'minmax(0, 1fr)',
-  minWidth: 600,
 });
 
 /** A dot and its name, with a line to the next one. */
@@ -47,6 +48,26 @@ export const stops = styleVariants({
   wait: [current],
   held: [current],
   ahead: [stop],
+});
+
+/** Hidden from sight and not from screen readers. */
+export const name = style({
+  whiteSpace: 'nowrap',
+  '@container': {
+    [CRAMPED]: {
+      selectors: {
+        'li:not([aria-current]) > &': {
+          position: 'absolute',
+          width: 1,
+          height: 1,
+          overflow: 'hidden',
+          clipPath: 'inset(50%)',
+        },
+        // The last name would leave the page to the right.
+        'li:last-child > &': { alignSelf: 'end' },
+      },
+    },
+  },
 });
 
 const dot = style({

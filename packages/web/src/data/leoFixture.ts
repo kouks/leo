@@ -1,4 +1,4 @@
-import type { JobDetail, JobMessage, JobSummary, TemplateSummary } from '@leo/core/api';
+import type { JobDetail, JobMessage, JobSummary, Spec, TemplateSummary } from '@leo/core/api';
 
 import { EMPTY, type LeoState } from './leoState';
 import type { LeoStore } from './leoStore';
@@ -37,6 +37,11 @@ export const jobOf = (changes: Partial<JobSummary> = {}): JobSummary => ({
   ...changes,
 });
 
+export const SPEC: Spec = {
+  lead: 'Export the current table view as CSV.',
+  points: ['Stream large exports instead of buffering', 'Columns follow the visible order'],
+};
+
 export const detailOf = (changes: Partial<JobDetail> = {}): JobDetail => ({
   summary: jobOf(),
   steps: TEMPLATE.steps,
@@ -46,7 +51,10 @@ export const detailOf = (changes: Partial<JobDetail> = {}): JobDetail => ({
     { seq: 8, at: '2026-01-05T12:36:00.000Z', text: 'Spec done' },
   ],
   spec: null,
-  inputs: [{ type: 'linear.ticket', ref: 'LIN-482', title: 'CSV export' }],
+  inputs: [
+    { type: 'linear.ticket', ref: 'LIN-482', title: 'CSV export' },
+    { type: 'github.repository', ref: 'acme/web', title: 'acme/web' },
+  ],
   ...changes,
 });
 

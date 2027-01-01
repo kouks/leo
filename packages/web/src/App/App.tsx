@@ -4,13 +4,17 @@ import { Shell } from '@/layout/Shell/Shell';
 import type { Route } from '@/routes';
 import { Dashboard } from '@/screens/Dashboard/Dashboard';
 import { Expired } from '@/screens/Expired/Expired';
+import { Job } from '@/screens/Job/Job';
 import { NotFound } from '@/screens/NotFound/NotFound';
 
 import * as css from './App.css';
 import { useApp } from './App.hooks';
 
-const screenOf = (route: Route | null) =>
-  route?.name === 'dashboard' ? <Dashboard /> : <NotFound />;
+const screenOf = (route: Route | null) => {
+  if (route?.name === 'dashboard') return <Dashboard />;
+  if (route?.name === 'job' && route.id !== null) return <Job id={route.id} />;
+  return <NotFound />;
+};
 
 /** The screen for the address in the browser. */
 export const App = () => {

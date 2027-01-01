@@ -18,7 +18,7 @@ export const Dashboard = () => {
             Needs you
           </h2>
           {hasAsks ? (
-            <ul className={css.list}>
+            <ul>
               {asks.map(({ id, ...ask }) => (
                 <li key={id}>
                   <AskRow {...ask} />

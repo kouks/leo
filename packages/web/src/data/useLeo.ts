@@ -28,7 +28,7 @@ export const useWaitingCount = () =>
   useLeo(({ jobs }) => jobs?.filter(({ waitingOn }) => waitingOn !== null).length ?? 0);
 
 /** All about one job. Null until it is loaded. */
-export const useJob = (id: string) => {
+export const useJobDetail = (id: string) => {
   const { watchJob } = useStore();
   useEffect(() => watchJob(id), [watchJob, id]);
   return useLeo(({ details }) => details[id] ?? null);
