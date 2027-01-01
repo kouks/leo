@@ -15,9 +15,9 @@ export type StageMatrixProps = {
 
 /** A template's jobs, one a row, with a dot in the column of the step each one is in. */
 export const StageMatrix = (props: StageMatrixProps) => {
-  const { columns, minWidth } = useStageMatrix(props);
+  const { columns, minWidth, focusable } = useStageMatrix(props);
   return (
-    <div className={css.scroller}>
+    <div className={css.scroller} {...focusable}>
       <table className={css.table} style={{ minWidth }}>
         <colgroup>
           {columns.map((width, index) => (

@@ -61,6 +61,8 @@ export const RowFocused: Story = {
   },
 };
 
+export const NoJobs: Story = { args: { jobs: [] } };
+
 /** The table scrolls in its own box. */
 export const Narrow: Story = {
   decorators: [

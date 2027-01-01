@@ -7,6 +7,11 @@ import { expect, type Page, test as base } from '@playwright/test';
 
 import { type RunningLeo, serveLeo } from './leoProcess';
 
+type Options = {
+  /** What `leo serve` gets besides its port. */
+  readonly leoArgs: readonly string[];
+};
+
 type Fixtures = {
   /** An empty data folder. */
   readonly home: string;
@@ -16,14 +21,15 @@ type Fixtures = {
   readonly ownersPage: Page;
 };
 
-export const test = base.extend<Fixtures>({
+export const test = base.extend<Options & Fixtures>({
+  leoArgs: [[], { option: true }],
   home: async ({ browserName }, provide) => {
     const folder = mkdtempSync(path.join(tmpdir(), `leo-${browserName}-`));
     await provide(path.join(folder, 'home'));
     rmSync(folder, { recursive: true });
   },
-  leo: async ({ home }, provide) => {
-    const leo = await serveLeo(home, '--port', '0');
+  leo: async ({ home, leoArgs }, provide) => {
+    const leo = await serveLeo(home, '--port', '0', ...leoArgs);
     await provide(leo);
     await leo.stop();
   },

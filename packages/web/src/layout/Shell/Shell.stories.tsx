@@ -32,4 +32,6 @@ export const Desktop: Story = {};
 
 export const Phone: Story = { globals: { viewport: { value: 'mobile1' } } };
 
+export const Waiting: Story = { args: { waitingCount: 2 } };
+
 export const Reconnecting: Story = { args: { isReconnecting: true } };

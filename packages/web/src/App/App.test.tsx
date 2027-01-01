@@ -1,15 +1,15 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it } from 'vitest';
 
-import { fixtureStore } from '@/data/leoFixture';
-import type { Connection } from '@/data/leoState';
+import { fixtureStore, jobOf } from '@/data/leoFixture';
+import type { LeoState } from '@/data/leoState';
 import { LeoContext } from '@/data/useLeo';
 
 import { App } from './App';
 
-const open = (connection: Connection = 'live') =>
+const open = (state: Partial<LeoState> = {}) =>
   render(
-    <LeoContext value={fixtureStore({ connection })}>
+    <LeoContext value={fixtureStore(state)}>
       <App />
     </LeoContext>,
   );
@@ -58,13 +58,20 @@ it.each([
   ['live', ''],
   ['lost', 'Reconnecting'],
 ] as const)('is quiet about the connection unless it is lost: %s', (connection, words) => {
-  open(connection);
+  open({ connection });
   const [status] = screen.getAllByRole('status');
   expect(status?.textContent).toBe(words);
 });
 
 it('says how to get back in once the session has expired', () => {
-  open('expired');
+  open({ connection: 'expired' });
   expect(heading()).toBe('Session expired');
   expect(screen.getByRole('main').textContent).toContain('Open the link that leo serve printed');
+});
+
+it('counts what waits for the owner in the menu', () => {
+  const waitingOn = { kind: 'review', ask: 'Approve this change?' } as const;
+  const waiting = { status: 'waiting', waitingOn } as const;
+  open({ jobs: [jobOf(waiting), jobOf({ id: '12' }), jobOf({ id: '11', ...waiting })] });
+  screen.getByRole('link', { name: /^Dashboard ?2 waiting for you$/ });
 });
