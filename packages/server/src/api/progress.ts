@@ -6,17 +6,20 @@ import { applyEvent } from '@leo/core/jobState';
 export type Progress = {
   readonly job: Job;
   readonly startedAt: string;
-  /** What its agents have used. */
-  readonly tokens: number;
+  /** What each of its sessions has used. */
+  readonly tokens: Readonly<Record<string, number>>;
   readonly last: Pick<LoggedEvent, 'seq' | 'at'>;
 };
 
-const tokensIn = (event: LoggedEvent): number =>
-  event.type === 'step_event' && event.event.type === 'usage' ? event.event.tokens : 0;
+const tokensIn = (event: LoggedEvent): Progress['tokens'] => {
+  if (event.type !== 'step_event' || event.event.type !== 'usage') return {};
+  const { session, tokens } = event.event;
+  return { [session]: tokens };
+};
 
 export const advance = (before: Progress | undefined, event: LoggedEvent): Progress => ({
   job: applyEvent(before?.job, event),
   startedAt: before?.startedAt ?? event.at,
-  tokens: (before?.tokens ?? 0) + tokensIn(event),
+  tokens: { ...before?.tokens, ...tokensIn(event) },
   last: { seq: event.seq, at: event.at },
 });

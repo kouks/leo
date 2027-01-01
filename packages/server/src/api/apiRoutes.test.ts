@@ -1,6 +1,7 @@
 import { rmSync } from 'node:fs';
 
 import type { FinishedJobs, JobDetail, JobSummary, TemplateSummary } from '@leo/core/api';
+import type { Ask } from '@leo/core/ask';
 import { FAKE_SCENARIOS } from '@leo/core/fakeScenarios';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -77,7 +78,7 @@ describe('the list of jobs', () => {
 
   it.each([
     [FAKE_SCENARIOS['round-limit'], 'Build has had its 3 rounds. Give it another?', 3],
-    [{ checks: ['fail'], build: ['ok', null] }, 'Build has a question', 2],
+    [{ checks: ['fail'], build: ['ok', null] }, 'Carry on like this?', 2],
   ])('asks a question for %o', async (script, question, round) => {
     await api.run(script);
     const [job] = await api.get<readonly JobSummary[]>('/api/jobs');
@@ -171,7 +172,7 @@ describe('one job', () => {
       'Review, round 1',
       'Review done',
       'Evaluate: sensitive',
-      'Your review: waiting for you',
+      'Your review: Approve this change?',
     ]);
   });
 
@@ -193,7 +194,7 @@ describe('one job', () => {
     );
     const at = expect.any(String) as string;
     expect((await detail(id)).activity).toEqual([
-      { seq: 6, at, text: 'Spec: waiting for you' },
+      { seq: 6, at, text: 'Spec: Carry on like this?' },
       { seq: 5, at, text: 'Read it' },
       { seq: 4, at, text: 'Running', code: 'npm test' },
       { seq: 2, at, text: 'Spec, round 1' },
@@ -230,6 +231,18 @@ describe('one job', () => {
     expect((await lines(id)).slice(-2)).toEqual(['You: Yes', 'Failed: Spec ran out of time']);
   });
 
+  it('shows the command that an agent wants to run', async () => {
+    const ask: Ask = {
+      kind: 'permission',
+      prompt: 'Run this command?',
+      code: 'make\nmake install',
+      choices: [{ id: 'once', label: 'Allow once' }],
+    };
+    const said = [{ type: 'waiting', ask }] as const;
+    const [last] = (await detail(await api.run({}, { said }))).activity;
+    expect(last).toMatchObject({ text: 'Spec: Run this command?', code: 'make' });
+  });
+
   it.each([
     [{ choice: 'approve' }, 'You: Approve'],
     [{ choice: 'changes', note: 'Keep the old route' }, 'You: Changes. Keep the old route'],
@@ -240,11 +253,12 @@ describe('one job', () => {
     expect((await lines(id)).at(-1)).toBe(line);
   });
 
-  it('adds up what its agents used', async () => {
-    const id = await api.run({}, { said: [{ type: 'usage', tokens: 1200 }] });
-    const { summary, activity } = await detail(id);
-    // Its agents: spec, build and review.
-    expect(summary.tokens).toBe(3600);
+  it('adds up what its sessions used, each as far as it last said', async () => {
+    const used = (session: string, tokens: number) => ({ type: 'usage', session, tokens }) as const;
+    // Each agent says the same: spec, build and review.
+    const said = [used('one', 1200), used('two', 50), used('one', 2000)];
+    const { summary, activity } = await detail(await api.run({}, { said }));
+    expect(summary.tokens).toBe(2050);
     expect(activity.map(({ text }) => text).join()).not.toContain('1200');
   });
 

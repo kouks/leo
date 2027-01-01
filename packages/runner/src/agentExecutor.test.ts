@@ -21,7 +21,7 @@ describe('an agent step', () => {
       { event: { type: 'session', id: 'abc' }, sessionIsOver: false },
       { event: { type: 'output', text: 'Read', code: 'a.ts' }, sessionIsOver: true },
       // Without what came from the cache.
-      { event: { type: 'usage', tokens: 603 }, sessionIsOver: true },
+      { event: { type: 'usage', session: 'abc', tokens: 603 }, sessionIsOver: true },
       {
         event: { type: 'ended', outcome: 'changes', note: 'The export is empty' },
         sessionIsOver: true,
@@ -65,13 +65,16 @@ describe('an agent step', () => {
     expect(session.said[0]).not.toContain('12 passed');
   });
 
-  it('allows the commands of the step and edits in the workspace, and asks nobody', async () => {
+  it('allows the commands of the step and edits in the workspace, and says so', async () => {
     const { options, inputs } = await runAgent(await reviewContext(), [DONE]);
     expect(options).toMatchObject({
-      permissionMode: 'dontAsk',
+      permissionMode: 'default',
       settingSources: [],
-      tools: ['Bash', 'Read', 'Edit', 'Write', 'Grep', 'Glob'],
+      tools: ['Bash', 'Read', 'Edit', 'Write', 'Grep', 'Glob', 'AskUserQuestion'],
       allowedTools: ['Edit(/**)', `Edit(/${inputs}/**)`, 'Bash(git diff *)', 'Bash(rg *)'],
+    });
+    expect(options.systemPrompt).toMatchObject({
+      append: expect.stringContaining('commands that only read, `git diff`, `rg`. ') as string,
     });
   });
 
@@ -141,7 +144,7 @@ describe('an agent step fails', () => {
     const failed = result({ is_error: true, result: '529 Overloaded' });
     const seen: unknown[] = [];
     await expect(runAgent(context, [failed], (event) => seen.push(event))).rejects.toThrow('529');
-    expect(seen).toEqual([{ type: 'usage', tokens: 603 }]);
+    expect(seen).toEqual([{ type: 'usage', session: 'abc', tokens: 603 }]);
   });
 
   it('when it needs a skill', async () => {

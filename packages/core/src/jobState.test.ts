@@ -125,6 +125,7 @@ describe('jobState', () => {
       answers: [],
       currentStep: null,
       queued: false,
+      session: null,
       outcome: null,
       note: null,
       checks: [],
@@ -203,6 +204,13 @@ describe('jobState', () => {
     expect(waiting).toMatchObject({ ask: ASK, answers: [] });
     expect(applyEvent(waiting, EVENTS.answered)).toMatchObject({ ask: null, answers: [ANSWERED] });
     expect(applyEvent(waiting, EVENTS.stopped).ask).toBeNull();
+  });
+
+  it('keeps the session of a step until the next step starts', () => {
+    const begun = on({ type: 'step_event', step: 'build', event: { type: 'session', id: 'abc' } });
+    const events = [...IN_STEP, begun, EVENTS['waiting: human'], EVENTS.answered];
+    expect(jobState(events).session).toBe('abc');
+    expect(jobState([...events, end('build', 'ok'), enter('checks')]).session).toBeNull();
   });
 
   it('keeps every answer until the step is over', () => {

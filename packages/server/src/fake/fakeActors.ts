@@ -46,7 +46,9 @@ export const fakeActors = (pause: (context: StepContext) => Promise<void>): Exec
         yield saying;
       }
       await pause(context);
-      if (context.step.definition.type === 'agent') yield { type: 'usage', tokens: TOKENS };
+      if (context.step.definition.type === 'agent') {
+        yield { type: 'usage', session: `${key} ${context.round}`, tokens: TOKENS };
+      }
       for await (const event of fakeExecutors(script).agent.run(context)) {
         if (event.type !== 'ended') yield event;
         else yield { ...event, ...left, ...(key === 'checks' && fakeChecks(event.outcome)) };

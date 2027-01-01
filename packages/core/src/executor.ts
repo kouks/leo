@@ -17,8 +17,8 @@ export type StepReport =
   | { readonly type: 'output'; readonly text: string; readonly code?: string }
   /** The Claude session an agent step runs in. */
   | { readonly type: 'session'; readonly id: string }
-  /** What the session used, once it is over. */
-  | { readonly type: 'usage'; readonly tokens: number };
+  /** What a session has used so far, over all of its runs. */
+  | { readonly type: 'usage'; readonly session: string; readonly tokens: number };
 
 /** What became of one command of a script step. */
 export type CheckResult = {

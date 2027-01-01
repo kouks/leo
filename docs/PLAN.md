@@ -144,18 +144,18 @@ interface StepExecutor {
 Use the Agent SDK's `query()` with streaming input, one session per step.
 
 - `settingSources: []` so a repository cannot inject hooks or settings. Loosen later if wanted.
-- `canUseTool` is the bridge to the inbox. It receives both permission requests and Claude's clarifying questions (`AskUserQuestion`). Resolve it when the owner answers in the UI.
+- `canUseTool` is the bridge to the inbox. With `permissionMode: 'default'` it receives whatever Claude Code would ask about, and Claude's clarifying questions (`AskUserQuestion`, which has to be in `tools`). Leo refuses the call with `interrupt: true`, which ends the turn at once, and the step waits. Once the owner has answered, the session goes on with `resume` and a message that says what they answered. If they allowed a call, the agent makes it again, and `canUseTool` lets exactly that command or input through, once.
+- Claude Code decides what needs asking: an entry in `access.commands` allows the commands that start with it (`git diff` allows `git diff main`, not `git -C <path> diff`), and commands that only read are free. It takes a compound command apart, and asks unless every part is allowed. Leo matches no commands itself. Edits stay inside the workspace and out of its `.git`.
+- An agent asks one question at a time: a call with several is refused, and says so.
 - "Always allow" applies to the step: for the rest of the job, and saved to the step's `access.commands` as a new revision.
-- A wait can be long. Keep the session id and be ready to stop the process and `resume` later. Check the SDK docs for deferring a request.
 - Messages sent while the agent works are read after its current tool calls finish. Offer `interrupt()` as a separate button.
 - Subagents cannot ask the owner questions, so each step is its own top-level session.
 - Auth: the owner runs `claude setup-token` once; the engine passes the result as `CLAUDE_CODE_OAUTH_TOKEN`. Never set `ANTHROPIC_API_KEY`: it takes precedence and bills separately. Do not use `--bare`, which ignores the subscription token.
 - The SDK's `env` option replaces the process's whole environment, so an agent gets an allowlist: `PATH`, `LANG`, its token and a `HOME` of its own, which keeps it off the owner's settings and logins. The commands it runs do not see the token.
-- Until the inbox exists, `permissionMode: 'dontAsk'` refuses whatever would ask, without calling `canUseTool`. An entry in `access.commands` allows the commands that start with it: `git diff` allows `git diff main`, not `git -C <path> diff`. Edits stay inside the workspace and out of its `.git`.
 - An agent's first message says which step and round it is, the commit the branch started at, the files in the inputs folder, the note of the step before, and how the last checks went, with the output of those that failed.
 - The outcome comes back through `outputFormat`, as JSON Schema draft 7. A refused token or an unknown model is a result with `subtype: 'success'` and `is_error: true`, so check both.
 - Activity is a short retelling for the owner, made from the session's messages by one pure function: files read and edited, commands, searches, what was refused, and the first line of what the agent says. Files read in a row make one line. Results, file contents and thinking are left out of the log, and a message of an unknown type says nothing.
-- A job's usage is the tokens of its sessions' results, without those read from the cache. A session that is cut short has no result, so what it used is not counted.
+- A job's usage is the tokens of its sessions' results, without those read from the cache. The result of a resumed session counts from its start, so only the last one of each session counts. A session that is cut short has no result, so what it used is not counted.
 - Leaving the message loop, or aborting, ends the session and every command it left running, in about two seconds.
 
 ## Isolation
@@ -273,9 +273,9 @@ Each one ends with something runnable.
 
 ## Checked and unchecked
 
-Checked by hand before writing this plan: the git worktree and hook behaviour, the arguments the SDK passes to `spawnClaudeCodeProcess`, and that an in-process SDK tool runs in the engine process (with a simulated agent). Since then, with Agent SDK 0.3.358: a real agent session on the subscription token (`pnpm smoke:agent` runs one), and everything under "Running agents" except what belongs to the inbox. Whole jobs ran too, on throwaway repositories with the built-in prompts: spec, build, checks and review up to a commit in the mirror, a failed lint that the build step fixed from its output, a review that sent the job back, and a Leo that was stopped in the middle of a step and carried on.
+Checked by hand before writing this plan: the git worktree and hook behaviour, the arguments the SDK passes to `spawnClaudeCodeProcess`, and that an in-process SDK tool runs in the engine process (with a simulated agent). Since then, with Agent SDK 0.3.358: a real agent session on the subscription token (`pnpm smoke:agent` runs one), and everything under "Running agents" but messages and `interrupt()`. Whole jobs ran too, on throwaway repositories with the built-in prompts: spec, build, checks and review up to a commit in the mirror, a failed lint that the build step fixed from its output, a review that sent the job back, and a Leo that was stopped in the middle of a step and carried on.
 
-Not yet run: `canUseTool` and `resume`, the Docker launcher, the proxy, and the Linear and Notion calls. The Agent SDK and Claude Code change often, so read the current docs before relying on any option named here:
+Not yet run: the Docker launcher, the proxy, and the Linear and Notion calls. The Agent SDK and Claude Code change often, so read the current docs before relying on any option named here:
 
 - https://code.claude.com/docs/en/agent-sdk/overview
 - https://code.claude.com/docs/en/agent-sdk/user-input

@@ -3,6 +3,7 @@ import type { Answer, Ask } from '@leo/core/ask';
 import { must } from '@leo/core/assert';
 import type { LoggedEvent } from '@leo/core/eventLog';
 import type { Job, PauseReason } from '@leo/core/job';
+import { shortLine } from '@leo/core/shortLine';
 
 import { nameOf } from './jobSummary';
 
@@ -43,10 +44,11 @@ const ended = (job: Job, { step, outcome }: EventOf<'step_ended'>): Line => {
   return { text: nameOf(job, step) + (ending === undefined ? `: ${outcome}` : ` ${ending}`) };
 };
 
-const waiting = (job: Job, { step, reason }: EventOf<'waiting'>): Line => {
-  const name = nameOf(job, step);
-  return { text: reason === 'human' ? `${name}: waiting for you` : `${name} is out of rounds` };
-};
+/** What the job asks. The question about rounds names its step itself. */
+const waiting = (job: Job, { step, reason, ask }: EventOf<'waiting'>): Line => ({
+  text: reason === 'human' ? `${nameOf(job, step)}: ${ask.prompt}` : ask.prompt,
+  ...(ask.code !== undefined && { code: shortLine(ask.code) }),
+});
 
 const said = ({ event }: EventOf<'step_event'>): Line | null => {
   if (event.type !== 'output') return null;

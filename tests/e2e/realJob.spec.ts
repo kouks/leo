@@ -70,12 +70,12 @@ test('a job takes a task to a reviewed commit', async ({ home, leo, ownersPage: 
   expect(git(toy, 'status', '--short')).toBe('');
 });
 
-/** Starts a job whose first agent never ends. Returns a way to tell whether it still runs. */
-const startLongJob = async (home: string) => {
+/** Starts a job whose first agent leaves `mark`. Returns a way to tell whether it still runs. */
+const startJobWith = async (home: string, task: string, markName: string) => {
   await runLeo(home, ['token'], 'sk-ant-oat01-fake\n');
-  const started = await runLeo(home, prepare(home, '# Fix sum\n\nTake long.\n').command);
+  const started = await runLeo(home, prepare(home, `# Fix sum\n\n${task}\n`).command);
   expect(started).toMatchObject({ code: 0, complaints: '' });
-  const mark = path.join(home, 'jobs', '1', 'home', 'started');
+  const mark = path.join(home, 'jobs', '1', 'home', markName);
   await expect.poll(() => existsSync(mark), { timeout: 20_000 }).toBe(true);
   const pid = Number(readFileSync(mark, 'utf8'));
   return () => {
@@ -86,6 +86,9 @@ const startLongJob = async (home: string) => {
     }
   };
 };
+
+/** Its first agent never ends. */
+const startLongJob = (home: string) => startJobWith(home, 'Take long.', 'started');
 
 test('the changes of a job follow it', async ({ home, leo, ownersPage: page }) => {
   await runLeo(home, ['token'], 'sk-ant-oat01-fake\n');
@@ -130,6 +133,26 @@ test('a job carries on after Leo was stopped', async ({ home, leo, page }) => {
   await page.goto(next.link);
   await page.goto(new URL('/jobs/1', next.link).href);
   await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
+  await next.stop();
+});
+
+test('a job that asks waits for its owner, and its agent is gone', async ({ home, leo, page }) => {
+  const isAtWork = await startJobWith(home, 'Ask first.', 'asked');
+  await expect.poll(isAtWork).toBe(false);
+
+  const looksWaiting = async (link: string) => {
+    await page.goto(link);
+    const ask = page.getByRole('region', { name: 'Needs you' }).getByRole('link');
+    await expect(ask).toContainText('What should sum take?');
+    await ask.click();
+    await expect(status(page, 'Question')).toBeVisible();
+    const lines = page.getByRole('tabpanel', { name: 'Activity' }).getByRole('listitem');
+    await expect(lines.first()).toContainText('Spec: What should sum take?');
+  };
+  await looksWaiting(leo.link);
+  await leo.stop();
+  const next = await serveLeo(home, ['--port', '0'], leoEnv);
+  await looksWaiting(next.link);
   await next.stop();
 });
 
