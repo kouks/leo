@@ -20,12 +20,12 @@ export const TEMPLATE: TemplateSummary = {
   steps: [
     { key: 'spec', name: 'Spec', type: 'agent', about: 'Opus' },
     { key: 'build', name: 'Build', type: 'agent', about: 'Sonnet' },
-    { key: 'checks', name: 'Checks', type: 'script', about: 'Tests, lint, types' },
+    { key: 'checks', name: 'Checks', type: 'script', about: 'Tests, Lint, Types' },
     { key: 'review', name: 'Review', type: 'agent', about: 'Opus' },
-    { key: 'evaluate', name: 'Evaluate', type: 'gate', about: '6 rules, second opinion' },
-    { key: 'your_review', name: 'Your review', type: 'human', about: 'Approve or send back' },
-    { key: 'open_pr', name: 'Open PR', type: 'action', about: 'GitHub' },
-    { key: 'watch_ci', name: 'Watch CI', type: 'script', about: 'GitHub' },
+    { key: 'evaluate', name: 'Evaluate', type: 'gate' },
+    { key: 'your_review', name: 'Your review', type: 'human' },
+    { key: 'open_pr', name: 'Open PR', type: 'action', about: 'github' },
+    { key: 'watch_ci', name: 'Watch CI', type: 'action', about: 'github' },
   ],
 };
 
@@ -75,6 +75,7 @@ export const detailOf = (changes: Partial<JobDetail> = {}): JobDetail => ({
     { seq: 9, at: '2026-01-05T12:36:00.000Z', text: 'Started', run },
     ...activityOf([SPEC_RUN]),
   ],
+  unread: [],
   spec: null,
   item: null,
   controls: CONTROLS.running,
@@ -98,6 +99,7 @@ export const messageOf = (
   type: 'job',
   job: jobOf(job),
   activity: null,
+  unread: [],
   spec: null,
   checks: null,
   item: null,

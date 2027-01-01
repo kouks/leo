@@ -3,8 +3,9 @@ import { existsSync } from 'node:fs';
 import { promisify } from 'node:util';
 
 import type { JobDiff } from '@leo/core/api';
+import type { ChangeCount } from '@leo/core/executor';
 
-import { type GitOutput, readDiff } from './readDiff';
+import { type GitOutput, readCount, readDiff } from './readDiff';
 
 const run = promisify(execFile);
 
@@ -32,6 +33,10 @@ export type Mirror = {
   readonly clone: (branch: string, dir: string) => Promise<void>;
   /** The commit that a ref names. */
   readonly commitOf: (ref: string) => Promise<string>;
+  /** Names a commit, so that git never deletes it. */
+  readonly keep: (ref: string, commit: string) => Promise<void>;
+  /** How much changed between two commits. */
+  readonly count: (before: string, after: string) => Promise<ChangeCount>;
   /** What changed between two commits. */
   readonly diff: (before: string, after: string) => Promise<JobDiff>;
 };
@@ -93,6 +98,11 @@ export const openMirror = (dir: string): Mirror => {
       await git('clone', '--quiet', ...own, ...AUTHOR, ...noPush, '--', dir, target);
     },
     commitOf: (ref) => git('rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`),
+    keep: async (ref, commit) => {
+      await git('update-ref', ref, commit);
+    },
+    count: async (before, after) =>
+      readCount(await git(...PLAIN_DIFF, '--shortstat', before, after, '--')),
     diff: async (before, after) => {
       const [raw, numstat, patch] = await Promise.all([
         read(...PLAIN_DIFF, '--raw', '--no-abbrev', '-z', before, after, '--'),

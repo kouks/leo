@@ -7,7 +7,7 @@ import type { Job } from '@leo/core/job';
 
 import { apiRoutes } from './api/apiRoutes';
 import { openFakeLeo } from './fake/fakeLeo';
-import { createJobClones } from './git/jobClones';
+import { type CommitRange, createJobClones } from './git/jobClones';
 import { type HttpServer, startHttpServer } from './http/httpServer';
 import { Refusal } from './http/request';
 import { leoHome, openLeo, readTemplate, WEB_DIR } from './leo';
@@ -32,7 +32,7 @@ const openOwnLeo = (home: string) => {
   const leo = openLeo(path.join(home, 'leo.db'));
   // Keeps a second Leo out until this one is gone: both would run the same jobs.
   leo.db.exec('pragma locking_mode = exclusive; begin exclusive; commit');
-  const diffOf = (job: Job, commit: string) => clones.diff(sourceOf(job), commit);
+  const diffOf = (job: Job, range: CommitRange) => clones.diff(sourceOf(job), range);
   return { ...leo, executors, diffOf };
 };
 

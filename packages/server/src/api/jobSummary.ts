@@ -1,13 +1,35 @@
 import type { JobInput, JobSummary, StepSummary } from '@leo/core/api';
 import type { Job, JobTemplate } from '@leo/core/job';
+import type { Step, StepRevision } from '@leo/core/step';
 
 import type { Progress } from './progress';
 
+/** A few words about a step. None about one that waits for the owner, or checks fixed rules. */
+const aboutOf = (step: Step): string | undefined => {
+  switch (step.type) {
+    case 'agent':
+      return step.model.charAt(0).toUpperCase() + step.model.slice(1);
+    case 'script':
+      return step.commands.map(({ name }) => name).join(', ');
+    case 'action':
+      return step.integration;
+    case 'gate':
+    case 'human':
+      return undefined;
+  }
+};
+
+export const stepOf = (
+  key: string,
+  { definition }: Pick<StepRevision, 'definition'>,
+): StepSummary => {
+  const { name, type } = definition;
+  const about = aboutOf(definition);
+  return { key, name, type, ...(about !== undefined && { about }) };
+};
+
 export const stepsOf = ({ steps }: Pick<JobTemplate, 'steps'>): readonly StepSummary[] =>
-  Object.entries(steps).map(([key, { use }]) => {
-    const { name, type } = use.definition;
-    return { key, name, type };
-  });
+  Object.entries(steps).map(([key, { use }]) => stepOf(key, use));
 
 /** A step's name for the owner. */
 export const nameOf = ({ template }: Job, step: string): string =>

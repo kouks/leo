@@ -31,7 +31,7 @@ it('says what each step is and how far the job has come', () => {
   expect(cards().map(wordsOf)).toEqual([
     ['Spec', 'Opus', 'Done'],
     ['Build', 'Sonnet', 'Done, ran 2 times'],
-    ['Checks', 'Tests, lint, types', 'Working, ran 2 times'],
+    ['Checks', 'Tests, Lint, Types', 'Working, ran 2 times'],
     ['Review', 'Opus'],
   ]);
   const kinds = screen.getAllByRole('img').map(({ ariaLabel }) => ariaLabel);
@@ -64,6 +64,11 @@ it('counts the runs of a step that the job has to come back to', () => {
 it('has nothing under the name of a step that says no more', () => {
   show({ steps: [{ key: 'spec', name: 'Spec', type: 'agent' }] });
   expect(cards().map(wordsOf)).toEqual([['Spec']]);
+});
+
+it('has the integration of an action by its name', () => {
+  show({ steps: TEMPLATE.steps.slice(-1) });
+  expect(cards().map(wordsOf)).toEqual([['Watch CI', 'GitHub']]);
 });
 
 it('points out one card', () => {

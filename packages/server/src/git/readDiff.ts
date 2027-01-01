@@ -1,4 +1,5 @@
 import type { ChangedFile, DiffLine, JobDiff } from '@leo/core/api';
+import type { ChangeCount } from '@leo/core/executor';
 
 /** What git wrote. It is not whole if there was more of it than Leo reads. */
 export type GitOutput = { readonly text: string; readonly isWhole: boolean };
@@ -88,6 +89,16 @@ const readRaw = ([, before, after, letter, oldPath, path = '']: RegExpExecArray)
 
 const countOf = (number: string | undefined): number | null =>
   number === undefined || number === '-' ? null : Number(number);
+
+/** Reads ` 3 files changed, 12 insertions(+), 1 deletion(-)`. What is zero may be left out. */
+export const readCount = (shortstat: string): ChangeCount => {
+  const numberOf = (word: RegExp) => Number(word.exec(shortstat)?.[1] ?? 0);
+  return {
+    files: numberOf(/(\d+) file/),
+    added: numberOf(/(\d+) insertion/),
+    removed: numberOf(/(\d+) deletion/),
+  };
+};
 
 /** Puts a diff together from what git wrote about it, up to a size that a page can show. */
 export const readDiff = ({ raw, numstat, patch }: GitDiff): JobDiff => {

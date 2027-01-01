@@ -33,11 +33,11 @@ export const realExecutors = ({ clones, home, env }: RealExecutorsOptions): Exec
   const options = { env, workspaceOf: (job: Job) => clones.open(sourceOf(job)) };
   const collect = async ({ job, step }: StepContext) => {
     const source = sourceOf(job);
-    const commit = await clones.collect(source);
-    if (step.id !== 'spec') return { commit };
+    const made = await clones.collect(source, job.commit);
+    if (step.id !== 'spec') return made;
     const { inputs } = await clones.open(source);
     const spec = readAgentFile(path.join(inputs, 'SPEC.md'));
-    return { commit, ...(spec !== null && { spec }) };
+    return { ...made, ...(spec !== null && { spec }) };
   };
   const agent = createAgentExecutor({
     ...options,

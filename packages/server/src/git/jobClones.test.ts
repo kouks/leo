@@ -80,7 +80,7 @@ describe("a job's clone", () => {
   it('never sees another job, and nothing of it reaches the repository', async () => {
     const one = await open(sourceOf('1'));
     const late = commit(one, { 'one.txt': '1' });
-    await clones.collect(sourceOf('1'));
+    await clones.collect(sourceOf('1'), null);
     const two = await open(sourceOf('2', { name: 'Other' }));
     expect(existsSync(path.join(two, 'one.txt'))).toBe(false);
     expect(git(two, 'branch', '--all')).not.toContain('leo/1');
@@ -129,14 +129,47 @@ describe("a job's clone", () => {
 describe("a job's commits", () => {
   it('are fetched into the mirror, also after the agent rewrote them', async () => {
     const dir = await open(sourceOf('1'));
-    expect(await clones.collect(sourceOf('1'))).toBe(acme.first);
+    expect((await clones.collect(sourceOf('1'), null)).commit).toBe(acme.first);
     const first = commit(dir, { 'a.txt': 'a' });
-    expect(await clones.collect(sourceOf('1'))).toBe(first);
+    expect((await clones.collect(sourceOf('1'), acme.first)).commit).toBe(first);
     git(dir, 'commit', '--quiet', '--amend', '--message', 'Another');
     const second = git(dir, 'rev-parse', 'HEAD');
-    expect(await clones.collect(sourceOf('1'))).toBe(second);
+    expect((await clones.collect(sourceOf('1'), first)).commit).toBe(second);
     expect(git(mirrorDir(), 'log', '-1', '--format=%s', 'leo/1-csv-export')).toBe('Another');
     expect(git(mirrorDir(), 'rev-parse', 'refs/leo/base/1')).toBe(acme.first);
+  });
+
+  it('come with what changed since the ones before, which a rewrite does not lose', async () => {
+    const source = sourceOf('1');
+    const dir = await open(source);
+    expect(await clones.collect(source, null)).toEqual({ commit: acme.first });
+    const first = commit(dir, { 'a.txt': 'a\nb\n', 'b.txt': 'b\n' });
+    const changes = { files: 2, added: 3, removed: 0 };
+    expect(await clones.collect(source, null)).toEqual({ commit: first, changes });
+    expect(await clones.collect(source, first)).toEqual({ commit: first });
+    writeFileSync(path.join(dir, 'a.txt'), 'a\n');
+    git(dir, 'commit', '--quiet', '--all', '--amend', '--message', 'Another');
+    const second = git(dir, 'rev-parse', 'HEAD');
+    const fix = { files: 1, added: 0, removed: 1 };
+    expect(await clones.collect(source, first)).toEqual({ commit: second, changes: fix });
+
+    // What git does by itself some weeks later.
+    git(mirrorDir(), 'gc', '--quiet', '--prune=now');
+    const diffOf = async (from: string | null, to: string) =>
+      (await clones.diff(source, { from, to })).files.map((file) => [
+        file.path,
+        file.added,
+        file.removed,
+      ]);
+    expect(await diffOf(null, first)).toEqual([
+      ['a.txt', 2, 0],
+      ['b.txt', 1, 0],
+    ]);
+    expect(await diffOf(first, second)).toEqual([['a.txt', 0, 1]]);
+    expect(await diffOf(null, second)).toEqual([
+      ['a.txt', 1, 0],
+      ['b.txt', 1, 0],
+    ]);
   });
 
   it('are fetched without running anything that the clone names', async () => {
@@ -155,7 +188,7 @@ describe("a job's commits", () => {
     }
     rmSync(ran, { force: true });
 
-    expect(await clones.collect(sourceOf('1'))).toBe(last);
+    expect((await clones.collect(sourceOf('1'), null)).commit).toBe(last);
     expect(existsSync(ran)).toBe(false);
 
     // They do run for whoever uses git inside the clone.
@@ -166,7 +199,7 @@ describe("a job's commits", () => {
   it('are missed when the agent deleted its branch', async () => {
     const dir = await open(sourceOf('1'));
     git(dir, 'branch', '--move', 'mine');
-    await expect(clones.collect(sourceOf('1'))).rejects.toThrow('leo/1-csv-export');
+    await expect(clones.collect(sourceOf('1'), null)).rejects.toThrow('leo/1-csv-export');
   });
 });
 

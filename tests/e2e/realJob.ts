@@ -33,6 +33,12 @@ export const poster = (page: Page, link: string) => {
     page.request.post(origin + target, { headers: { origin }, ...(data && { data }) });
 };
 
+/** Asks the API as the web does. */
+export const getter = (page: Page, link: string) => {
+  const { origin } = new URL(link);
+  return async <T>(target: string) => (await (await page.request.get(origin + target)).json()) as T;
+};
+
 /** Starts a job whose first agent leaves `mark`. Returns a way to tell whether it still runs. */
 export const startJobWith = async (home: string, task: string, markName: string) => {
   await runLeo(home, ['token'], 'sk-ant-oat01-fake\n');

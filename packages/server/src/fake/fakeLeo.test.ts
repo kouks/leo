@@ -100,11 +100,25 @@ it('has changes and checks to show', async () => {
   const leo = await openFakeLeo();
   const limit = jobState(leo.log.eventsOf('8'));
   expect(limit.commit).toBe('made-up-2');
-  const { files } = await leo.diffOf(limit);
-  expect(files.map(({ path, added, removed }) => [path, added, removed])).toEqual([
+  const diffOf = async (from: string | null, to: string) =>
+    (await leo.diffOf(limit, { from, to })).files.map((file) => [
+      file.path,
+      file.added,
+      file.removed,
+    ]);
+  expect(await diffOf(null, 'made-up-2')).toEqual([
     ['src/auth/limiter.ts', 6, 2],
     ['src/routes/login.ts', 3, 0],
     ['test/limiter.test.ts', 2, 1],
+  ]);
+  // Each round of work has its own count, as its diff has.
+  expect(await diffOf('made-up-1', 'made-up-2')).toEqual([['src/auth/limiter.ts', 6, 2]]);
+  const counts = leo.log
+    .eventsOf('8')
+    .flatMap((event) => ('changes' in event ? event.changes : []));
+  expect(counts).toEqual([
+    { files: 3, added: 11, removed: 3 },
+    { files: 1, added: 6, removed: 2 },
   ]);
   const checks = leo.log
     .eventsOf('8')

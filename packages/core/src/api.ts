@@ -13,7 +13,7 @@ export type StepSummary = {
   readonly key: string;
   readonly name: string;
   readonly type: Step['type'];
-  /** A few words about it: an agent's model, a script's commands. */
+  /** A few words about it: an agent's model, a script's commands, the integration of an action by its id. */
   readonly about?: string;
 };
 
@@ -75,6 +75,8 @@ export type JobDetail = {
   readonly steps: TemplateSummary['steps'];
   /** Newest first. */
   readonly activity: readonly Activity[];
+  /** What the owner said that no agent has read yet: the `seq` of each line. */
+  readonly unread: readonly number[];
   readonly spec: Spec | null;
   /** How the last commands went. None before the first ones. */
   readonly checks: readonly CheckResult[];
@@ -104,7 +106,7 @@ export type ChangedFile = {
   readonly hunks: readonly (readonly DiffLine[])[] | null;
 };
 
-/** What a job changed, from the commit it started at to its last one. */
+/** What a job changed, from the commit it started at to its last one. Or what one of its runs did. */
 export type JobDiff = {
   readonly files: readonly ChangedFile[];
   /** Whether there is more than this: other files, or hunks of files that have none here. */
@@ -127,6 +129,8 @@ export type JobMessage = {
   readonly type: 'job';
   readonly job: JobSummary;
   readonly activity: Activity | null;
+  /** All that the owner said and no agent has read yet, as in `JobDetail`. */
+  readonly unread: readonly number[];
   readonly spec: Spec | null;
   readonly checks: readonly CheckResult[] | null;
   /** What the job waits for now. */

@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:f
 import path from 'node:path';
 
 import type { JobDiff } from '@leo/core/api';
+import type { ChangeCount } from '@leo/core/executor';
 import type { Workspace } from '@leo/runner/workspace';
 
 import { type Mirror, openMirror } from './mirror';
@@ -19,13 +20,19 @@ export type JobSource = {
   readonly inputs?: Readonly<Record<string, string>>;
 };
 
+/** From one commit of a job to another. Null is the one it started at. */
+export type CommitRange = { readonly from: string | null; readonly to: string };
+
 export type JobClones = {
   /** The job's workspace, with a clone on a branch of its own. Makes it if there is none. */
   readonly open: (source: JobSource) => Promise<Workspace>;
-  /** Copies the job's commits into Leo's mirror and returns the last one. */
-  readonly collect: (source: JobSource) => Promise<string>;
-  /** What the job changed up to one of its commits that `collect` returned. */
-  readonly diff: (source: JobSource, commit: string) => Promise<JobDiff>;
+  /** Copies the job's commits into Leo's mirror. Returns the last one, and what changed since `from`. */
+  readonly collect: (
+    source: JobSource,
+    from: CommitRange['from'],
+  ) => Promise<{ readonly commit: string; readonly changes?: ChangeCount }>;
+  /** What the job changed between two commits that `collect` returned. */
+  readonly diff: (source: JobSource, range: CommitRange) => Promise<JobDiff>;
 };
 
 const MAX_SLUG = 40;
@@ -89,11 +96,16 @@ export const createJobClones = (dataDir: string): JobClones => ({
     if (!existsSync(folders.dir)) await make(source, folders, mirror);
     return { ...folders, base: await mirror.commitOf(baseRefOf(source)) };
   },
-  collect: async (source) => {
+  collect: async (source, from) => {
     const ref = `refs/heads/${branchOf(source)}`;
     const mirror = mirrorOf(dataDir, source.repository);
     await mirror.fetch(foldersOf(dataDir, source.jobId).dir, { [ref]: ref });
-    return mirror.commitOf(ref);
+    const commit = await mirror.commitOf(ref);
+    // The next agent may rewrite it, and the diff of this run still needs it.
+    await mirror.keep(`refs/leo/commits/${source.jobId}/${commit}`, commit);
+    const changes = await mirror.count(from ?? baseRefOf(source), commit);
+    return { commit, ...(changes.files > 0 && { changes }) };
   },
-  diff: (source, commit) => mirrorOf(dataDir, source.repository).diff(baseRefOf(source), commit),
+  diff: (source, { from, to }) =>
+    mirrorOf(dataDir, source.repository).diff(from ?? baseRefOf(source), to),
 });

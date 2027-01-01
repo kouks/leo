@@ -2,6 +2,7 @@ import { chmodSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:
 import path from 'node:path';
 
 import type { JobDiff } from '@leo/core/api';
+import type { ChangeCount } from '@leo/core/executor';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { commit, git, makeRepository } from './gitFixture';
@@ -27,7 +28,7 @@ const inRepository = (file: string) => path.join(made.repository, file);
 const diffOf = async (
   files: Readonly<Record<string, string>>,
   change: () => unknown,
-): Promise<JobDiff> => {
+): Promise<JobDiff & { readonly count: ChangeCount }> => {
   if (Object.keys(files).length > 0) commit(made.repository, files);
   const before = git(made.repository, 'rev-parse', 'HEAD');
   change();
@@ -35,7 +36,7 @@ const diffOf = async (
   git(made.repository, 'commit', '--quiet', '--message', 'Change');
   const after = git(made.repository, 'rev-parse', 'HEAD');
   await mirror.fetch(made.repository, { 'refs/heads/main': 'refs/heads/main' });
-  return mirror.diff(before, after);
+  return { ...(await mirror.diff(before, after)), count: await mirror.count(before, after) };
 };
 
 const write = (files: Readonly<Record<string, string>>) => () => {
@@ -70,7 +71,7 @@ describe('a diff', () => {
 
   it('says what became of each file', async () => {
     const text = LINES.join('\n');
-    const { files } = await diffOf(
+    const { files, count } = await diffOf(
       {
         'gone.txt': 'a\n',
         'moved.txt': text,
@@ -100,6 +101,7 @@ describe('a diff', () => {
       { path: 'other.txt', oldPath: 'same.txt', status: 'renamed', ...none },
       { path: 'run.sh', status: 'modified', ...none },
     ]);
+    expect(count).toEqual({ files: 7, added: 2, removed: 3 });
   });
 
   it('takes any name and any line for what it is', async () => {
@@ -118,13 +120,14 @@ describe('a diff', () => {
     git(made.repository, 'config', 'diff.spy.command', `touch ${proof}`);
     git(made.repository, 'config', 'diff.spy.textconv', `touch ${proof}`);
     const attributes = '*.js -diff\n*.ts diff=spy\n*.txt binary\n';
-    const { files } = await diffOf(
+    const { files, count } = await diffOf(
       { '.gitattributes': attributes, 'a.js': '1\n', 'a.ts': '1\n', 'a.txt': '1\n' },
       write({ 'a.js': '2\n', 'a.ts': '2\n', 'a.txt': '2\n' }),
     );
     expect(files.map(({ added, hunks }) => [added, hunks?.length])).toEqual(
       Array.from({ length: 3 }, () => [1, 1]),
     );
+    expect(count).toEqual({ files: 3, added: 3, removed: 3 });
     expect(() => git(made.folder, 'hash-object', proof)).toThrow();
   });
 });
@@ -134,7 +137,8 @@ describe('a diff that is too long', () => {
 
   it('has no hunks for a very long file, and all of the others', async () => {
     const all = { 'a.lock': long(120_000), 'b.csv': long(11_000_000), 'c.ts': 'one\n' };
-    const { files, isCut } = await diffOf({}, write(all));
+    const { files, isCut, count } = await diffOf({}, write(all));
+    expect(count).toEqual({ files: 3, added: 111_201, removed: 0 });
     expect(files.map(({ path: name, added, hunks }) => [name, added, hunks?.length])).toEqual([
       ['a.lock', 1200, undefined],
       ['b.csv', 110_000, undefined],
@@ -166,8 +170,8 @@ describe('a diff that is too long', () => {
 
   it('says so when there are too many files, or more than Leo reads', async () => {
     const many = Object.fromEntries(Array.from({ length: 1001 }, (_, n) => [`${n}.ts`, `${n}\n`]));
-    const { files, isCut } = await diffOf({}, write(many));
-    expect([files.length, isCut]).toEqual([1000, true]);
+    const { files, isCut, count } = await diffOf({}, write(many));
+    expect([files.length, isCut, count.files]).toEqual([1000, true, 1001]);
 
     const big = Object.fromEntries(
       Array.from({ length: 12 }, (_, n) => [`big${n}.csv`, `${n}\n${long(900_000)}`]),

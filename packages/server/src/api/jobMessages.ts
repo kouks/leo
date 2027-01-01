@@ -6,7 +6,7 @@ import { itemOf } from '@leo/core/inbox';
 
 import { activityOf } from './activity';
 import { summaryOf } from './jobSummary';
-import { advance, type Progress } from './progress';
+import { advance, type Progress, unreadIn } from './progress';
 import { specOf } from './spec';
 
 /** What an event tells of the owner's plan. */
@@ -22,6 +22,7 @@ export const messageOf = (
   type: 'job',
   job: summaryOf(after),
   activity: activityOf(before?.job, event),
+  unread: unreadIn(after),
   spec: specOf(event),
   checks: event.type === 'step_ended' ? (event.checks ?? null) : null,
   item: event.type === 'waiting' ? itemOf(event) : null,

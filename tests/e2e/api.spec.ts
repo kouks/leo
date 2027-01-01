@@ -4,6 +4,7 @@ import { expect } from '@playwright/test';
 
 import { runLeo, serveLeo } from './leoProcess';
 import { test } from './leoTest';
+import { getter, leoEnv, prepare } from './realJob';
 
 test('jobs outlive the Leo that ran them', async ({ home, page }) => {
   await (await serveLeo(home, ['--port', '0'])).stop();
@@ -46,4 +47,58 @@ test('jobs outlive the Leo that ran them', async ({ home, page }) => {
   }, '1');
   expect(missed).toEqual(Array.from({ length: 30 }, (_, index) => index + 2));
   await leo.stop();
+});
+
+type Ended = { readonly seq: number; readonly run: object; readonly end?: object };
+type Line = { readonly kind: string; readonly text: string };
+type Diff = { readonly files: readonly { readonly hunks: readonly (readonly Line[])[] }[] };
+
+/** The lines that changed, as git marks them. */
+const changedIn = ({ files }: Diff) =>
+  files
+    .flatMap(({ hunks }) => hunks.flat())
+    .filter(({ kind }) => kind !== 'context')
+    .map(({ kind, text }) => `${kind === 'add' ? '+' : '-'}${text}`);
+
+test.describe('a real job', () => {
+  test.use({ leoEnv });
+
+  test('tells what each of its runs made', async ({ home, leo, ownersPage: page }) => {
+    await runLeo(home, ['token'], 'sk-ant-oat01-fake\n');
+    await runLeo(home, prepare(home, '# Fix sum\n\n- sum(1, 2) is 3\n').command);
+    const get = getter(page, leo.link);
+    const isDone = async () =>
+      (await get<{ summary: { status: string } }>('/api/jobs/1')).summary.status;
+    await expect.poll(isDone, { timeout: 25_000 }).toBe('done');
+
+    // Its first build fails the lint, so it builds and checks twice.
+    const { activity } = await get<{ activity: readonly Ended[] }>('/api/jobs/1');
+    const ends = activity.filter(({ end }) => end !== undefined).reverse();
+    const check = (name: string, exitCode: number) => expect.objectContaining({ name, exitCode });
+    const change = { files: 1, added: 1, removed: 1 };
+    const found = (lint: number) => [check('Tests', 0), check('Lint', lint), check('Types', 0)];
+    const at = (step: string, round = 1) => ({ step, round });
+    const spec = [{ kind: 'text', text: 'Make `sum` add.' }];
+    expect(ends.slice(0, 6).map(({ run, end }) => ({ run, ...end }))).toEqual([
+      expect.objectContaining({ run: at('spec'), spec: expect.arrayContaining(spec) }),
+      expect.objectContaining({ run: at('build'), changes: change }),
+      expect.objectContaining({ run: at('checks'), outcome: 'fail', checks: found(1) }),
+      expect.objectContaining({ run: at('build', 2), changes: change }),
+      expect.objectContaining({ run: at('checks', 2), outcome: 'pass', checks: found(0) }),
+      expect.objectContaining({ run: at('review') }),
+    ]);
+
+    const diff = async (query = '') => changedIn(await get<Diff>(`/api/jobs/1/diff${query}`));
+    const [before, half, whole] = ['a - b;', 'a + b', 'a + b;'].map(
+      (sum) => `export const sum = (a, b) => ${sum}`,
+    );
+    const [asked, first, , second] = ends.map(({ seq }) => `?run=${seq}`);
+    expect(await diff(first)).toEqual([`-${before}`, `+${half}`]);
+    expect(await diff(second)).toEqual([`-${half}`, `+${whole}`]);
+    expect(await diff()).toEqual([`-${before}`, `+${whole}`]);
+    const { origin } = new URL(leo.link);
+    for (const run of [asked, '?run=1', '?run=main']) {
+      expect((await page.request.get(`${origin}/api/jobs/1/diff${run}`)).status()).toBe(404);
+    }
+  });
 });
