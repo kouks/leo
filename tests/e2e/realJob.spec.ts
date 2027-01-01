@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { expect } from '@playwright/test';
 
+import { activityOf, runOf } from './activityTab';
 import { runLeo, serveLeo } from './leoProcess';
 import { expectAccessible, test } from './leoTest';
 import { leoEnv, poster, prepare, startJobWith, startLongJob, status } from './realJob';
@@ -23,12 +24,13 @@ test('a job takes a task to a reviewed commit', async ({ home, leo, ownersPage: 
   await page.getByRole('link', { name: /Fix sum/ }).click();
   await expect(page.getByText(`1 · task · ${toy} · round 2 of 3`)).toBeVisible({ timeout: 20_000 });
   await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
-  const activity = page.getByRole('tabpanel', { name: 'Activity' });
+  const activity = activityOf(page);
   await expect(activity).toContainText('Running npm run lint');
   await expect(activity).toContainText('Edited sum.js');
-  await expect(activity).toContainText('Build, round 2. From Checks: Lint failed');
-  await expect(activity).toContainText('Review, round 1');
-  await expect(activity).toContainText('Evaluate: skipped');
+  const failed = runOf(page, 'Checks round 1 Failed Back to Build');
+  await expect(failed.header).toContainText('Lint failed');
+  await expect(runOf(page, 'Review Done').header).toBeVisible();
+  await expect(runOf(page, 'Evaluate Safe').header).toContainText('Skipped');
   const about = page.getByRole('complementary', { name: 'About the job' });
   await expect(about.getByRole('listitem')).toHaveText([/^task Fix sum$/, `${toy} toy`]);
   // Two rounds of build and one each of spec and review, a thousand tokens every time.
@@ -96,8 +98,8 @@ test('a job that asks waits for its owner, and its agent is gone', async ({ home
     await expect(ask).toContainText('What should sum take?');
     await ask.click();
     await expect(status(page, 'Question')).toBeVisible();
-    const lines = page.getByRole('tabpanel', { name: 'Activity' }).getByRole('listitem');
-    await expect(lines.first()).toContainText('Spec: What should sum take?');
+    const { lines } = runOf(page, 'Spec Question');
+    await expect(lines.first()).toContainText('What should sum take?');
   };
   await looksWaiting(leo.link);
   await leo.stop();
@@ -152,7 +154,8 @@ test('a command is allowed once, and then for good', async ({ home, leo, ownersP
   // The lint sends the job back to the step, which has to ask again.
   await allow('Always allow truncate');
   await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
-  const asked = page.getByRole('listitem').filter({ hasText: 'Build: Run this command?' });
+  const lines = activityOf(page).getByRole('listitem').getByRole('listitem');
+  const asked = lines.filter({ hasText: 'Run this command?' });
   await expect(asked).toHaveCount(2);
 
   await runLeo(home, command);

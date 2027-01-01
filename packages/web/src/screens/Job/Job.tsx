@@ -29,13 +29,8 @@ const metaPart = ({ text, href }: MetaPart, index: number) => (
   </Fragment>
 );
 
-const tabsOf = ({
-  activity,
-  spec,
-  summary,
-  checks,
-}: NonNullable<ReturnType<typeof useJob>['job']>) => [
-  { id: 'activity', label: 'Activity', content: <ActivityList activity={activity} /> },
+const tabsOf = ({ runs, spec, summary, checks }: NonNullable<ReturnType<typeof useJob>['job']>) => [
+  { id: 'activity', label: 'Activity', content: <ActivityList {...runs} /> },
   {
     id: 'spec',
     label: 'Spec',

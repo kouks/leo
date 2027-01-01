@@ -1,3 +1,4 @@
+import type { Activity } from './activity';
 import type { AskKind, InboxItem } from './ask';
 import type { ControlProblems } from './controls';
 import type { CheckResult, PlanUsage } from './executor';
@@ -57,16 +58,6 @@ export type InboxEntry = InboxItem & {
   /** The names of its job and of the step that asks. */
   readonly jobName: string;
   readonly stepName: string;
-};
-
-/** A line about something the job did. */
-export type Activity = {
-  /** The event it tells of. */
-  readonly seq: number;
-  readonly at: string;
-  readonly text: string;
-  /** A command or a path, to show after the text. */
-  readonly code?: string;
 };
 
 export type SpecBlock =

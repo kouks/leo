@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { Activity } from '@leo/core/activity';
 import type { JobSummary } from '@leo/core/api';
 
 import { FAILED, LIMITER } from '@/data/changesFixture';
@@ -34,7 +35,10 @@ const header = () =>
   screen
     .getByRole('heading', { level: 1 })
     .parentElement?.textContent.replace(/(Pause|Resume)Stop$/, '');
-const lines = () => within(screen.getByRole('tabpanel')).getAllByRole('listitem');
+const run = (name: string) => within(screen.getByRole('tabpanel')).getByRole('button', { name });
+const isOpen = (name: string) => run(name).ariaExpanded === 'true';
+/** The line of a run that has this. */
+const lineWith = (text: string) => screen.getByText(text, { selector: 'ol ol *' }).closest('li');
 const choose = (name: string) => {
   fireEvent.click(screen.getByRole('tab', { name }));
   return screen.getByRole('tabpanel', { name }).textContent;
@@ -100,12 +104,10 @@ it('marks the step the job is in', () => {
   expect(current.map(({ textContent }) => textContent)).toEqual(['Build, working']);
 });
 
-it('has the activity open, newest on top, and its code apart', () => {
+it('has the activity open, and in it the run that is at work', () => {
   open(detailOf());
-  const [newest, ...others] = lines();
-  expect(newest?.textContent).toMatch(/^\d\d:38Edited src\/export\/csv\.ts$/);
-  expect(newest?.querySelector('code')?.textContent).toBe('src/export/csv.ts');
-  expect(others).toHaveLength(2);
+  expect(isOpen('Build Working')).toBe(true);
+  expect(isOpen('Spec Done')).toBe(false);
 });
 
 it('shows the spec, and says what is not there yet', () => {
@@ -170,7 +172,8 @@ it('says when there is no such job, with a way home', () => {
   screen.getByRole('link', { name: 'Go to the dashboard' });
 });
 
-it('follows the job while it is open, and only new lines move in', async () => {
+/** An open page that follows its job. `say` is the next thing that the job does. */
+const follow = async () => {
   const leo = stubLeo({
     '/api/templates': [],
     '/api/jobs': [jobOf()],
@@ -184,18 +187,54 @@ it('follows the job while it is open, and only new lines move in', async () => {
     leo.open();
     await vi.advanceTimersByTimeAsync(0);
   });
-  const [before] = lines();
+  let seq = 10;
+  const say = (line: Omit<Activity, 'seq' | 'at'>, currentStep = 'build') => {
+    seq += 1;
+    const activity = { seq, at: '2026-01-07T12:40:00.000Z', ...line };
+    act(() => {
+      leo.send(messageOf({ currentStep, seq }, { activity, spec: SPEC }));
+    });
+  };
+  return { say, disconnect };
+};
 
-  const activity = { seq: 11, at: '2026-01-07T12:40:00.000Z', text: 'Build done' };
-  act(() => {
-    leo.send(messageOf({ currentStep: 'checks', seq: 11 }, { activity, spec: SPEC }));
-  });
-  const [newest, second] = lines();
-  expect(newest?.textContent).toContain('Build done');
-  expect(second).toBe(before);
-  expect(newest?.className).toContain('newLine');
-  expect(second?.className).not.toContain('newLine');
+const BUILD = { step: 'build', round: 1 };
+const BUILT = { outcome: 'ok', to: 'checks', isBack: false, note: null };
+
+it('follows the job while it is open, and only what is new moves in', async () => {
+  const { say, disconnect } = await follow();
+  const before = lineWith('src/export/csv.ts');
+  say({ text: 'Read', code: 'src/table.ts', run: BUILD });
+  expect(lineWith('src/table.ts')?.className).toContain('newLine');
+  expect(lineWith('src/export/csv.ts')).toBe(before);
+  expect(before?.className).not.toContain('newLine');
+
+  say({ text: 'Done', run: BUILD, end: BUILT }, 'checks');
+  say({ text: 'Started', run: { step: 'checks', round: 1 } }, 'checks');
+  expect(run('Checks Working').closest('li')?.className).toContain('newItem');
+  // Its first line comes with it, and does not move again.
+  expect(screen.getAllByText('Started')[0]?.closest('li')?.className).not.toContain('newLine');
+  expect(run('Build Done').closest('li')?.className).not.toContain('newItem');
   expect(choose('Spec')).toContain('Export the current table view as CSV.');
+  disconnect();
+});
+
+it('opens the run at work and shuts it at its end, unless the owner did either', async () => {
+  const { say, disconnect } = await follow();
+  fireEvent.click(run('Spec Done'));
+  expect([isOpen('Build Working'), isOpen('Spec Done')]).toEqual([true, true]);
+  say({ text: 'Done', run: BUILD, end: BUILT }, 'checks');
+  say({ text: 'Started', run: { step: 'checks', round: 1 } }, 'checks');
+  const all = () => ['Checks Working', 'Build Done', 'Spec Done'].map(isOpen);
+  expect(all()).toEqual([true, false, true]);
+
+  fireEvent.click(run('Checks Working'));
+  say({ text: 'Running', code: 'npm test', run: { step: 'checks', round: 1 } }, 'checks');
+  expect(all()).toEqual([false, false, true]);
+  // Another tab in between changes nothing.
+  choose('Spec');
+  choose('Activity');
+  expect(all()).toEqual([false, false, true]);
   disconnect();
 });
 

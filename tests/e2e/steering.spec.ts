@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
+import { activityOf, runOf } from './activityTab';
 import { serveLeo } from './leoProcess';
 import { test } from './leoTest';
 import { leoEnv, poster, startJobWith, startLongJob, status } from './realJob';
@@ -16,7 +17,7 @@ test('a job that is stopped ends its agent', async ({ home, ownersPage: page }) 
   await page.getByRole('button', { name: 'Stop job' }).click();
   await expect(status(page, 'Stopped')).toBeVisible();
   await expect.poll(isAtWork).toBe(false);
-  const activity = page.getByRole('tabpanel', { name: 'Activity' });
+  const activity = activityOf(page);
   await expect(activity.getByRole('listitem').first()).toContainText('Stopped by you');
 });
 
@@ -32,7 +33,7 @@ test('an agent hears its owner while it works', async ({ home, leo, ownersPage: 
   const isAtWork = await startJobWith(home, 'Listen.', 'started');
   await page.getByRole('link', { name: /Fix sum/ }).click();
   await say(page, 'Floats are fine');
-  const activity = page.getByRole('tabpanel', { name: 'Activity' });
+  const activity = activityOf(page);
   await expect(activity).toContainText('You: Floats are fine');
   // It was not stopped for this: the same agent goes on, and does what it was told.
   await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
@@ -69,7 +70,7 @@ test('an interrupted job waits for its owner, over a restart too', async ({ home
   await page.getByRole('link', { name: /Fix sum/ }).click();
   await page.getByRole('button', { name: 'Interrupt' }).click();
   await expect(status(page, 'Paused')).toBeVisible();
-  const activity = page.getByRole('tabpanel', { name: 'Activity' });
+  const activity = activityOf(page);
   await expect(activity.getByRole('listitem').first()).toContainText('Interrupted by you');
   await expect.poll(isAtWork).toBe(false);
   await say(page, 'Floats are fine');
@@ -79,7 +80,8 @@ test('an interrupted job waits for its owner, over a restart too', async ({ home
   await page.goto(next.link);
   await page.goto(new URL('/jobs/1', next.link).href);
   await expect(status(page, 'Paused')).toBeVisible();
-  await expect(activity.getByRole('listitem').first()).toContainText('You: Floats are fine');
+  const { lines } = runOf(page, 'Spec Paused');
+  await expect(lines.first()).toContainText('You: Floats are fine');
   await page.getByRole('button', { name: 'Resume' }).click();
   await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
   await page.getByRole('tab', { name: 'Spec' }).click();

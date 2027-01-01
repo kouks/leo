@@ -11,7 +11,7 @@ export const KINDS: Readonly<Record<AskKind, string>> = {
   plan: 'Plan',
 };
 
-type StatusChip = { readonly label: string; readonly tone: NonNullable<ChipProps['tone']> };
+export type StatusChip = { readonly label: string; readonly tone: NonNullable<ChipProps['tone']> };
 
 const STATUSES: Readonly<Record<JobStatus, StatusChip>> = {
   running: { label: 'Working', tone: 'run' },

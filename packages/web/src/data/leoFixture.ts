@@ -7,6 +7,7 @@ import type {
   TemplateSummary,
 } from '@leo/core/api';
 
+import { activityOf, SPEC_RUN } from './activityFixture';
 import { CONTROLS } from './controlsFixture';
 import { EMPTY, type LeoState } from './leoState';
 import type { LeoStore } from './leoStore';
@@ -63,13 +64,16 @@ export const SPEC: Spec = [
   },
 ];
 
+/** What its builder is at. */
+const run = { step: 'build', round: 1 };
+
 export const detailOf = (changes: Partial<JobDetail> = {}): JobDetail => ({
   summary: jobOf(),
   steps: TEMPLATE.steps,
   activity: [
-    { seq: 10, at: '2026-01-05T12:38:00.000Z', text: 'Edited', code: 'src/export/csv.ts' },
-    { seq: 9, at: '2026-01-05T12:36:00.000Z', text: 'Build, round 1' },
-    { seq: 8, at: '2026-01-05T12:36:00.000Z', text: 'Spec done' },
+    { seq: 10, at: '2026-01-05T12:38:00.000Z', text: 'Edited', code: 'src/export/csv.ts', run },
+    { seq: 9, at: '2026-01-05T12:36:00.000Z', text: 'Started', run },
+    ...activityOf([SPEC_RUN]),
   ],
   spec: null,
   item: null,

@@ -225,6 +225,8 @@ Seven screens. Storybook (`packages/web`) is the source of truth for how things 
 | Integrations    | A row per integration: on/off switch, the inputs, tools and actions it provides, configure.                                                                                                                                                                                                                |
 | History         | Finished jobs (done, stopped, failed), newest first: job, source, template, how it ended, rounds, when. They leave the Dashboard as soon as they finish. Not in the design.                                                                                                                                |
 
+The Activity tab has a row for each time a step ran, newest first: the step, its round, how it ended, and the note it handed over. A run that sent the job back says so in red, with an icon and "Back to Build". A row opens to what the run did; the one that is at work is open already. What happened to the job itself (paused, resumed, stopped, failed, done) stands between the rows.
+
 The Diff tab is a simple viewer of Leo's own: the changed files, and the lines of the one that is picked. It has no syntax highlighting, no side-by-side view and no comments, which GitHub has. On the Checks tab a failed check opens to the end of its output, and says how many tests failed if the output tells.
 
 The panel on the Job screen depends on what the job waits for:

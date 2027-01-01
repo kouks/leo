@@ -31,7 +31,7 @@ test('jobs outlive the Leo that ran them', async ({ home, page }) => {
   const finished = { jobs: [expect.objectContaining(done)], hasMore: false };
   expect(await get('/api/jobs?finished=true')).toEqual(finished);
   const told = expect.arrayContaining([
-    expect.objectContaining({ text: 'Checks passed' }),
+    expect.objectContaining({ text: 'Passed', run: { step: 'checks', round: 1 } }),
   ]) as unknown;
   expect(await get('/api/jobs/1')).toMatchObject({ summary: done, activity: told });
 

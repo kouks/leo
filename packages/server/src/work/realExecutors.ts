@@ -16,7 +16,7 @@ import { sourceOf } from './newJob';
 /** shortcut: a step Leo can't do yet ends with its first outcome. M6 and M8 replace these. */
 const skipped: StepExecutor = {
   async *run({ step: { definition } }) {
-    yield await Promise.resolve({ type: 'output' as const, text: `${definition.name}: skipped` });
+    yield await Promise.resolve({ type: 'output' as const, text: 'Skipped' });
     yield { type: 'ended', outcome: must(definition.outcomes[0], 'A step has outcomes') };
   },
 };
