@@ -48,10 +48,15 @@ export const test = base.extend<Options & Fixtures>({
   },
 });
 
-/** Scans the screen for WCAG 2.2 AA. It stops what moves: axe can't read a line half faded in. */
+/**
+ * Scans the screen for WCAG 2.2 AA. It stops what moves: axe can't read a line half faded in. A job
+ * can switch a button on in the middle of a scan, which looks like a fault, so a fault has to last.
+ */
 export const expectAccessible = async (page: Page): Promise<void> => {
   await page.addStyleTag({ content: '* { animation: none !important; }' });
   const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-  const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze();
-  expect(violations).toEqual([]);
+  await expect(async () => {
+    const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze();
+    expect(violations).toEqual([]);
+  }).toPass({ timeout: 5_000 });
 };

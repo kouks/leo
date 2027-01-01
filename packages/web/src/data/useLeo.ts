@@ -52,3 +52,6 @@ export const useFinishedJobs = () => {
 
 /** Sends the owner's answer to an open item. */
 export const useAnswer = () => useStore().answer;
+
+/** Steers a job. */
+export const useControl = () => useStore().control;

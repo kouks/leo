@@ -52,4 +52,16 @@ describe('Button', () => {
     expect(tooltip.textContent).toBe('Write a note first');
     expect(button('Send back').getAttribute('aria-describedby')).toBe(tooltip.id);
   });
+
+  it('keeps the focus when it is turned off and on', () => {
+    const { rerender } = render(<Button>Interrupt</Button>);
+    const element = button('Interrupt');
+    element.focus();
+    rerender(<Button disabledReason="The job is paused">Interrupt</Button>);
+    expect(document.activeElement).toBe(element);
+    expect(element.ariaDisabled).toBe('true');
+    rerender(<Button>Interrupt</Button>);
+    expect(document.activeElement).toBe(element);
+    expect(element.ariaDisabled).toBeNull();
+  });
 });

@@ -1,4 +1,5 @@
 import type { AskKind, InboxItem } from './ask';
+import type { ControlProblems } from './controls';
 import type { CheckResult } from './executor';
 import type { ResolvedInput } from './integration';
 import type { Job, JobTemplate } from './job';
@@ -87,6 +88,7 @@ export type JobDetail = {
   readonly inputs: readonly JobInput[];
   /** What it waits for. Null while it needs nothing. */
   readonly item: InboxItem | null;
+  readonly controls: ControlProblems;
 };
 
 export type DiffLine = {
@@ -136,6 +138,7 @@ export type JobMessage = {
   readonly checks: readonly CheckResult[] | null;
   /** What the job waits for now. */
   readonly item: InboxItem | null;
+  readonly controls: ControlProblems;
 };
 
 /** What `/api/events` sends. Each message's id is the `seq` of the event it tells of. */
