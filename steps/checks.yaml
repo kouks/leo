@@ -2,4 +2,7 @@ id: checks
 name: Checks
 type: script
 outcomes: [pass, fail]
-command: npm test && npm run lint && npm run typecheck
+commands:
+  - { name: Tests, run: npm test }
+  - { name: Lint, run: npm run lint }
+  - { name: Types, run: npm run typecheck }

@@ -1,4 +1,4 @@
-import type { StepReport } from './executor';
+import type { CheckResult, StepReport } from './executor';
 import type { Job, PauseReason, WaitReason } from './job';
 
 /** Something that happened to a job. A step is named by its key in the template. */
@@ -15,6 +15,7 @@ export type JobEvent = { readonly jobId: string } & (
       readonly step: string;
       readonly outcome: string;
       readonly note?: string;
+      readonly checks?: readonly CheckResult[];
     }
   | { readonly type: 'waiting'; readonly step: string; readonly reason: WaitReason }
   | { readonly type: 'paused'; readonly reason: PauseReason }

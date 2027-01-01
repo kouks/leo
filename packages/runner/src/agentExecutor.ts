@@ -7,24 +7,17 @@ import {
 } from '@anthropic-ai/claude-agent-sdk';
 import { invariant, must } from '@leo/core/assert';
 import type { StepExecutor } from '@leo/core/executor';
-import type { Job } from '@leo/core/job';
 
 import { agentEnv, type AgentEnvOptions, refuseApiKey } from './agentEnv';
 import { agentOptions } from './agentOptions';
 import { endOf } from './agentOutcome';
 import { agentTask } from './agentTask';
-
-export type Workspace = {
-  /** The job's copy of the repository. */
-  readonly dir: string;
-  /** The home folder of the job's agents. Claude keeps their sessions in it. */
-  readonly home: string;
-};
+import type { WorkspaceOf } from './workspace';
 
 type Session = { readonly prompt: AsyncIterable<SDKUserMessage>; readonly options: Options };
 
 export type AgentExecutorOptions = Omit<AgentEnvOptions, 'home'> & {
-  readonly workspaceOf: (job: Job) => Workspace;
+  readonly workspaceOf: WorkspaceOf;
   /** Tests pass a stand-in: a real session uses the owner's subscription. */
   readonly query?: (session: Session) => AsyncIterable<SDKMessage>;
 };

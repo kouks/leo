@@ -14,7 +14,7 @@ const checks = (command: string): Step => ({
   name: 'Checks',
   type: 'script',
   outcomes: ['pass', 'fail'],
-  command,
+  commands: [{ name: 'Checks', run: command }],
 });
 
 const setup = () => {
