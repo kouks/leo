@@ -31,6 +31,7 @@ const contextOf = (job: Job): StepContext & { readonly key: string } => {
 const eventOf = (jobId: string, step: string, event: StepEvent): JobEvent => {
   switch (event.type) {
     case 'output':
+    case 'session':
       return { jobId, type: 'step_event', step, event };
     case 'waiting':
       return { jobId, type: 'waiting', step, reason: 'human' };
@@ -51,7 +52,7 @@ const runExecutor = async (started: Job, { executors, record }: JobRunner): Prom
   try {
     for await (const event of executors[context.step.definition.type].run(context)) {
       job = record(job, eventOf(job.id, key, event));
-      if (event.type !== 'output') return job;
+      if (event.type === 'ended' || event.type === 'waiting') return job;
     }
     return record(job, failure(job.id, `Step "${key}" stopped without an outcome`));
   } catch (error) {

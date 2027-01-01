@@ -124,7 +124,8 @@ describe('an executor', () => {
         contexts.push(context);
         const { currentStep } = context.job;
         const fails = currentStep === 'checks' && context.round === 1;
-        yield await Promise.resolve({ type: 'output' as const, text: 'hm' });
+        yield await Promise.resolve({ type: 'session' as const, id: 'abc' });
+        yield { type: 'output', text: 'hm' };
         yield fails
           ? { type: 'ended', outcome: 'fail', note: '2 tests fail' }
           : { type: 'ended', outcome: context.step.definition.outcomes[0] ?? '' };
@@ -138,11 +139,10 @@ describe('an executor', () => {
     expect(second?.job).toMatchObject({ id: '1', inputs: INPUTS, currentStep: 'build' });
     expect(second?.signal.aborted).toBe(false);
     expect(third).toMatchObject({ step: { id: 'checks' }, note: null });
-    expect(leo.log.eventsOf('1')[2]).toMatchObject({
-      type: 'step_event',
-      step: 'spec',
-      event: { type: 'output', text: 'hm' },
-    });
+    expect(leo.log.eventsOf('1').slice(2, 4)).toMatchObject([
+      { type: 'step_event', step: 'spec', event: { type: 'session', id: 'abc' } },
+      { type: 'step_event', step: 'spec', event: { type: 'output', text: 'hm' } },
+    ]);
   });
 
   it('that throws fails the job with the error', async () => {

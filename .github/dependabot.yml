@@ -17,6 +17,8 @@ updates:
       # Majors are done by hand.
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
+      # Bumped by hand, with `pnpm smoke:agent`: CI never runs a real agent.
+      - dependency-name: '@anthropic-ai/claude-agent-sdk'
       # TypeScript stays ~6.0: typescript-eslint supports <6.1.
       - dependency-name: typescript
         update-types: ['version-update:semver-minor']
