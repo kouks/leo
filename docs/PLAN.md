@@ -130,7 +130,7 @@ interface StepExecutor {
 ```
 
 - A step that needs the owner ends its run with what it asks: a prompt, its choices and whether free text will do. The job waits without a slot, and the step is run again once they answer, with the answer in its context. So a wait survives a restart, and nothing that only lives in memory holds a job up.
-- The inbox is read from the log: a job asks one thing at a time, so an open item is the last event of a job that waits. An answer that does not fit its item, or comes second, changes nothing.
+- The inbox is read from the log: a job asks one thing at a time, so an open item is the last event of a job that waits. An answer that does not fit its item, or comes second, changes nothing. One route takes every answer (`POST /api/inbox/:id/resolve`): approve and send back are choices of their item, not routes of their own.
 - A human step asks its prompt with a button per outcome. An outcome that sends the job back needs a note, which the next step gets.
 - A scheduler caps how many agent steps run at once (default 3). Extra jobs queue.
 - Stopping Leo ends the steps that run and records nothing more. At the next start, each job runs its current step again, in the same clone. An agent step goes on with its session.

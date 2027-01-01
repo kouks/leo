@@ -2,6 +2,7 @@ import type { Executors, StepContext, StepEvent, StepExecutor } from '@leo/core/
 import { fakeExecutors } from '@leo/core/fakeExecutors';
 
 import { castOf, type FakeJob } from './cast';
+import { FAKE_ASKS } from './fakeAsks';
 import { fakeChecks } from './fakeChange';
 
 type Line = readonly [text: string, code?: string];
@@ -21,12 +22,11 @@ const LINES: Readonly<Record<string, (files: FakeJob['files']) => readonly Line[
   watch_ci: () => [['Waiting for CI'], ['The tests passed']],
 };
 
-const sayings = (key: string, files: FakeJob['files']): readonly StepEvent[] =>
-  (LINES[key]?.(files) ?? []).map(([text, code]) => ({
-    type: 'output',
-    text,
-    ...(code !== undefined && { code }),
-  }));
+/** Nothing once it has an answer: it goes on from where it asked. */
+const sayings = ({ job }: StepContext, files: FakeJob['files']): readonly StepEvent[] =>
+  (job.answer === null ? (LINES[job.currentStep ?? '']?.(files) ?? []) : []).map(
+    ([text, code]) => ({ type: 'output', text, ...(code !== undefined && { code }) }),
+  );
 
 /** What a step leaves for the others, and for the owner to look at. */
 const leftBy = (key: string, round: number, note: string | undefined) => ({
@@ -34,24 +34,35 @@ const leftBy = (key: string, round: number, note: string | undefined) => ({
   ...(key === 'build' && { commit: `made-up-${round}` }),
 });
 
+/** How a step ends or waits, with everything that it leaves. */
+const withMore = (event: StepEvent, { job, round }: StepContext): StepEvent => {
+  const { source, notes } = castOf(job);
+  const key = job.currentStep ?? '';
+  if (event.type === 'waiting') return { ...event, ask: FAKE_ASKS[source] ?? event.ask };
+  if (event.type !== 'ended') return event;
+  const left = leftBy(key, round, notes[key]);
+  return { ...event, ...left, ...(key === 'checks' && fakeChecks(event.outcome)) };
+};
+
 /** Plays each job as the cast has it. `pause` comes before everything that happens. */
 export const fakeActors = (pause: (context: StepContext) => Promise<void>): Executors => {
   const actor: StepExecutor = {
     async *run(context) {
-      const { script, files, notes } = castOf(context.job);
-      const key = context.job.currentStep ?? '';
-      const left = leftBy(key, context.round, notes[key]);
-      for (const saying of sayings(key, files)) {
+      const { script, files } = castOf(context.job);
+      for (const saying of sayings(context, files)) {
         await pause(context);
         yield saying;
       }
       await pause(context);
       if (context.step.definition.type === 'agent') {
-        yield { type: 'usage', session: `${key} ${context.round}`, tokens: TOKENS };
+        yield {
+          type: 'usage',
+          session: `${context.job.currentStep} ${context.round}`,
+          tokens: TOKENS,
+        };
       }
       for await (const event of fakeExecutors(script).agent.run(context)) {
-        if (event.type !== 'ended') yield event;
-        else yield { ...event, ...left, ...(key === 'checks' && fakeChecks(event.outcome)) };
+        yield withMore(event, context);
       }
     },
   };

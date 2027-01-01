@@ -8,10 +8,11 @@ test.describe('with jobs', () => {
   test('jobs move by themselves, and one starts to wait', async ({ ownersPage: page }) => {
     const needsYou = page.getByRole('region', { name: 'Needs you' });
     const asks = needsYou.getByRole('link');
-    await expect(asks).toHaveCount(1);
-    await expect(asks).toContainText('Approve this change?');
-    await expect(asks).toContainText('Dark mode settings · Your review');
-    await expect(page.getByRole('link', { name: 'Dashboard 1 waiting for you' })).toBeVisible();
+    await expect(asks).toHaveCount(2);
+    await expect(asks.first()).toContainText('Approve this change?');
+    await expect(asks.first()).toContainText('Dark mode settings · Your review');
+    await expect(asks.last()).toContainText('Run this command?');
+    await expect(page.getByRole('link', { name: 'Dashboard 2 waiting for you' })).toBeVisible();
     await expect(page.getByRole('link', { name: /Search bug ?, Review, Working$/ })).toBeVisible();
     await expect(page.getByText('Email digest')).toBeHidden();
     await expectAccessible(page);
@@ -20,9 +21,9 @@ test.describe('with jobs', () => {
     await expect(page.getByRole('link', { name: /Search bug ?, Evaluate, Working$/ })).toBeVisible({
       timeout: 10_000,
     });
-    await expect(asks).toHaveCount(2, { timeout: 10_000 });
+    await expect(asks).toHaveCount(3, { timeout: 10_000 });
     await expect(asks.last()).toContainText('CSV export · Spec');
-    await expect(page.getByRole('link', { name: 'Dashboard 2 waiting for you' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Dashboard 3 waiting for you' })).toBeVisible();
   });
 
   test('the keyboard reaches and opens a job', async ({ ownersPage: page }) => {

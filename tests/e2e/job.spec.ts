@@ -6,17 +6,19 @@ test.use({ leoArgs: ['--fake'] });
 
 test('a job can be opened, followed and left again', async ({ ownersPage: page }) => {
   await page.getByRole('link', { name: /CSV export ?, Spec, Working$/ }).click();
-  await expect(page).toHaveURL(/\/jobs\/10$/);
+  await expect(page).toHaveURL(/\/jobs\/11$/);
   await expect(page).toHaveTitle('CSV export · Leo');
   const status = (word: string) => page.getByRole('main').getByText(word, { exact: true });
   await expect(status('Working')).toBeVisible();
-  await expect(page.getByText('10 · LIN-482 · acme/web')).toBeVisible();
+  await expect(page.getByText('11 · LIN-482 · acme/web')).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: /^Spec, working$/ })).toBeVisible();
   await expectAccessible(page);
 
   // It goes on by itself, until it needs the owner.
   const lines = page.getByRole('tabpanel', { name: 'Activity' }).getByRole('listitem');
-  await expect(lines.first()).toContainText('Spec: Carry on like this?', { timeout: 15_000 });
+  await expect(lines.first()).toContainText('Spec: Should the export include archived rows?', {
+    timeout: 15_000,
+  });
   await expect(lines.nth(1)).toContainText('Read src/table/columns.ts');
   await expect(status('Question')).toBeVisible();
 
@@ -83,7 +85,7 @@ test('a failed check opens to its output, until the next ones pass', async ({
 });
 
 test('a job that only began has nothing to show yet', async ({ leo, ownersPage: page }) => {
-  await page.goto(new URL('/jobs/10', leo.link).href);
+  await page.goto(new URL('/jobs/11', leo.link).href);
   await page.getByRole('tab', { name: 'Diff' }).click();
   await expect(page.getByText('No changes yet')).toBeVisible();
   await page.getByRole('tab', { name: 'Checks' }).click();

@@ -1,12 +1,19 @@
 import { type Answer, answerProblem, type InboxItem } from './ask';
 import { invariant, must } from './assert';
-import type { EventLog } from './eventLog';
+import type { EventLog, WaitingEvent } from './eventLog';
+
+/** The item that an ask opens. It is open for as long as nothing else happens to the job. */
+export const itemOf = ({ seq, jobId, step, at, ask }: WaitingEvent): InboxItem => ({
+  id: String(seq),
+  jobId,
+  step,
+  raisedAt: at,
+  ask,
+});
 
 /** What waits for the owner, oldest first. A job asks one thing at a time, in its last event. */
 export const openItems = (log: Pick<EventLog, 'waiting'>): readonly InboxItem[] =>
-  log
-    .waiting()
-    .map(({ seq, jobId, step, at, ask }) => ({ id: String(seq), jobId, step, raisedAt: at, ask }));
+  log.waiting().map(itemOf);
 
 /** The open item that this answers. Throws if there is none, or if the answer does not fit it. */
 export const itemFor = (

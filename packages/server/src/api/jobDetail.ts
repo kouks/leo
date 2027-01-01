@@ -10,8 +10,10 @@ export const detailOf = (events: readonly LoggedEvent[]): JobDetail => {
   const [started] = events;
   invariant(started?.type === 'started', 'A job’s log begins with its start');
   const messages = messagesOf(events);
+  const { job: summary, item } = must(messages.at(-1), 'Every event has a message');
   return {
-    summary: must(messages.at(-1), 'Every event has a message').job,
+    summary,
+    item,
     steps: stepsOf(started.template),
     activity: messages.flatMap(({ activity }) => activity ?? []).reverse(),
     spec: messages.findLast(({ spec }) => spec !== null)?.spec ?? null,

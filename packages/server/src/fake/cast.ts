@@ -118,6 +118,14 @@ export const CAST: readonly FakeJob[] = [
     at: { step: 'review', round: 1 },
   },
   {
+    source: 'LIN-494',
+    name: 'Slug collisions',
+    minutesAgo: 12,
+    script: { build: [null] },
+    files: ['src/posts/slug.ts', 'test/slug.test.ts'],
+    notes: { spec: 'Two posts with one title get one address.\n- Number the second one' },
+  },
+  {
     source: 'LIN-482',
     name: 'CSV export',
     minutesAgo: 3,

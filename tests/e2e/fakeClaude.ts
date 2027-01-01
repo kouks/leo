@@ -45,6 +45,9 @@ const say = (message: Readonly<Record<string, unknown>>) => {
 /** What Claude Code waits for, by the id of its request. */
 const waiting = new Map<string, (answer: Permission | undefined) => void>();
 
+/** What the owner answered, in the message that the session goes on with. */
+const answerIn = (message: string) => /^Their answer: (.+)$/m.exec(message)?.[1];
+
 /** Asks the owner when the task says so. Leo ends the turn then, so there is no answer yet. */
 const askFirst = async (ticket: string): Promise<boolean> => {
   if (!ticket.includes('Ask first')) return false;
@@ -68,6 +71,18 @@ const askFirst = async (ticket: string): Promise<boolean> => {
   return true;
 };
 
+const spec = async (message: string): Promise<Answer | null> => {
+  need(readdirSync(inputs).join() === 'ticket.md', 'the task alone in the inputs folder');
+  const ticket = readFileSync(inInputs('ticket.md'), 'utf8');
+  await takeLong(ticket);
+  const answer = answerIn(message);
+  if (answer === undefined && (await askFirst(ticket))) return null;
+  const start = resumed === undefined ? 'Make' : 'After a break, make';
+  const takes = answer === undefined ? '' : ` It takes: ${answer}.`;
+  writeFileSync(inInputs('SPEC.md'), `${start} \`sum\` add.${takes}\n\n${ticket}`);
+  return { outcome: 'ok', summary: 'Wrote the spec' };
+};
+
 const build = (task: string, round: number): Answer => {
   need(existsSync(inInputs('SPEC.md')), 'a spec');
   if (round > 1) need(task.includes('sum.js: no semicolon'), 'the output of the failed check');
@@ -82,19 +97,11 @@ const build = (task: string, round: number): Answer => {
 };
 
 /** Does what the task says. Null when it asks the owner instead. */
-const work = async (task: string): Promise<Answer | null> => {
+const work = async (task: string, message: string): Promise<Answer | null> => {
   const [, step, round] = /^Do the step "(\w+)", round (\d+)/.exec(task) ?? [];
   need(process.env['CLAUDE_CODE_OAUTH_TOKEN'] === 'sk-ant-oat01-fake', 'its token');
   need(process.env['OWNERS_SECRET'] === undefined, 'to be kept from the secrets of its owner');
-  if (step === 'Spec') {
-    need(readdirSync(inputs).join() === 'ticket.md', 'the task alone in the inputs folder');
-    const ticket = readFileSync(inInputs('ticket.md'), 'utf8');
-    await takeLong(ticket);
-    if (await askFirst(ticket)) return null;
-    const start = resumed === undefined ? 'Make' : 'After a break, make';
-    writeFileSync(inInputs('SPEC.md'), `${start} \`sum\` add.\n\n${ticket}`);
-    return { outcome: 'ok', summary: 'Wrote the spec' };
-  }
+  if (step === 'Spec') return spec(message);
   if (step === 'Build') return build(task, Number(round));
   const start = /started at commit (\w+)/.exec(task)?.[1] ?? '';
   const change = execFileSync('git', ['diff', start], { encoding: 'utf8' });
@@ -121,7 +128,7 @@ const take = async (message: string) => {
   }
   say({ type: 'system', subtype: 'init', session_id });
   try {
-    const answer = await work(readFileSync(memory, 'utf8'));
+    const answer = await work(readFileSync(memory, 'utf8'), message);
     if (answer !== null) say({ ...result, is_error: false, structured_output: answer });
     else say({ ...failed, errors: ['Cut'] });
   } catch (error) {

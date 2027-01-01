@@ -1,4 +1,4 @@
-import type { AskKind } from './ask';
+import type { AskKind, InboxItem } from './ask';
 import type { CheckResult } from './executor';
 import type { ResolvedInput } from './integration';
 import type { Job, JobTemplate } from './job';
@@ -51,6 +51,13 @@ export type FinishedJobs = {
   readonly hasMore: boolean;
 };
 
+/** An open item of the inbox, and where it comes from. */
+export type InboxEntry = InboxItem & {
+  /** The names of its job and of the step that asks. */
+  readonly jobName: string;
+  readonly stepName: string;
+};
+
 /** A line about something the job did. */
 export type Activity = {
   /** The event it tells of. */
@@ -78,6 +85,8 @@ export type JobDetail = {
   /** How the last commands went. None before the first ones. */
   readonly checks: readonly CheckResult[];
   readonly inputs: readonly JobInput[];
+  /** What it waits for. Null while it needs nothing. */
+  readonly item: InboxItem | null;
 };
 
 export type DiffLine = {
@@ -125,6 +134,8 @@ export type JobMessage = {
   readonly activity: Activity | null;
   readonly spec: Spec | null;
   readonly checks: readonly CheckResult[] | null;
+  /** What the job waits for now. */
+  readonly item: InboxItem | null;
 };
 
 /** What `/api/events` sends. Each message's id is the `seq` of the event it tells of. */
