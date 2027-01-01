@@ -46,6 +46,23 @@ test('a page of another program on this computer gets nothing', async ({ leo, ow
   other.close();
 });
 
+test('the page can follow what happens', async ({ ownersPage }) => {
+  const opened = ownersPage.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const events = new EventSource('/api/events');
+        events.onopen = () => {
+          events.close();
+          resolve('open');
+        };
+        events.onerror = () => {
+          resolve('refused');
+        };
+      }),
+  );
+  expect(await opened).toBe('open');
+});
+
 test('a restart needs its new link', async ({ home, page }) => {
   const first = await serveLeo(home, '--port', '0');
   const { origin, port } = new URL(first.link);

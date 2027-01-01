@@ -34,5 +34,16 @@ test('jobs outlive the Leo that ran them', async ({ home, page }) => {
     expect.objectContaining({ text: 'Checks passed' }),
   ]) as unknown;
   expect(await get('/api/jobs/1')).toMatchObject({ summary: done, activity: told });
+
+  // A page that saw the first event and lost its connection gets the rest of both jobs.
+  const missed = await page.evaluate(async (since) => {
+    const response = await fetch('/api/events', { headers: { 'last-event-id': since } });
+    const reader = response.body?.pipeThrough(new TextDecoderStream()).getReader();
+    let text = '';
+    while (!text.includes('"status":"waiting"')) text += (await reader?.read())?.value ?? '';
+    await reader?.cancel();
+    return [...text.matchAll(/^id: (\d+)$/gm)].map(([, id]) => Number(id));
+  }, '1');
+  expect(missed).toEqual(Array.from({ length: 30 }, (_, index) => index + 2));
   await leo.stop();
 });
