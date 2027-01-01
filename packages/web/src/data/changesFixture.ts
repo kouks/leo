@@ -1,6 +1,5 @@
-import type { ChangeCount } from '@leo/core/activity';
 import type { ChangedFile, DiffLine, JobDiff } from '@leo/core/api';
-import type { CheckResult } from '@leo/core/executor';
+import type { ChangeCount, CheckResult } from '@leo/core/executor';
 
 /** What a job changed and how its checks went, for stories and tests. */
 

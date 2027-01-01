@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef } from 'react';
 
 import type { JobStatus } from '@leo/core/job';
 
+import { markOf } from '@/ui/integrationMarks';
+
 import { type StageState, stageStates } from '../stages';
 import type { StepCardsProps } from './StepCards';
 
@@ -44,7 +46,8 @@ export const useStepCards = ({ steps, job, runs, lit }: StepCardsProps) => {
       const state = states[index] ?? 'ahead';
       const times = runs[key] ?? 0;
       return {
-        ...{ key, name, type, about, state },
+        ...{ key, name, type, state },
+        about: type === 'action' && about !== undefined ? markOf(about).name : about,
         times: times > 1 ? times : null,
         words: wordsOf(state, job.status, times),
         isCurrent: key === job.currentStep,

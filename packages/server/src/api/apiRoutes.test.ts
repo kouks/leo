@@ -1,6 +1,6 @@
 import { rmSync } from 'node:fs';
 
-import type { FinishedJobs, JobDetail, JobSummary, TemplateSummary } from '@leo/core/api';
+import type { FinishedJobs, JobDetail, JobDiff, JobSummary, TemplateSummary } from '@leo/core/api';
 import type { Ask } from '@leo/core/ask';
 import { FAKE_SCENARIOS } from '@leo/core/fakeScenarios';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -129,7 +129,7 @@ describe('one job', () => {
       TICKET,
       { type: 'github.repository', ref: 'acme/web', title: 'acme/web' },
     ]);
-    expect(steps[0]).toEqual({ key: 'spec', name: 'Spec', type: 'agent' });
+    expect(steps[0]).toEqual({ key: 'spec', name: 'Spec', type: 'agent', about: 'Opus' });
     expect(summary).toMatchObject({ id: '1', status: 'done', waitingOn: null });
     expect(spec).toBeNull();
   });
@@ -144,8 +144,9 @@ describe('one job', () => {
     const { checks, summary } = await detail(id);
     expect(checks).toEqual(found[1]?.checks);
     expect(summary.commit).toBe('abc2');
-    // The stand-in says so only for this job's last commit.
-    expect(await api.get(`/api/jobs/${id}/diff`)).toEqual({ files: [], isCut: true });
+    // The stand-in names the commits that it was asked for.
+    const { files } = await api.get<JobDiff>(`/api/jobs/${id}/diff`);
+    expect(files[0]?.path).toBe('1: null to abc2');
   });
 
   it('has no checks and no changes before the first', async () => {

@@ -1,6 +1,6 @@
 import type { StepContext, StepEvent, StepExecutor } from '@leo/core/executor';
 
-type Results = Pick<Extract<StepEvent, { readonly type: 'ended' }>, 'commit' | 'spec'>;
+type Results = Pick<Extract<StepEvent, { readonly type: 'ended' }>, 'commit' | 'changes' | 'spec'>;
 
 /** Puts what a step left behind on its end. `collect` gets it once the step is over. */
 export const withResults = (

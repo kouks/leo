@@ -1,12 +1,5 @@
 import type { Spec } from './api';
-import type { CheckResult } from './executor';
-
-/** How much was changed, in files and in lines. */
-export type ChangeCount = {
-  readonly files: number;
-  readonly added: number;
-  readonly removed: number;
-};
+import type { ChangeCount, CheckResult } from './executor';
 
 /** How one run of a step ended, and where the job goes from there. */
 export type RunEnd = {

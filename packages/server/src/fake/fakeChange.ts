@@ -1,7 +1,8 @@
 import type { ChangedFile, JobDiff } from '@leo/core/api';
-import type { CheckResult } from '@leo/core/executor';
+import type { ChangeCount, CheckResult } from '@leo/core/executor';
 
 import { readHunk } from '../git/readDiff';
+import type { FakeJob } from './cast';
 
 /** What changed in some of the made-up files, as git writes it. */
 const PATCHES: Readonly<Record<string, readonly string[]>> = {
@@ -47,10 +48,20 @@ const fakeFile = (path: string): ChangedFile => {
   return { path, status: 'modified', added: count('add'), removed: count('delete'), hunks };
 };
 
+/** What a job's first round of work changes, or a later one: that puts one file right. */
+export const filesIn = (files: FakeJob['files'], isFirst: boolean): FakeJob['files'] =>
+  isFirst ? files : [files[0]];
+
 export const fakeDiff = (files: readonly string[]): JobDiff => ({
   files: files.map(fakeFile),
   isCut: false,
 });
+
+export const fakeCount = (files: readonly string[]): ChangeCount => {
+  const sum = (key: 'added' | 'removed') =>
+    files.reduce((total, path) => total + (fakeFile(path)[key] ?? 0), 0);
+  return { files: files.length, added: sum('added'), removed: sum('removed') };
+};
 
 const FAILURE = ` FAIL  test/limiter.test.ts > counts the attempts of each address
 AssertionError: expected 200 to be 429

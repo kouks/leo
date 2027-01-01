@@ -8,7 +8,7 @@ import { shortLine } from '@leo/core/shortLine';
 import { nameOf } from './jobSummary';
 
 type EventOf<Type extends LoggedEvent['type']> = Extract<LoggedEvent, { readonly type: Type }>;
-type Line = Pick<Activity, 'text' | 'code'>;
+type Line = Pick<Activity, 'text' | 'code' | 'isFromOwner'>;
 
 const ENDINGS: Readonly<Record<string, string>> = {
   ok: 'Done',
@@ -94,9 +94,9 @@ const jobLine = (
 ): Line => {
   switch (event.type) {
     case 'message':
-      return { text: `You: ${event.text}` };
+      return { text: `You: ${event.text}`, isFromOwner: true };
     case 'answered':
-      return answered(job, event.answer);
+      return { ...answered(job, event.answer), isFromOwner: true };
     case 'paused':
       return { text: paused(event) };
     case 'resumed':

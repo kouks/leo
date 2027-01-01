@@ -3,7 +3,7 @@ import { fakeExecutors } from '@leo/core/fakeExecutors';
 
 import { castOf, type FakeJob } from './cast';
 import { FAKE_ASKS } from './fakeAsks';
-import { fakeChecks } from './fakeChange';
+import { fakeChecks, fakeCount, filesIn } from './fakeChange';
 
 type Line = readonly [text: string, code?: string];
 
@@ -38,21 +38,27 @@ const sayings = ({ job }: StepContext, files: FakeJob['files']): readonly StepEv
     ([text, code]) => ({ type: 'output', text, ...(code !== undefined && { code }) }),
   );
 
-/** What a step leaves for the others, and for the owner to look at. */
-const leftBy = (key: string, round: number, note: string | undefined) => ({
-  ...(note !== undefined && (key === 'spec' ? { spec: note } : { note })),
-  ...(key === 'build' && { commit: `made-up-${round}` }),
-});
+/** What a step has to say: the spec, or why it sends the job back. */
+const wordsOf = (key: string, isGood: boolean, note: string | undefined) => {
+  if (note === undefined) return {};
+  if (key === 'spec') return { spec: note };
+  return isGood ? {} : { note };
+};
 
-/** How a step ends or waits, with everything that it leaves. */
+/** How a step ends or waits, with all that it leaves for the others and for the owner to look at. */
 const withMore = (event: StepEvent, { job, round, step }: StepContext): StepEvent => {
-  const { source, notes } = castOf(job);
+  const { source, notes, files } = castOf(job);
   const key = job.currentStep ?? '';
   if (event.type === 'waiting') return { ...event, ask: FAKE_ASKS[source] ?? event.ask };
   if (event.type !== 'ended') return event;
   const isGood = event.outcome === step.definition.outcomes[0];
-  const left = leftBy(key, round, key === 'spec' || !isGood ? notes[key] : undefined);
-  return { ...event, ...left, ...(key === 'checks' && fakeChecks(event.outcome)) };
+  const changes = fakeCount(filesIn(files, round === 1));
+  return {
+    ...event,
+    ...wordsOf(key, isGood, notes[key]),
+    ...(key === 'build' && { commit: `made-up-${round}`, changes }),
+    ...(key === 'checks' && fakeChecks(event.outcome)),
+  };
 };
 
 /** Plays each job as the cast has it. `pause` comes before everything that happens. */
@@ -60,7 +66,7 @@ export const fakeActors = (pause: (context: StepContext) => Promise<void>): Exec
   const actor: StepExecutor = {
     async *run(context) {
       const { script, files } = castOf(context.job);
-      for (const saying of sayings(context, files)) {
+      for (const saying of sayings(context, filesIn(files, context.round === 1))) {
         await pause(context);
         yield saying;
       }

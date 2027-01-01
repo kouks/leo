@@ -3,17 +3,20 @@ import type { Job } from '@leo/core/job';
 import { jobState } from '@leo/core/jobState';
 import type { StepLibrary } from '@leo/core/stepLibrary';
 
+import type { CommitRange } from '../git/jobClones';
 import type { Routes } from '../http/httpServer';
 import { sendJson } from '../http/reply';
 import { readJson } from '../http/request';
 import { readTemplate, templateNames } from '../leo';
 import { NEW_JOB } from '../work/newJob';
 import { type ControlOptions, controlRoutes } from './controlRoutes';
+import { rangeOf } from './diffRange';
 import { streamEvents } from './eventStream';
 import { type InboxOptions, inboxRoutes } from './inboxRoutes';
 import { createJobBoard, type JobBoard } from './jobBoard';
 import { detailOf } from './jobDetail';
 import { eventsOf } from './jobEvents';
+import { stepOf } from './jobSummary';
 
 const templatesWith = ({ resolveStep }: Pick<StepLibrary, 'resolveStep'>) =>
   templateNames().map((file): TemplateSummary => {
@@ -21,10 +24,7 @@ const templatesWith = ({ resolveStep }: Pick<StepLibrary, 'resolveStep'>) =>
     return {
       name,
       title,
-      steps: Object.entries(steps).map(([key, { use }]) => {
-        const { definition } = resolveStep(use);
-        return { key, name: definition.name, type: definition.type };
-      }),
+      steps: Object.entries(steps).map(([key, { use }]) => stepOf(key, resolveStep(use))),
     };
   });
 
@@ -33,8 +33,8 @@ export type ApiOptions = InboxOptions &
     readonly steps: StepLibrary;
     /** Returns the job's id. Throws a `Refusal` if it cannot start. */
     readonly startJob: (job: NewJob) => string;
-    /** What a job changed up to a commit of its own. */
-    readonly diffOf: (job: Job, commit: string) => Promise<JobDiff>;
+    /** What a job changed between two commits of its own. */
+    readonly diffOf: (job: Job, range: CommitRange) => Promise<JobDiff>;
   };
 
 const leoRoutes = ({ steps }: ApiOptions, board: JobBoard): Routes => ({
@@ -65,10 +65,11 @@ const jobRoutes = ({ log, startJob, diffOf }: ApiOptions, board: JobBoard): Rout
     '/api/jobs/:id': ({ response, params }) => {
       sendJson(response, 200, detailOf(eventsOf(log, params['id'])));
     },
-    '/api/jobs/:id/diff': async ({ response, params }) => {
-      const job = jobState(eventsOf(log, params['id']));
+    '/api/jobs/:id/diff': async ({ response, params, url }) => {
+      const events = eventsOf(log, params['id']);
+      const range = rangeOf(events, url.searchParams.get('run'));
       const none: JobDiff = { files: [], isCut: false };
-      sendJson(response, 200, job.commit === null ? none : await diffOf(job, job.commit));
+      sendJson(response, 200, range === null ? none : await diffOf(jobState(events), range));
     },
   };
 };

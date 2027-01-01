@@ -19,6 +19,14 @@ it('follows what the owner can do to a job', () => {
   expect(paused.details['14']).toMatchObject({ controls: CONTROLS.paused });
 });
 
+it('follows what the owner said that no agent has read', () => {
+  const before = { ...EMPTY, details: { '14': detailOf() } };
+  const said = applyMessage(before, messageOf({ seq: 20 }, { unread: [20] }));
+  expect(said.details['14']).toMatchObject({ unread: [20] });
+  const read = applyMessage(said, messageOf({ seq: 21 }));
+  expect(read.details['14']).toMatchObject({ unread: [] });
+});
+
 it('keeps the last news of the plan', () => {
   const plan = { used: 0.5, resetsAt: '2026-01-05T14:10:00.000Z', isReached: false };
   const told = applyMessage(EMPTY, messageOf({ seq: 20 }, { plan }));

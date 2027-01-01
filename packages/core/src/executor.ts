@@ -47,6 +47,13 @@ export type CheckResult = {
   readonly output: string;
 };
 
+/** How much was changed, in files and in lines. */
+export type ChangeCount = {
+  readonly files: number;
+  readonly added: number;
+  readonly removed: number;
+};
+
 /** A run is over at its first `ended`, `waiting` or `limited`. */
 export type StepEvent =
   | StepReport
@@ -62,6 +69,8 @@ export type StepEvent =
       readonly checks?: readonly CheckResult[];
       /** The last commit on the job's branch, as the engine fetched it. */
       readonly commit?: string;
+      /** What it changed since the commit that the job had before, if it did. */
+      readonly changes?: ChangeCount;
       /** The spec that the step wrote, in Markdown. */
       readonly spec?: string;
     };

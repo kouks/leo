@@ -4,6 +4,7 @@ import type { CheckResult, Executors, StepEvent } from '@leo/core/executor';
 import { type FakeScript, fakeExecutors } from '@leo/core/fakeExecutors';
 import type { Job } from '@leo/core/job';
 
+import type { CommitRange } from '../git/jobClones';
 import { startHttpServer } from '../http/httpServer';
 import { openLeo, readTemplate } from '../leo';
 import { apiRoutes } from './apiRoutes';
@@ -67,9 +68,12 @@ const signIn = async (link: string) => {
   };
 };
 
-/** Says the diff is cut for one commit of one job alone. */
-const diffOf = (job: Job, commit: string): Promise<JobDiff> =>
-  Promise.resolve({ files: [], isCut: `${job.id} ${commit}` === '1 abc2' });
+/** A diff with one file, which is named after the job and the commits that were asked for. */
+const diffOf = (job: Job, { from, to }: CommitRange): Promise<JobDiff> => {
+  const path = `${job.id}: ${from} to ${to}`;
+  const file = { path, status: 'modified', added: null, removed: null, hunks: null } as const;
+  return Promise.resolve({ files: [file], isCut: false });
+};
 
 const complain = (line: string) => {
   throw new Error(line);

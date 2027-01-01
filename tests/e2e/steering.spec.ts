@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import { activityOf, runOf } from './activityTab';
 import { serveLeo } from './leoProcess';
 import { test } from './leoTest';
-import { leoEnv, poster, startJobWith, startLongJob, status } from './realJob';
+import { getter, leoEnv, poster, startJobWith, startLongJob, status } from './realJob';
 
 test.use({ leoEnv });
 
@@ -51,12 +51,18 @@ test('a message that no agent has read survives a restart', async ({ home, leo, 
   await page.goto(leo.link);
   const said = await poster(page, leo.link)('/api/jobs/1/message', { text: 'Floats are fine' });
   expect(said.status()).toBe(204);
+  type Said = { readonly unread: readonly number[]; readonly activity: readonly object[] };
+  const { unread, activity } = await getter(page, leo.link)<Said>('/api/jobs/1');
+  const line = { text: 'You: Floats are fine', isFromOwner: true };
+  expect(unread).toHaveLength(1);
+  expect(activity).toContainEqual(expect.objectContaining({ seq: unread[0], ...line }));
   await leo.stop();
 
   const next = await serveLeo(home, ['--port', '0'], leoEnv);
   await page.goto(next.link);
   await page.goto(new URL('/jobs/1', next.link).href);
   await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
+  expect(await getter(page, next.link)('/api/jobs/1')).toMatchObject({ unread: [] });
   await expect(page.getByRole('tabpanel')).toContainText('You: Floats are fine');
   await page.getByRole('tab', { name: 'Spec' }).click();
   const spec = 'After a break, make sum add. Also: Floats are fine.';

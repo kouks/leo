@@ -63,9 +63,16 @@ test('a job that was sent back says so at a glance', async ({ leo, ownersPage: p
   const checks = runOf(page, 'Checks round 2 Failed Back to Build');
   await checks.header.click();
   await expect(checks.lines.nth(1)).toContainText('Running npm run lint');
-  await expect(checks.lines.nth(1)).toBeInViewport();
+  const found = checks.run.getByText('1 of 212 failed');
+  await expect(found).toBeInViewport();
   await checks.header.click();
-  await expect(checks.lines.nth(1)).not.toBeInViewport();
+  await expect(found).not.toBeInViewport();
+  // What this run changed, and not all that the job did.
+  const fix = runOf(page, 'Build round 2 Done');
+  await expect(fix.header).toContainText('1 file, +6 −2');
+  await fix.header.click();
+  await fix.run.getByRole('button', { name: 'src/auth/limiter.ts' }).click();
+  await expect(fix.run.getByRole('region', { name: 'src/auth/limiter.ts' })).toContainText('zcard');
   expect(await hiddenWidth(page.locator('html'))).toBe(0);
   await expectAccessible(page);
 

@@ -5,6 +5,9 @@ import type { Job } from '@leo/core/job';
 import { roundsOf } from '@leo/core/jobState';
 
 import { lineOf } from './activityLine';
+import { specOf } from './spec';
+
+type Ended = Extract<LoggedEvent, { readonly type: 'step_ended' }>;
 
 /** They happen to the job, whatever its step is doing. */
 const ABOUT_JOB: ReadonlySet<LoggedEvent['type']> = new Set([
@@ -25,13 +28,19 @@ const runOf = (job: Job, event: LoggedEvent): Activity['run'] => {
   return { step, round: roundsOf(job, step) };
 };
 
+const madeIn = (event: Ended): Pick<RunEnd, 'spec' | 'checks' | 'changes'> => {
+  const { checks, changes } = event;
+  const spec = specOf(event);
+  return { ...(spec && { spec }), ...(checks && { checks }), ...(changes && { changes }) };
+};
+
 const endOf = ({ template }: Job, event: LoggedEvent): RunEnd | undefined => {
   if (event.type !== 'step_ended') return undefined;
   const { step, outcome, note = null } = event;
   const order = Object.keys(template.steps);
   const next = order.indexOf(template.steps[step]?.next[outcome] ?? '');
   const isBack = next !== -1 && next <= order.indexOf(step);
-  return { outcome, to: order[next] ?? null, isBack, note };
+  return { outcome, to: order[next] ?? null, isBack, note, ...madeIn(event) };
 };
 
 /** An event in words, given the job before it. Null when it says nothing worth a line. */
