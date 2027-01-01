@@ -38,8 +38,9 @@ export const apiRoutes = ({ log, steps }: ApiOptions): Routes => {
       sendJson(response, 200, templatesWith(steps));
     },
     '/api/jobs': ({ response, url }) => {
-      const isFinished = url.searchParams.get('finished') === 'true';
-      sendJson(response, 200, isFinished ? board.finished() : board.active());
+      const { searchParams: query } = url;
+      if (query.get('finished') !== 'true') sendJson(response, 200, board.active());
+      else sendJson(response, 200, board.finished(Number(query.get('before') ?? Infinity)));
     },
     '/api/jobs/:id': ({ response, params }) => {
       const events = log.eventsOf(params['id'] ?? '');

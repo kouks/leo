@@ -27,9 +27,8 @@ test.describe('with jobs', () => {
 
   test('the keyboard reaches and opens a job', async ({ ownersPage: page }) => {
     await expect(page.getByRole('link', { name: /Approve this change/ })).toBeVisible();
-    // The menu's link comes first, then what waits.
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
+    // The menu's two links come first, then what waits.
+    for (let count = 0; count < 3; count += 1) await page.keyboard.press('Tab');
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/jobs\/6$/);
   });

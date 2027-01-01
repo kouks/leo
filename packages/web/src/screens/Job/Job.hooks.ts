@@ -1,9 +1,13 @@
+import { useState } from 'react';
+
 import type { JobDetail } from '@leo/core/api';
 
 import { useJobDetail } from '@/data/useLeo';
 import { dayAndClock } from '@/jobs/clock';
 import { statusOf } from '@/jobs/jobStatus';
 import { useNow } from '@/jobs/useNow';
+import { cameFrom } from '@/navigation';
+import { href } from '@/routes';
 
 import type { JobProps } from './Job';
 
@@ -15,14 +19,24 @@ const metaOf = ({ summary, inputs }: JobDetail): string => {
   return [id, source, repository, rounds].filter(Boolean).join(' · ');
 };
 
+/** The list the owner opened the job from. */
+const backToList = () => {
+  const isFromHistory = cameFrom() === 'history';
+  return isFromHistory
+    ? { href: href('history'), label: 'History' }
+    : { href: href('dashboard'), label: 'Dashboard' };
+};
+
 export const useJob = ({ id }: JobProps) => {
+  const [back] = useState(backToList);
   const detail = useJobDetail(id);
   const now = useNow();
   if (detail === null || detail === 'missing')
-    return { isMissing: detail === 'missing', job: null };
+    return { isMissing: detail === 'missing', back, job: null };
   const { summary, steps, activity, spec, inputs } = detail;
   return {
     isMissing: false,
+    back,
     job: {
       name: summary.name,
       status: statusOf(summary),

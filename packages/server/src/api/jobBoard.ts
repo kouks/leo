@@ -1,4 +1,4 @@
-import type { JobMessage, JobSummary } from '@leo/core/api';
+import type { FinishedJobs, JobMessage, JobSummary } from '@leo/core/api';
 import type { EventLog, LoggedEvent } from '@leo/core/eventLog';
 import type { JobStatus } from '@leo/core/job';
 
@@ -10,8 +10,8 @@ import { advance, type Progress } from './progress';
 export type JobBoard = {
   /** Newest first. */
   readonly active: () => readonly JobSummary[];
-  /** The one that finished last first. */
-  readonly finished: () => readonly JobSummary[];
+  /** A page of the jobs that finished before the event `before`. */
+  readonly finished: (before: number) => FinishedJobs;
   /** Calls back with a message for each event from now on, and returns the way to stop. */
   readonly subscribe: (listener: (message: JobMessage) => void) => () => void;
   /** The `seq` of the last event so far. */
@@ -21,6 +21,8 @@ export type JobBoard = {
 };
 
 const FINISHED: ReadonlySet<JobStatus> = new Set(['done', 'stopped', 'failed']);
+
+const PAGE = 50;
 
 const messagesSince = (log: EventLog, seq: number): readonly JobMessage[] =>
   [...new Set(log.eventsSince(seq).map(({ jobId }) => jobId))]
@@ -49,10 +51,12 @@ export const createJobBoard = (log: EventLog): JobBoard => {
     [...jobs.values()].filter(({ job }) => FINISHED.has(job.status) === isFinished);
   return {
     active: () => list(false).reverse().map(summaryOf),
-    finished: () =>
-      list(true)
-        .sort((a, b) => b.last.seq - a.last.seq)
-        .map(summaryOf),
+    finished: (before) => {
+      const jobs = list(true)
+        .filter(({ last }) => last.seq < before)
+        .sort((a, b) => b.last.seq - a.last.seq);
+      return { jobs: jobs.slice(0, PAGE).map(summaryOf), hasMore: jobs.length > PAGE };
+    },
     subscribe: (listener) => {
       listeners.add(listener);
       return () => {
