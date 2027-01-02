@@ -2,6 +2,7 @@ import { Link, VisuallyHidden } from 'react-aria-components';
 
 import { Icon } from '../Icon/Icon';
 import type { IconName } from '../iconPaths';
+import { IntegrationMark } from '../IntegrationMark/IntegrationMark';
 import { markOf } from '../integrationMarks';
 import { linkTo } from '../linkTo';
 import * as css from './Pill.css';
@@ -17,21 +18,6 @@ export type PillProps = {
   readonly href?: string | undefined;
 };
 
-const badgeOf = (integration: string) => {
-  const { name, path } = markOf(integration);
-  return (
-    <span className={css.badge} aria-hidden="true">
-      {path === null ? (
-        name.charAt(0)
-      ) : (
-        <svg width="12" height="12" viewBox="0 0 24 24">
-          <path d={path} />
-        </svg>
-      )}
-    </span>
-  );
-};
-
 /** Something with a page of its own, in Leo or outside it. All of the pill is the link there. */
 export const Pill = ({ label, reference, icon, integration, href }: PillProps) => {
   const content = (
@@ -41,7 +27,11 @@ export const Pill = ({ label, reference, icon, integration, href }: PillProps) =
           <Icon name={icon} />
         </span>
       )}
-      {integration !== undefined && badgeOf(integration)}
+      {integration !== undefined && (
+        <span className={css.badge}>
+          <IntegrationMark id={integration} />
+        </span>
+      )}
       <span className={css.words}>
         {integration !== undefined && (
           <VisuallyHidden elementType="span">{markOf(integration).name}: </VisuallyHidden>

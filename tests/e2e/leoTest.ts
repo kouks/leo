@@ -25,6 +25,7 @@ type Fixtures = {
 };
 
 const DROPPED = 'net::ERR_NETWORK_CHANGED';
+const REFUSED = /^Failed to load resource: .* status of (?:400|409) /;
 
 /** Loads a page again if Chromium dropped it. */
 const loadAgain = (page: Page): Page['goto'] => {
@@ -74,8 +75,8 @@ export const test = base.extend<Options & Fixtures>({
   ownersPage: async ({ leo, page }, provide) => {
     const problems: string[] = [];
     page.on('console', (message) => {
-      // See `page`: the app asks again.
-      if (message.text().includes(DROPPED)) return;
+      // See `page`: the app asks again. And when Leo refuses something, the app says so itself.
+      if (message.text().includes(DROPPED) || REFUSED.test(message.text())) return;
       if (['error', 'warning'].includes(message.type())) problems.push(message.text());
     });
     page.on('pageerror', (error) => problems.push(error.message));

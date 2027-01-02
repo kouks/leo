@@ -122,5 +122,6 @@ export const fixtureStore = (state: Partial<LeoState> = {}): LeoStore => {
     },
     answer: () => Promise.resolve(null),
     control: () => Promise.resolve(null),
+    changeIntegration: () => Promise.resolve(null),
   };
 };

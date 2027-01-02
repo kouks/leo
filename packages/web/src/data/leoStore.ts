@@ -2,9 +2,11 @@ import type { JobSummary, SavedView, TemplateSummary } from '@leo/core/api';
 import type { Answer } from '@leo/core/ask';
 import type { Control } from '@leo/core/controls';
 import type { PlanUsage } from '@leo/core/executor';
+import type { IntegrationSummary } from '@leo/core/integrationApi';
 
-import { type ApiError, command, get, post } from './api';
+import { type ApiError, attempt, get, post } from './api';
 import { type Cell, createCell } from './cell';
+import { type ChangeIntegration, createIntegrationChange } from './integrationChange';
 import { EMPTY, type LeoState } from './leoState';
 import { createLoader } from './loader';
 import { createOpenedDiff } from './openedDiff';
@@ -26,6 +28,8 @@ export type LeoStore = Pick<Cell<LeoState>, 'get' | 'subscribe'> & {
   readonly answer: (itemId: string, answer: Answer) => Promise<ApiError | null>;
   /** Steers a job. The stream brings what comes of it. Returns why Leo refused, or null. */
   readonly control: (jobId: string, control: Control, body?: object) => Promise<string | null>;
+  /** Switches an integration on or off, or sets it up. Returns why Leo refused, or null. */
+  readonly changeIntegration: ChangeIntegration;
 };
 
 export type LiveStore = LeoStore & {
@@ -45,6 +49,9 @@ export const createLeoStore = (): LiveStore => {
     void load(get<readonly JobSummary[]>('/api/jobs'), (jobs) => ({ jobs }));
     void load(get<readonly JobSummary[]>('/api/jobs?finished=true'), (finished) => ({ finished }));
     void load(get<readonly SavedView[]>('/api/views'), (views) => ({ views }));
+    void load(get<readonly IntegrationSummary[]>('/api/integrations'), (integrations) => ({
+      integrations,
+    }));
     void load(get<PlanUsage | null>('/api/usage'), (plan) => ({ plan }));
     watched.reload();
     diff.reload();
@@ -58,7 +65,9 @@ export const createLeoStore = (): LiveStore => {
     openRunDiff: diff.openRunDiff,
     views: createViewActions(state),
     answer: async (itemId, answer) => (await post(`/api/inbox/${itemId}/resolve`, answer)).error,
-    control: (jobId, control, body = {}) => command(`/api/jobs/${jobId}/${control}`, body),
+    control: async (jobId, control, body = {}) =>
+      (await attempt('POST', `/api/jobs/${jobId}/${control}`, body)).problem?.error ?? null,
+    changeIntegration: createIntegrationChange(state),
     connect: () => {
       const onConnection = (connection: LeoState['connection']) => {
         state.set({ ...state.get(), connection });

@@ -1,3 +1,5 @@
+import type { Problem } from '@leo/core/problem';
+
 /**
  * `expired`: the server does not know this browser. `missing`: it has no such thing. `late`: things
  * have moved on.
@@ -42,14 +44,23 @@ export const patch = <T>(path: string, body: unknown): Promise<Answer<T>> =>
 /** Deletes it. */
 export const remove = (path: string): Promise<Answer<null>> => request(path, { method: 'DELETE' });
 
-/** The same, for what Leo may refuse. Returns its reason, in words for the owner, or null. */
-export const command = async (path: string, body: unknown): Promise<string | null> => {
+/** What came of asking for something that Leo may refuse, with its reasons in words for the owner. */
+export type Attempt<T> =
+  | { readonly value: T; readonly problem: null }
+  | { readonly value: null; readonly problem: Problem };
+
+/** Tells Leo to do something that it may refuse. */
+export const attempt = async <T>(
+  method: 'POST' | 'PATCH',
+  path: string,
+  body: unknown,
+): Promise<Attempt<T>> => {
   try {
-    const response = await fetch(path, sent('POST', body));
-    if (response.ok) return null;
-    const { error } = (await response.json()) as { readonly error: string };
-    return error;
+    const response = await fetch(path, sent(method, body));
+    const answer: unknown = response.status === 204 ? null : await response.json();
+    if (response.ok) return { value: answer as T, problem: null };
+    return { value: null, problem: answer as Problem };
   } catch {
-    return 'Leo did not answer.';
+    return { value: null, problem: { error: 'Leo did not answer.' } };
   }
 };

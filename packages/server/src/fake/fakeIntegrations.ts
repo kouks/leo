@@ -67,6 +67,13 @@ const comment = defineAction({
   run: () => Promise.resolve('ok' as const),
 });
 
+/** What the owner of the made-up jobs has set up. */
+export const FAKE_SETTINGS = {
+  github: { owner: 'acme' },
+  linear: { apiKey: 'made up', team: 'LIN' },
+  notion: { token: 'made up' },
+};
+
 /** Stand-ins for the outside services, with the made-up jobs' tickets. They reach nothing. */
 export const FAKE_INTEGRATIONS: readonly Integration[] = [
   defineIntegration({

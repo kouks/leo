@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 
 import { itemOf } from './askFixture';
 import { CONTROLS } from './controlsFixture';
+import { LINEAR } from './integrationsFixture';
 import { detailOf, messageOf } from './leoFixture';
 import { applyMessage, EMPTY } from './leoState';
 
@@ -25,6 +26,12 @@ it('follows what the owner said that no agent has read', () => {
   expect(said.details['14']).toMatchObject({ unread: [20] });
   const read = applyMessage(said, messageOf({ seq: 21 }));
   expect(read.details['14']).toMatchObject({ unread: [] });
+});
+
+it('has the integrations as the last message does', () => {
+  const told = applyMessage(EMPTY, { type: 'integrations', integrations: [LINEAR] });
+  expect(told.integrations).toEqual([LINEAR]);
+  expect(applyMessage(told, { type: 'integrations', integrations: [] }).integrations).toEqual([]);
 });
 
 it('keeps the last news of the plan', () => {

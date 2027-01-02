@@ -1,4 +1,4 @@
-import { style } from '@vanilla-extract/css';
+import { globalStyle, style } from '@vanilla-extract/css';
 
 import { theme } from '@/theme/Theme.css';
 
@@ -43,21 +43,8 @@ export const icon = style({
   selectors: { [HOVERED]: { color: colour.ink } },
 });
 
-export const badge = style({
-  flex: 'none',
-  display: 'grid',
-  placeItems: 'center',
-  width: 20,
-  height: 20,
-  marginLeft: -6,
-  borderRadius: '50%',
-  background: colour.fill,
-  color: colour.ink2,
-  fill: 'currentColor',
-  font: `500 11px/1 ${font.sans}`,
-  transition: `background-color ${duration.press}`,
-  selectors: { [HOVERED]: { background: colour.ground } },
-});
+export const badge = style({ marginLeft: -6 });
+globalStyle(`${link}[data-hovered] > ${badge} > *`, { background: colour.ground });
 
 /** The reference comes first, so a pill that is too long loses the end of its label. */
 export const words = style({ overflow: 'hidden', textOverflow: 'ellipsis' });

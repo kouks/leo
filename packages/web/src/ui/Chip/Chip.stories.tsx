@@ -15,6 +15,9 @@ export const Plain: Story = { args: { children: 'Paused' } };
 
 export const Outline: Story = { args: { children: 'latest · r7', tone: 'outline' } };
 
+/** What an integration that is off would provide. */
+export const Faint: Story = { args: { children: 'Ticket', tone: 'faint' } };
+
 export const Wait: Story = { args: { children: 'Question', tone: 'wait' } };
 
 export const Run: Story = { args: { children: 'Working', tone: 'run' } };

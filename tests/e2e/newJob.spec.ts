@@ -6,19 +6,10 @@ import { expect } from '@playwright/test';
 import { runOf } from './activity';
 import { runLeo } from './leoProcess';
 import { expectAccessible, test } from './leoTest';
-import { leoEnv, patcher, poster, prepare, status } from './realJob';
+import { leoEnv, patcher, poster, prepare, servicesEnv, status } from './realJob';
 import { git } from './toyRepository';
 
-const HERE = import.meta.dirname;
-
-/** Leo with everything it can reach played by stand-ins: GitHub's CLI, Linear and Notion. */
-test.use({
-  leoEnv: {
-    ...leoEnv,
-    PATH: `${path.join(HERE, 'bin')}:${process.env['PATH'] ?? ''}`,
-    NODE_OPTIONS: `--import=${path.join(HERE, 'fakeServices.ts')}`,
-  },
-});
+test.use({ leoEnv: { ...leoEnv, ...servicesEnv } });
 
 const PAGES = ['a', 'b'].map(
   (digit) => `https://www.notion.so/${digit.repeat(8)}0000400080${'0'.repeat(14)}`,

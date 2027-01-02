@@ -47,6 +47,7 @@ it('starts with jobs in every state, and moves the running ones to their end', a
     'Search bug': 'done: watch_ci',
     'CSV export': 'waiting: spec',
   });
+  expect(leo.integrations.list().every(({ isEnabled }) => isEnabled)).toBe(true);
   const asks = engine.inbox().map(({ ask }) => [ask.kind, ask.prompt]);
   expect(asks).toEqual([
     ['question', 'Approve this change?'],

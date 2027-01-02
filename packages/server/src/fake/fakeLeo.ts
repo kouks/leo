@@ -8,7 +8,7 @@ import { openLeo, readTemplate } from '../leo';
 import { CAST, castOf, type FakeJob } from './cast';
 import { fakeActors } from './fakeActors';
 import { fakeDiff, filesIn } from './fakeChange';
-import { FAKE_INTEGRATIONS } from './fakeIntegrations';
+import { FAKE_INTEGRATIONS, FAKE_SETTINGS } from './fakeIntegrations';
 import { VIEWS } from './fakeViews';
 
 const MINUTE_MS = 60_000;
@@ -65,6 +65,9 @@ export const openFakeLeo = async (paceMs = PACE_MS) => {
   for (const job of CAST) await play(job);
   past = null;
   VIEWS.forEach(leo.views.add);
+  for (const [id, config] of Object.entries(FAKE_SETTINGS)) {
+    await leo.integrations.change(id, { isEnabled: true, config });
+  }
 
   const executors = fakeActors(({ signal }) => setTimeout(paceMs, undefined, { signal }));
   const diffOf = (job: Job, { from }: CommitRange) =>
@@ -73,6 +76,5 @@ export const openFakeLeo = async (paceMs = PACE_MS) => {
     leo.db.close();
     return Promise.resolve();
   };
-  const hasBranch = () => Promise.resolve(true);
-  return { ...leo, executors, diffOf, hasBranch, tidy, leave };
+  return { ...leo, executors, diffOf, hasBranch: () => Promise.resolve(true), tidy, leave };
 };

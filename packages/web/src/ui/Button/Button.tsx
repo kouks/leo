@@ -12,6 +12,8 @@ export type ButtonProps = ButtonLook & {
   readonly onPress?: () => void;
   /** Takes the focus when it appears, in place of what the owner pressed. */
   readonly autoFocus?: boolean;
+  /** For a button that opens something on the page: whether that is open. */
+  readonly isExpanded?: boolean;
   /** Disables the button and says why. */
   readonly disabledReason?: string;
 };
