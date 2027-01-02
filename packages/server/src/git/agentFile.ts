@@ -1,7 +1,7 @@
 import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs';
 
 const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = constants;
-const MAX_BYTES = 100_000;
+export const MAX_BYTES = 100_000;
 
 /**
  * Reads a file that an agent wrote, up to a size. Null when there is none, or something else in its

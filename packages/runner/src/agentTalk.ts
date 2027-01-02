@@ -1,5 +1,4 @@
 import { randomUUID, type UUID } from 'node:crypto';
-import { readdirSync } from 'node:fs';
 
 import type { SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { StepContext, StepReport } from '@leo/core/executor';
@@ -18,10 +17,7 @@ const unreadOf = ({ job }: Pick<StepContext, 'job'>): readonly string[] =>
 /** What Leo says first in a run. It has everything that the session does not know yet. */
 const openingOf = (context: StepContext, workspace: Workspace): string => {
   const { session, answer } = context.job;
-  if (session === null) {
-    const files = readdirSync(workspace.inputs).sort();
-    return agentTask(context, { ...workspace, files });
-  }
+  if (session === null) return agentTask(context, workspace);
   const back = answer === null ? CARRY_ON : answerMessage(answer);
   return [back, ...unreadOf(context).map(ownersWords)].join('\n\n');
 };

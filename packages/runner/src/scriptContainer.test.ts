@@ -18,14 +18,14 @@ it('runs in its container with nothing but CI around', async () => {
         cwd: '/work',
         env: { CI: '1' },
         signal: new AbortController().signal,
-        container: { image: 'leo-agent', labels: {}, mounts: { '/jobs/1/work': '/work' } },
+        container: { image: 'leo-agent', labels: {}, network: 'none', volumes: { work: '/work' } },
       },
     );
     const args = output.split('\n');
     const after = (flag: string) => args.filter((_arg, index) => args[index - 1] === flag);
     expect(args[0]).toBe('run');
     expect(after('--env')).toEqual(['CI']);
-    expect(after('--mount')).toEqual(['type=bind,source=/jobs/1/work,target=/work']);
+    expect(after('--mount')).toEqual(['type=volume,source=work,target=/work']);
     expect(args.slice(-4)).toEqual(['leo-agent', 'sh', '-c', 'npm test && echo "$CI"']);
   } finally {
     vi.unstubAllEnvs();

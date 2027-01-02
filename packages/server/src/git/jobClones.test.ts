@@ -13,13 +13,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { commit, git, makeRepository } from './gitFixture';
 import { branchOf, createJobClones, type JobClones, type JobSource } from './jobClones';
+import { hostFiles } from './jobFiles';
 
 let acme: ReturnType<typeof makeRepository>;
 let clones: JobClones;
 
 beforeEach(() => {
   acme = makeRepository();
-  clones = createJobClones(acme.dataDir);
+  clones = createJobClones(acme.dataDir, hostFiles(acme.dataDir));
 });
 
 afterEach(() => {
@@ -54,12 +55,14 @@ describe("a job's clone", () => {
 
   it('comes with what the job was given, and later keeps what the steps made of it', async () => {
     const source = sourceOf('1', { inputs: { 'ticket.md': 'Export it' } });
-    const { inputs } = await clones.open(source);
+    const { inputs, files } = await clones.open(source);
+    expect(files).toEqual(['ticket.md']);
     const ticket = path.join(inputs, 'ticket.md');
     expect(readFileSync(ticket, 'utf8')).toBe('Export it');
     writeFileSync(ticket, 'Changed');
     await clones.open(source);
-    expect(readFileSync(ticket, 'utf8')).toBe('Changed');
+    expect(await clones.readInput(source, 'ticket.md')).toBe('Changed');
+    expect(await clones.readInput(source, 'SPEC.md')).toBeNull();
   });
 
   it('starts from another branch when asked', async () => {
@@ -98,7 +101,7 @@ describe("a job's clone", () => {
   it('is still there after a restart, with the work in it', async () => {
     const dir = await open(sourceOf('1'));
     writeFileSync(path.join(dir, 'draft.txt'), 'half done');
-    clones = createJobClones(acme.dataDir);
+    clones = createJobClones(acme.dataDir, hostFiles(acme.dataDir));
     await clones.open(sourceOf('1'));
     expect(readFileSync(path.join(dir, 'draft.txt'), 'utf8')).toBe('half done');
   });

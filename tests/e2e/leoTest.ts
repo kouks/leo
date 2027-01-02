@@ -5,6 +5,7 @@ import path from 'node:path';
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Page, test as base } from '@playwright/test';
 
+import { removeAll } from './docker';
 import { type Env, type RunningLeo, serveLeo } from './leoProcess';
 
 type Options = {
@@ -28,7 +29,9 @@ export const test = base.extend<Options & Fixtures>({
   leoEnv: [{}, { option: true }],
   home: async ({ browserName }, provide) => {
     const folder = mkdtempSync(path.join(tmpdir(), `leo-${browserName}-`));
-    await provide(path.join(folder, 'home'));
+    const home = path.join(folder, 'home');
+    await provide(home);
+    removeAll(home);
     rmSync(folder, { recursive: true });
   },
   leo: async ({ home, leoArgs, leoEnv }, provide) => {

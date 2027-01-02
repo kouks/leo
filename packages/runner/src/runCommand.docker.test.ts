@@ -8,7 +8,12 @@ import { HOME_LABEL, removeLeftContainers } from './docker/readyDocker';
 import { runCommand } from './runCommand';
 
 const HOME = `/nowhere/${randomUUID()}`;
-const CONTAINER = { image: AGENT_IMAGE, labels: { [HOME_LABEL]: HOME }, mounts: {} };
+const CONTAINER = {
+  image: AGENT_IMAGE,
+  labels: { [HOME_LABEL]: HOME },
+  network: 'none',
+  volumes: {},
+};
 const running = () => docker('ps', '--all', '--quiet', '--filter', `label=${HOME_LABEL}=${HOME}`);
 
 const run = (command: string, signal = new AbortController().signal) =>

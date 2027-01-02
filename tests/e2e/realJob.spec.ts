@@ -1,22 +1,13 @@
-import { execFileSync } from 'node:child_process';
 import { readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { expect } from '@playwright/test';
 
 import { activityOf, cardOf, expectSpec, runOf } from './activity';
+import { containersOf, docker, volumesOf } from './docker';
 import { runLeo, serveLeo } from './leoProcess';
 import { expectAccessible, test } from './leoTest';
-import {
-  hasContainer,
-  hostEnv,
-  leoEnv,
-  poster,
-  prepare,
-  startJobWith,
-  startLongJob,
-  status,
-} from './realJob';
+import { hostEnv, leoEnv, poster, prepare, startJobWith, startLongJob, status } from './realJob';
 import { git } from './toyRepository';
 
 test.use({ leoEnv });
@@ -183,11 +174,10 @@ test('a command is allowed once, and then for good', async ({ home, leo, ownersP
 });
 
 test('an agent that a killed Leo left is gone once the next one runs', async ({ home }) => {
-  const labels = ['--label', `leo.home=${home}`];
-  execFileSync('docker', ['run', '--detach', '--rm', ...labels, 'leo-agent', 'sleep', '300']);
-  expect(hasContainer(home)).toBe(true);
+  docker('run', '--detach', '--label', `leo.home=${home}`, 'leo-agent', 'sleep', '300');
+  expect(containersOf(home)).toHaveLength(1);
   const leo = await serveLeo(home, ['--port', '0']);
-  expect(hasContainer(home)).toBe(false);
+  expect(containersOf(home)).toEqual([]);
   await leo.stop();
 });
 
@@ -199,7 +189,17 @@ test.describe('without Docker', () => {
     await runLeo(home, prepare(home, '# Fix sum\n\n- sum(1, 2) is 3\n').command);
     await page.goto(new URL('/jobs/1', leo.link).href);
     await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
+    expect(volumesOf(home)).toEqual([]);
   });
+});
+
+test('a job goes on only where it was started', async ({ home, leo }) => {
+  await startLongJob(home);
+  await leo.stop();
+  await expect(serveLeo(home, ['--port', '0', '--no-docker'], hostEnv)).rejects.toThrow(
+    'Job 1 was started in Docker. Finish or stop it without --no-docker first.',
+  );
+  await (await serveLeo(home, ['--port', '0'], leoEnv)).stop();
 });
 
 test('a job needs a running Leo', async ({ home, leo }) => {

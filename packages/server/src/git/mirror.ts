@@ -20,7 +20,16 @@ const SETTINGS = {
 };
 
 /** Who an agent's commits are by. */
-const AUTHOR = ['-c', 'user.name=Leo', '-c', 'user.email=leo@localhost'];
+export const AUTHOR = ['user.name=Leo', 'user.email=leo@localhost'];
+
+/** A repository that git reaches through other programs, as it would on a server. */
+export type Remote = {
+  /** Where it is for those programs. */
+  readonly dir: string;
+  /** The shell commands for git's `upload-pack` and `receive-pack` there. */
+  readonly uploadPack: string;
+  readonly receivePack: string;
+};
 
 /**
  * Leo's own copy of a repository. An agent can change anything in a job's clone, such as its hooks
@@ -28,9 +37,14 @@ const AUTHOR = ['-c', 'user.name=Leo', '-c', 'user.email=leo@localhost'];
  */
 export type Mirror = {
   /** Copies commits from another repository. `refs` has what to name them here, and their name there. */
-  readonly fetch: (repository: string, refs: Readonly<Record<string, string>>) => Promise<void>;
+  readonly fetch: (
+    repository: string | Remote,
+    refs: Readonly<Record<string, string>>,
+  ) => Promise<void>;
   /** Makes a clone with this one branch, checked out. */
   readonly clone: (branch: string, dir: string) => Promise<void>;
+  /** Copies this one branch to another repository. */
+  readonly send: (branch: string, to: Remote) => Promise<void>;
   /** The commit that a ref names. */
   readonly commitOf: (ref: string) => Promise<string>;
   /** Names a commit, so that git never deletes it. */
@@ -72,6 +86,35 @@ const gitOn =
     }
   };
 
+/** The commands that take commits from one repository to another. */
+const copying = (
+  mirror: string,
+  git: (...args: readonly string[]) => Promise<string>,
+): Pick<Mirror, 'fetch' | 'clone' | 'send'> => ({
+  fetch: async (repository, refs) => {
+    const names = Object.entries(refs).map(([here, there]) => `+${there}:${here}`);
+    // shortcut: a job's clone has no tags. Fetch the repository's once a build needs them.
+    const only = ['--no-tags', '--no-write-fetch-head'];
+    const [dir, through] =
+      typeof repository === 'string'
+        ? [repository, []]
+        : [repository.dir, [`--upload-pack=${repository.uploadPack}`]];
+    await git('fetch', '--quiet', ...only, ...through, '--', dir, ...names);
+  },
+  clone: async (branch, target) => {
+    // As from a server. A local clone links the mirror's files, those of other jobs included.
+    const own = ['--no-local', '--single-branch', '--branch', branch];
+    // The commits stay in the clone until Leo fetches them.
+    const settings = [...AUTHOR, 'remote.origin.pushurl=/dev/null'];
+    const set = settings.flatMap((setting) => ['-c', setting]);
+    await git('clone', '--quiet', ...own, ...set, '--', mirror, target);
+  },
+  send: async (branch, { dir, receivePack }) => {
+    const ref = `refs/heads/${branch}`;
+    await git('push', '--quiet', `--receive-pack=${receivePack}`, '--', dir, `${ref}:${ref}`);
+  },
+});
+
 /**
  * Opens the mirror in `dir`, and makes it if there is none. Lint lets only this file start
  * processes in the server, and every git command below runs on the mirror: a clone is only ever
@@ -84,19 +127,7 @@ export const openMirror = (dir: string): Mirror => {
   if (!existsSync(dir)) execFileSync('git', ['init', '--quiet', '--bare', dir], { env: envOf() });
 
   return {
-    fetch: async (repository, refs) => {
-      const names = Object.entries(refs).map(([here, there]) => `+${there}:${here}`);
-      // shortcut: a job's clone has no tags. Fetch the repository's once a build needs them.
-      const only = ['--no-tags', '--no-write-fetch-head'];
-      await git('fetch', '--quiet', ...only, '--', repository, ...names);
-    },
-    clone: async (branch, target) => {
-      // As from a server. A local clone links the mirror's files, those of other jobs included.
-      const own = ['--no-local', '--single-branch', '--branch', branch];
-      // The commits stay in the clone until Leo fetches them.
-      const noPush = ['-c', 'remote.origin.pushurl=/dev/null'];
-      await git('clone', '--quiet', ...own, ...AUTHOR, ...noPush, '--', dir, target);
-    },
+    ...copying(dir, git),
     commitOf: (ref) => git('rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`),
     keep: async (ref, commit) => {
       await git('update-ref', ref, commit);
