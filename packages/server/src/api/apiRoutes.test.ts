@@ -51,6 +51,7 @@ describe('the list of jobs', () => {
         commit: null,
         name: 'CSV export',
         source: TICKET,
+        repository: 'acme/web',
         template: TEMPLATE,
         round: 1,
         maxRounds: 3,
@@ -66,7 +67,7 @@ describe('the list of jobs', () => {
   it('names a job without inputs after its template', async () => {
     await api.run(FAKE_SCENARIOS.sensitive, { inputs: {} });
     const [job] = await api.get<readonly JobSummary[]>('/api/jobs');
-    expect(job).toMatchObject({ name: 'Implement a feature', source: null });
+    expect(job).toMatchObject({ name: 'Implement a feature', source: null, repository: null });
   });
 
   it.each([

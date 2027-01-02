@@ -41,6 +41,7 @@ export const jobOf = (changes: Partial<JobSummary> = {}): JobSummary => ({
   id: '14',
   name: 'CSV export',
   source: ticketOf('LIN-482'),
+  repository: 'acme/web',
   template: { name: TEMPLATE.name, title: TEMPLATE.title },
   status: 'running',
   currentStep: 'build',

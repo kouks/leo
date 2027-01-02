@@ -52,16 +52,18 @@ const signIn = async (link: string) => {
   const cookie = signedIn.get('set-cookie')?.split(';')[0] ?? '';
   const ask = (target: string, headers: Record<string, string> = {}) =>
     fetch(origin + target, { headers: { cookie, ...headers } });
+  const send = (method: string, target: string, body: unknown) =>
+    fetch(origin + target, {
+      method,
+      headers: { cookie, origin, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
   return {
     cookie,
     ask,
+    send,
     get: async <T>(target: string) => (await (await ask(target)).json()) as T,
-    post: (target: string, body: unknown) =>
-      fetch(origin + target, {
-        method: 'POST',
-        headers: { cookie, origin, 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      }),
+    post: (target: string, body: unknown) => send('POST', target, body),
   };
 };
 
