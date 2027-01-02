@@ -27,6 +27,15 @@ jobs:
       - run: pnpm build
       - run: pnpm storybook:build
 
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm docker:build
+      - run: pnpm test:docker
+
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 15

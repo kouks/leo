@@ -56,6 +56,8 @@ pnpm format               # Prettier write  (format:check in CI)
 pnpm typecheck            # tsc -b across the workspace, tools last
 pnpm test                 # Vitest: every package, plus tools
 pnpm test:coverage        # core's tests again, with coverage; fails if packages/core drops below 90%
+pnpm docker:build         # the image that agents run in, `leo-agent`. Again after a change in `docker/`
+pnpm test:docker          # the tests that need a Docker daemon and that image
 pnpm test:e2e             # builds the web, then Playwright and axe on a running Leo (`pnpm exec playwright install chromium` once)
 pnpm smoke:agent          # one real agent step in a temporary folder, on the owner's subscription: not in CI
 pnpm deps:audit           # known vulnerabilities in the dependencies (fails on high or critical)
@@ -95,14 +97,13 @@ packages/
   web/            React UI
 steps/            the built-in steps as YAML, one file per step, named after its id
 templates/        the built-in templates as YAML
+docker/           `agent/`, the image that agents run in
 tests/e2e/        end-to-end tests of the running app
 tools/            architecture test, ESLint config test, git checks
 eslint/           ESLint config modules, composed by eslint.config.ts
 docs/PLAN.md      the build plan
 .github/          workflows, Dependabot, the shared setup action
 ```
-
-The plan also has `docker/`. Create it with the milestone that fills it.
 
 ### Layering
 
@@ -163,7 +164,7 @@ Split long files by concern, extract helpers, and use early returns and lookup t
 
 ## Testing
 
-- **Vitest**, one project per package (the integrations share one), plus `tools`. Tests sit beside the code as `foo.test.ts`. Coverage of `packages/core` must stay at or above 90%.
+- **Vitest**, one project per package (the integrations share one), plus `tools`. Tests sit beside the code as `foo.test.ts`. One that needs a Docker daemon is a `foo.docker.test.ts`, which only `pnpm test:docker` runs. Coverage of `packages/core` must stay at or above 90%.
 - **The engine is tested with fake executors** behind the `StepExecutor` interface, never a real agent or a real service.
 - **A test must be able to fail.** Change what it checks and watch it go red before trusting it.
 - **End-to-end tests** (`tests/e2e/*.spec.ts`, Playwright) use Leo as the owner does: `leo serve` as its own process, the built web UI and a browser, on a desktop and a phone.
@@ -192,7 +193,7 @@ Split long files by concern, extract helpers, and use early returns and lookup t
 
 ## CI (GitHub Actions)
 
-- `ci.yml`, on every pull request and push to `main`: `checks` (format, lint, typecheck, tests, core's coverage, build, Storybook's build) and `e2e` (the end-to-end tests; a failed run uploads the Playwright report and traces).
+- `ci.yml`, on every pull request and push to `main`: `checks` (format, lint, typecheck, tests, core's coverage, build, Storybook's build), `docker` (builds the image and runs `pnpm test:docker`) and `e2e` (the end-to-end tests; a failed run uploads the Playwright report and traces).
 - `pull-request-title.yml` checks the title and its ticket ID against the branch.
 - `audit.yml`: `pnpm deps:audit` on pull requests, pushes to `main` and weekly. Fails on high or critical.
 - **Dependabot**: npm, weekly, minor and patch only, grouped into one pull request, and only for releases a week old. Majors are done by hand.
@@ -201,5 +202,6 @@ Split long files by concern, extract helpers, and use early returns and lookup t
 ## Gotchas
 
 - **TS 7:** `pnpm add -D typescript` installs 7.x. Keep the `~6.0` pin until typescript-eslint supports it.
+- **The Agent SDK and the image go together.** A bump of the SDK also bumps Claude Code in `docker/agent/Dockerfile`, to the `claudeCodeVersion` in the SDK's `package.json`. A test compares them.
 - **Plain Node can't run a package.** It doesn't resolve `@/…` or imports without an extension. Run a script that imports one with `node tools/run.ts <script> [args]`, as `pnpm leo` does.
 - **A package's `tsconfig.json` keeps its `references`, even empty.** Without them `tsc -b` fails on a package that has no source files.

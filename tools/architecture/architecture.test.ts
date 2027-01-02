@@ -15,6 +15,8 @@ type Manifest = {
   readonly devEngines?: { readonly runtime: { readonly version: string } };
 };
 
+const AGENT_IMAGE = 'docker/agent/Dockerfile';
+
 type TsConfig = { readonly references?: readonly { readonly path: string }[] };
 
 const packages = filesIn('packages/{*,integrations/*}/package.json').map((file) => ({
@@ -88,5 +90,13 @@ describe('the toolchain', () => {
   it('pins one Node version', () => {
     const { devEngines } = manifestOf('package.json');
     expect(readText('.nvmrc').trim()).toBe(devEngines?.runtime.version);
+    expect(readText(AGENT_IMAGE)).toContain(`FROM node:${devEngines?.runtime.version}-`);
+  });
+
+  it('has the Claude Code in the agent image that the Agent SDK expects', () => {
+    const sdk = readJson(
+      'packages/runner/node_modules/@anthropic-ai/claude-agent-sdk/package.json',
+    ) as { readonly claudeCodeVersion: string };
+    expect(readText(AGENT_IMAGE)).toContain(`claude-code@${sdk.claudeCodeVersion} `);
   });
 });

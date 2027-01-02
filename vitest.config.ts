@@ -1,9 +1,17 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
+
+/** `pnpm test:docker` runs these. */
+const NEEDS_DOCKER = '**/*.docker.test.ts';
 
 /** One project per package, plus tools. `@/…` resolves per package. */
 const project = (name: string, root: string) => ({
   resolve: { tsconfigPaths: true },
-  test: { name, root, include: ['**/src/**/*.test.ts'] },
+  test: {
+    name,
+    root,
+    include: ['**/src/**/*.test.ts'],
+    exclude: [...configDefaults.exclude, NEEDS_DOCKER],
+  },
 });
 
 /**
