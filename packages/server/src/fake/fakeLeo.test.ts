@@ -2,6 +2,7 @@ import { createEngine } from '@leo/core/engine';
 import { jobState } from '@leo/core/jobState';
 import { expect, it } from 'vitest';
 
+import { readTemplate } from '../leo';
 import { openFakeLeo } from './fakeLeo';
 
 type FakeLeo = Awaited<ReturnType<typeof openFakeLeo>>;
@@ -47,6 +48,7 @@ it('starts with jobs in every state, and moves the running ones to their end', a
     'Search bug': 'done: watch_ci',
     'CSV export': 'waiting: spec',
   });
+  expect(leo.integrations.list().every(({ isEnabled }) => isEnabled)).toBe(true);
   const asks = engine.inbox().map(({ ask }) => [ask.kind, ask.prompt]);
   expect(asks).toEqual([
     ['question', 'Approve this change?'],
@@ -137,5 +139,17 @@ it('has changes and checks to show', async () => {
     ['Lint', 0],
     ['Types', 0],
   ]);
+  leo.db.close();
+});
+
+it('plays a job that the owner starts', async () => {
+  const leo = await openFakeLeo(0);
+  const engine = createEngine(leo);
+  const ticket = [{ ref: 'LIN-490', title: 'Search bug' }];
+  const template = readTemplate('implement-feature');
+  const id = engine.startJob(template, { ticket }, { approve: ['spec'] });
+  await engine.idle();
+  expect(engine.inbox().find(({ jobId }) => jobId === id)?.ask.kind).toBe('plan');
+  await engine.close();
   leo.db.close();
 });

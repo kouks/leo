@@ -24,6 +24,29 @@ type Fixtures = {
   readonly ownersPage: Page;
 };
 
+const DROPPED = 'net::ERR_NETWORK_CHANGED';
+const REFUSED = /^Failed to load resource: .* status of (?:400|409) /;
+/** What the owner types may stand for nothing. */
+const FINDS = '/api/inputs/resolve?';
+
+const LOST_FOR_GOOD = /\/assets\/|\/api\/inputs\/|\/api\/jobs$/;
+
+/** Loads a page again if Chromium dropped it. */
+const loadAgain = (page: Page): Page['goto'] => {
+  const goto = page.goto.bind(page);
+  return async (...to) => {
+    for (;;) {
+      try {
+        return await goto(...to);
+      } catch (error) {
+        if (!String(error).includes(DROPPED)) throw error;
+        // The network may not be done changing, nor Chromium with its own page about it.
+        await page.waitForTimeout(500);
+      }
+    }
+  };
+};
+
 export const test = base.extend<Options & Fixtures>({
   leoArgs: [[], { option: true }],
   leoEnv: [{}, { option: true }],
@@ -39,12 +62,26 @@ export const test = base.extend<Options & Fixtures>({
     await provide(leo);
     await leo.stop();
   },
+  page: async ({ page }, provide) => {
+    // Chromium drops its requests when a test beside this one adds a Docker network or takes one
+    // away. The app asks Leo again for its data, but a lost page or stylesheet stays lost, and so
+    // does what the owner looks up or starts. Playwright's own requests are not dropped.
+    await page.route(LOST_FOR_GOOD, async (route) => {
+      // None once the test has stopped its Leo.
+      const response = await route.fetch().catch(() => null);
+      await (response === null ? route.abort() : route.fulfill({ response }));
+    });
+    page.goto = loadAgain(page);
+    page.reload = (options) => page.goto(page.url(), options);
+    await provide(page);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  },
   ownersPage: async ({ leo, page }, provide) => {
     const problems: string[] = [];
     page.on('console', (message) => {
-      // Chromium drops its requests when a test beside this one adds a Docker network or takes one
-      // away. The page loads again by itself.
-      if (message.text().includes('net::ERR_NETWORK_CHANGED')) return;
+      // See `page`: the app asks again. And when Leo refuses something, the app says so itself.
+      const isSaid = REFUSED.test(message.text()) || message.location().url.includes(FINDS);
+      if (message.text().includes(DROPPED) || isSaid) return;
       if (['error', 'warning'].includes(message.type())) problems.push(message.text());
     });
     page.on('pageerror', (error) => problems.push(error.message));

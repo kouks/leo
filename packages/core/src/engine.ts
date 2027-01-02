@@ -2,7 +2,7 @@ import type { InboxItem } from './ask';
 import type { EventLog } from './eventLog';
 import type { Executors } from './executor';
 import { openItems } from './inbox';
-import type { Job, JobTemplate } from './job';
+import type { Job, JobOptions, JobTemplate } from './job';
 import { inLine, placeInLine } from './inLine';
 import { createJobRuns } from './jobRuns';
 import { type OwnerActions, ownerActions } from './ownerActions';
@@ -21,13 +21,15 @@ export type EngineOptions = {
 
 export type Engine = OwnerActions & {
   /** Starts a job and returns its id. The job runs on in the background. */
-  readonly startJob: (template: Template, inputs: Job['inputs']) => string;
+  readonly startJob: (template: Template, inputs: Job['inputs'], options?: JobOptions) => string;
   /** Carries on with every job in the log that was running when Leo stopped. */
   readonly carryOn: () => void;
   /** What waits for the owner, oldest first. */
   readonly inbox: () => readonly InboxItem[];
   /** The ids of the jobs that wait for an agent slot, first in line first. */
   readonly queue: () => readonly string[];
+  /** How many jobs a new one would have to wait behind. */
+  readonly ahead: () => number;
   /** Resolves once nothing of the job runs. The step of a job that was stopped takes a moment. */
   readonly ended: (jobId: string) => Promise<unknown>;
   /** Resolves once every job is over or halted. */
@@ -61,10 +63,10 @@ export const createEngine = (options: EngineOptions): Engine => {
   const { record } = runs;
 
   return {
-    startJob: (template, inputs) => {
+    startJob: (template, inputs, options = {}) => {
       const jobId = String(log.jobCount() + 1);
-      const started = { type: 'started', template: snapshot(template, steps), inputs } as const;
-      record(structuredClone({ jobId, ...started }));
+      const given = { template: snapshot(template, steps), inputs, options };
+      record(structuredClone({ jobId, type: 'started', ...given }));
       runs.start(jobId);
       return jobId;
     },
@@ -82,6 +84,7 @@ export const createEngine = (options: EngineOptions): Engine => {
     inbox: () => openItems(log),
     ...ownerActions({ log, steps, runs }),
     queue: runs.agents.queue,
+    ahead: runs.agents.ahead,
     ended: runs.ended,
     idle: runs.idle,
     close: () => {

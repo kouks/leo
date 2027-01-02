@@ -5,6 +5,7 @@ import type { PlanUsage } from '@leo/core/executor';
 import { href, type RouteName } from '@/routes';
 import { Chip } from '@/ui/Chip/Chip';
 import { Icon } from '@/ui/Icon/Icon';
+import { LinkButton } from '@/ui/LinkButton/LinkButton';
 
 import { Mark } from '../Mark/Mark';
 import { UsageMeter } from '../UsageMeter/UsageMeter';
@@ -22,7 +23,20 @@ export type NavProps = {
 };
 
 /** The menu. A screen gets its link here when it is built. */
-const ITEMS = [{ name: 'jobs', label: 'Jobs', icon: 'jobs' }] as const;
+const ITEMS = [
+  { name: 'jobs', label: 'Jobs', icon: 'jobs' },
+  { name: 'integrations', label: 'Integrations', icon: 'integrations' },
+] as const;
+
+const brand = (
+  <div className={css.brand}>
+    <Mark />
+    Leo
+    <div className={css.add}>
+      <LinkButton href={href('newJob')} icon="plus" label="New job" variant="quiet" />
+    </div>
+  </div>
+);
 
 export const Nav = ({
   current,
@@ -31,10 +45,7 @@ export const Nav = ({
   plan = null,
 }: NavProps) => (
   <nav className={css.root} aria-label="Main">
-    <div className={css.brand}>
-      <Mark />
-      Leo
-    </div>
+    {brand}
     {ITEMS.map(({ name, label, icon }) => (
       <Link
         key={name}
@@ -44,7 +55,7 @@ export const Nav = ({
       >
         <Icon name={icon} />
         {label}
-        {waitingCount > 0 && (
+        {name === 'jobs' && waitingCount > 0 && (
           <span className={css.count}>
             <Chip tone="wait">
               {waitingCount}

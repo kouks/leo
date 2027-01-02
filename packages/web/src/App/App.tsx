@@ -1,20 +1,29 @@
+import type { ReactNode } from 'react';
 import { RouterProvider } from 'react-aria-components';
 
 import { Shell } from '@/layout/Shell/Shell';
-import type { Route } from '@/routes';
+import type { Route, RouteName } from '@/routes';
 import { Expired } from '@/screens/Expired/Expired';
+import { Integrations } from '@/screens/Integrations/Integrations';
 import { Job } from '@/screens/Job/Job';
 import { Jobs } from '@/screens/Jobs/Jobs';
+import { NewJob } from '@/screens/NewJob/NewJob';
 import { NotFound } from '@/screens/NotFound/NotFound';
 
 import * as css from './App.css';
 import { useApp } from './App.hooks';
 
-const screenOf = (route: Route | null, query: string) => {
-  if (route?.name === 'jobs') return <Jobs query={query} />;
-  if (route?.name === 'job' && route.id !== null) return <Job id={route.id} />;
-  return <NotFound />;
+type Place = { readonly id: string | null; readonly query: string };
+
+const SCREENS: Partial<Record<RouteName, (place: Place) => ReactNode>> = {
+  jobs: ({ query }) => <Jobs query={query} />,
+  job: ({ id }) => <Job id={id ?? ''} />,
+  newJob: () => <NewJob />,
+  integrations: () => <Integrations />,
 };
+
+const screenOf = (route: Route | null, query: string) =>
+  (route && SCREENS[route.name]?.({ id: route.id, query })) ?? <NotFound />;
 
 /** The screen for the address in the browser. */
 export const App = () => {

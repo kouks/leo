@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { networkInterfaces, tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -16,8 +16,8 @@ const ARGS = { isFake: false, hasDocker: false, keepFailedHours: 24 };
 let folder = '';
 let home = '';
 const started: HttpServer[] = [];
-const start = async (port = 0) => {
-  const leo = await startLeo({ home, port, ...ARGS, complain: () => undefined });
+const start = async (port = 0, isFake = false) => {
+  const leo = await startLeo({ home, port, ...ARGS, isFake, complain: () => undefined });
   started.push(leo);
   return leo;
 };
@@ -50,6 +50,17 @@ describe('leo serve', () => {
     expect(statSync(home).mode & 0o777).toBe(0o700);
   });
 
+  it('keeps the database, which has tokens in it, from everybody else', async () => {
+    mkdirSync(home);
+    writeFileSync(path.join(home, 'leo.db'), '', { mode: 0o644 });
+    await start();
+    const modes = readdirSync(home)
+      .filter((file) => file.startsWith('leo.db'))
+      .map((file) => [file, statSync(path.join(home, file)).mode & 0o777]);
+    expect(modes).toContainEqual(['leo.db', 0o600]);
+    expect(modes.filter(([, mode]) => mode !== 0o600)).toEqual([]);
+  });
+
   it('listens on this computer alone', async () => {
     const { port } = new URL((await start()).link);
     const outside = Object.values(networkInterfaces())
@@ -58,6 +69,25 @@ describe('leo serve', () => {
     expect((await fetch(`http://127.0.0.1:${port}/`)).status).toBe(401);
     if (outside === undefined) return;
     await expect(fetch(`http://${outside.address}:${port}/`)).rejects.toThrow();
+  });
+
+  it('starts more made-up jobs, without a token for Claude', async () => {
+    const { link } = await start(0, true);
+    const { origin } = new URL(link);
+    const { headers } = await fetch(link, { redirect: 'manual' });
+    const response = await fetch(`${origin}/api/jobs`, {
+      method: 'POST',
+      headers: {
+        origin,
+        'content-type': 'application/json',
+        cookie: headers.get('set-cookie')?.split(';')[0] ?? '',
+      },
+      body: JSON.stringify({
+        template: 'implement-feature',
+        inputs: { ticket: ['LIN-490'], repo: ['acme/api'] },
+      }),
+    });
+    expect([response.status, await response.json()]).toEqual([201, { id: '12' }]);
   });
 
   /** Puts a job in the log that was cut off before its first step. */

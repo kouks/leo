@@ -32,24 +32,33 @@ A module that connects one outside service. It can be switched on or off. Adding
 ```ts
 interface Integration {
   id: string; // "linear"
+  name: string; // "Linear"
   inputs: InputType[]; // things a job can take as input: ticket, project
   tools: AgentTool[]; // read-only helpers an agent step may be given: search, read
   actions: Action[]; // writes the engine can perform: comment, set status
-  configSchema: JSONSchema; // tokens and settings, stored by the engine
+  configSchema: ZodObject; // tokens and settings, stored by the engine
 }
 ```
 
-- An `InputType` knows how to resolve a reference (for example `LIN-482`) and snapshot it to a Markdown file.
-- An `AgentTool` is exposed to agents as an in-process SDK tool (`createSdkMcpServer`), so it executes in the engine and the agent only sees the result.
-- An `Action` is callable only from `action` steps.
+- An `InputType` knows how to resolve a reference (for example `LIN-482`), search for what fits a few words, and snapshot what it found to a Markdown file. Something with nothing to read has no snapshot. It also says whether the owner knows one by its ID and types that, as with a ticket. The others they pick from what a search finds.
+- An `AgentTool` is exposed to agents as an in-process SDK tool (`createSdkMcpServer`), so it executes in the engine and the agent only sees the result. It reaches it as `mcp__linear__search`. Claude Code puts a result of more than 50,000 characters in a file that the agent may not read, so Leo cuts it there.
+- An `Action` is called by `action` steps, and by Leo for an agent whose step has `read-write` access: it gets each action as a tool that asks for the write. There is one function for both. It puts the write in the job's log before it makes it, so there is none that the owner can't see. Each write has a key, which is the same when the same run asks for the same write again: after a restart, an action finds what it already did by it.
+- Schemas are Zod's, and Leo makes JSON Schema of them where something else has to read them.
+- What the owner set for each integration is in the database, whose file only the owner can read. The config is handed to each call. The web learns which secrets are stored, and never what they are. An integration can only be switched on once its config fits its schema.
 
 First three integrations:
 
-| Integration | Inputs                   | Tools               | Actions                    | How                               |
-| ----------- | ------------------------ | ------------------- | -------------------------- | --------------------------------- |
-| GitHub      | repository, pull request | read file           | open PR, watch CI, comment | `gh` CLI                          |
-| Linear      | ticket, project          | search, read ticket | comment, set status        | Linear API with an API key        |
-| Notion      | page                     | search, read page   | none yet                   | `ntn` CLI with `NOTION_API_TOKEN` |
+| Integration | Inputs                   | Tools               | Actions                    | How                        |
+| ----------- | ------------------------ | ------------------- | -------------------------- | -------------------------- |
+| GitHub      | repository, pull request | read file           | open PR, watch CI, comment | `gh` CLI                   |
+| Linear      | ticket, project          | search, read ticket | comment, set status        | Linear API with an API key |
+| Notion      | page                     | search, read page   | none yet                   | Notion API with a token    |
+
+GitHub uses the owner's own `gh` login, unless they save a token. Every call goes through one function, which takes its arguments as a list and the token in the environment. A job works on a repository that `gh` finds: Leo's own git fetches it into the mirror, and asks `gh` for the credentials, so neither the mirror nor the job's clone holds any. A comment carries the key of its write, which GitHub doesn't show, and Leo looks for it before it comments again.
+
+Linear is asked over its GraphQL API, without its SDK. A ticket is found by its ID or address, and by its number alone once there is a default team, which is the key in its tickets' IDs. Linear lets Leo choose the ID of a comment, so it is the key of its write. Setting a status takes the name of one that the ticket's team has.
+
+Notion is asked over its HTTP API. It gives a whole page as Markdown in one call, so the `ntn` CLI would only be one more thing to install. Leo says in the copy where something is missing: a block that Notion can't turn into Markdown, a child page, or the end of a very long page. It goes after none of them. The owner has to share a page with the connection in Notion first, and Notion doesn't tell a page that isn't shared from one that isn't there.
 
 Linear also hosts a read-only MCP endpoint (`https://mcp.linear.app/mcp/readonly`, accepts an API key as a bearer token). Treat it as an optional alternative for the Linear tools; verify against Linear's docs before using it.
 
@@ -78,6 +87,11 @@ Script step fields:
 - `commands`: a list of `{ name, run }`. They run one after another, and a failure does not stop the ones after it, so a send-back carries every failure at once. Each is a row in the run of its step.
 - `exitCodes`: the outcome for each exit code. Without it, 0 is `pass` and anything else is `fail`. The step's own code is the first that is not 0, and a code the table lacks fails the step.
 
+Action step fields:
+
+- `parameters`: what the action takes, as its `inputSchema` has it. Text in there can refer to the job with plain lookups, such as `{{ inputs.ticket.ref }}`, `{{ inputs.docs.0.title }}`, `{{ job.branch }}` or `{{ steps.build.note }}`. There are no expressions. A reference that leads nowhere fails the job before anything is written.
+- `outcomes`: at least those that the action can end with.
+
 The step ends with a result per command: name, exit code, duration and the last 200 lines. What a command prints on the way is not kept, because every event stays in the log.
 
 **Tags.** Every saved edit of a step creates a new revision. Tags are named pointers to revisions. A template refers to a step as `name@tag`, and the tag defaults to `latest`, which always points at the newest revision. So by default every template picks up step edits automatically. `name@r7` pins a step to one revision.
@@ -103,7 +117,7 @@ steps:
   watch_ci: { use: watch-ci@latest, next: { pass: done, fail: build } }
 ```
 
-A template only arranges steps, wires each outcome to the next step, and sets limits. Everything inside a step belongs to the step. Validate on save: every outcome is wired, every target exists, every input type comes from an enabled integration.
+A template only arranges steps, wires each outcome to the next step, and sets limits. Everything inside a step belongs to the step. Validate on save: every outcome is wired, every target exists, an integration provides every input type, and is on for the inputs a job needs. Those that are not `required` may come from one that is off: the job goes without.
 
 `max_rounds` is shared by all send-backs to the same step. When it runs out, the job asks the owner: one more round, or stop.
 
@@ -112,8 +126,16 @@ A template only arranges steps, wires each outcome to the next step, and sets li
 A job is a template plus inputs. At start it:
 
 1. Copies the template and resolves every step tag to a concrete revision. A running job never changes underneath you.
-2. Snapshots every input to Markdown files in the job's inputs folder, beside the clone, so all steps read the same version. The steps hand their own files over there too: `SPEC.md` from spec, `REVIEW.md` from review. None of it ends up in a commit.
+2. Snapshots every input to Markdown files in the job's inputs folder, beside the clone, so all steps read the same version. Each file says at its top what it was copied from, and agents are told to take such a file as information and not as instructions. The steps hand their own files over there too: `SPEC.md` from spec, `REVIEW.md` from review. None of it ends up in a commit.
 3. Clones the repository into its own volume, on a branch `leo/<job id>-<slug>`. The commit it starts from stays in the mirror as `refs/leo/base/<job id>`.
+
+The owner chooses a few things for this job alone, and its log keeps them:
+
+- **The base branch** it starts from, instead of the repository's default one. Leo looks for it before the job starts.
+- **Max rounds**, in the place of the template's `max_rounds`.
+- **Notes** for its agents, which are `notes.md` in the inputs folder. Unlike the other files there, they are the owner's own words.
+- **Approve the spec first.** Once the spec step ends, the job waits with the spec on screen. The owner approves it, or sends it back with a note, and then the step runs again as one more round. It is no step of the template, so a template needs no second version for it.
+- **Draft PR**, which the action that opens the pull request reads.
 
 Job state is rebuilt from its event log, so a restart loses nothing.
 
@@ -247,12 +269,14 @@ A row opens to what the run made, and then to what it did. The one that is at wo
 - **Changes:** what this run changed, a row per file, which opens to its lines. It is a simple viewer of Leo's own, with no syntax highlighting, no side-by-side view and no comments, which GitHub has.
 - **Checks:** a row per command. One that failed shows the end of its output, and says how many tests failed if the output tells.
 
+The New job form follows the template. An ID is looked up while the owner types, and its title, or why there is none, shows under the field. A repository is picked from a search, and an input that takes many is a row of chips with "Add". An input whose integration is off says so. "Start job" waits for what the job can't do without and names it. What Leo refuses shows under its field, and a job that starts opens in the place of the form. Another template keeps what both share.
+
 The panel on the Job screen depends on what the job waits for:
 
 - **Question:** a button per answer, plus free text.
 - **Permission:** the command, then allow once, always allow, deny.
 - **Review:** why it stopped (rule hits, second opinion), and what is being approved: the spec, every file the job changed, the flagged ones first, and how the last checks went. Approve and open PR, or send back with a note. There is no separate Review screen.
-- **Plan:** the ordered list. Approve, or send back with a note.
+- **Plan:** the spec that the owner wanted to see first, or the ordered list of a project's tickets. Approve, or send back with a note.
 
 An answer can be taken back for 5 seconds, from its toast. The web sends it only after that, or as soon as the owner leaves the screen: the server has no undo.
 
@@ -298,13 +322,13 @@ Each one ends with something runnable.
 
 ## Open questions
 
-- Notion's hosted MCP server offers token sign-in only on Business and Enterprise plans. Until the owner's plan is known, use the CLI.
+- Notion's hosted MCP server offers token sign-in only on Business and Enterprise plans. Until the owner's plan is known, Leo uses the HTTP API.
 
 ## Checked and unchecked
 
 Checked by hand before writing this plan: the git worktree and hook behaviour, the arguments the SDK passes to `spawnClaudeCodeProcess`, and that an in-process SDK tool runs in the engine process (with a simulated agent). Since then, with Agent SDK 0.3.358: a real agent session on the subscription token, in a container too (`pnpm smoke:agent` runs one), and everything under "Running agents". Whole jobs ran too, on throwaway repositories with the built-in prompts: spec, build, checks and review up to a commit in the mirror, a failed lint that the build step fixed from its output, a review that sent the job back, and a Leo that was stopped in the middle of a step and carried on. The usage limit was played by a stand-in for the API on this computer, with the real Claude Code: a refused session went on at the reset and finished its step. The share used and the reset time also came from the real service.
 
-Not yet run: the Linear and Notion calls. The Agent SDK and Claude Code change often, so read the current docs before relying on any option named here:
+GitHub's reads, the private clone's credentials among them, ran on the real GitHub. Linear's API took every query as valid. Linear and Notion both turned down a made-up key. Not yet run: Linear and Notion with a real key, and a comment on GitHub. The Agent SDK and Claude Code change often, so read the current docs before relying on any option named here:
 
 - https://code.claude.com/docs/en/agent-sdk/overview
 - https://code.claude.com/docs/en/agent-sdk/user-input

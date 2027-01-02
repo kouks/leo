@@ -5,6 +5,7 @@ import type { LoggedEvent } from '@leo/core/eventLog';
 import type { Job, PauseReason } from '@leo/core/job';
 import { shortLine } from '@leo/core/shortLine';
 
+import { callLine } from '../integrations/callLine';
 import { nameOf } from './jobSummary';
 
 type EventOf<Type extends LoggedEvent['type']> = Extract<LoggedEvent, { readonly type: Type }>;
@@ -47,6 +48,7 @@ const waiting = ({ ask }: EventOf<'waiting'>): Line => ({
 });
 
 const said = ({ event }: EventOf<'step_event'>): Line | null => {
+  if (event.type === 'writing') return callLine(event.service, event.action, event.parameters);
   if (event.type !== 'output') return null;
   const { text, code } = event;
   return { text, ...(code !== undefined && { code }) };

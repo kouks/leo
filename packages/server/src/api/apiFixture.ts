@@ -1,9 +1,10 @@
-import type { JobDiff, NewJob } from '@leo/core/api';
+import type { JobDiff } from '@leo/core/api';
 import { createEngine } from '@leo/core/engine';
 import type { Executors, StepEvent } from '@leo/core/executor';
 import { type FakeScript, fakeExecutors } from '@leo/core/fakeExecutors';
 import type { Job } from '@leo/core/job';
 
+import { FAKE_INTEGRATIONS } from '../fake/fakeIntegrations';
 import type { CommitRange } from '../git/jobClones';
 import { startHttpServer } from '../http/httpServer';
 import { openLeo, readTemplate } from '../leo';
@@ -74,20 +75,19 @@ const diffOf = (job: Job, { from, to }: CommitRange): Promise<JobDiff> => {
   return Promise.resolve({ files: [file], isCut: false });
 };
 
+/** Every repository has this one branch, and nobody answers for `down`. */
+const hasBranch = (_: string, branch: string): Promise<boolean> =>
+  branch === 'down' ? Promise.reject(new Error('git: down')) : Promise.resolve(branch === 'next');
+
 const complain = (line: string) => {
   throw new Error(line);
 };
 
 /** An empty Leo that answers over HTTP, with a client that is signed in. */
 export const startApi = async () => {
-  const leo = openLeo(':memory:');
-  const jobs: NewJob[] = [];
-  const startJob = (job: NewJob): string => {
-    jobs.push(job);
-    return '1';
-  };
+  const leo = openLeo(':memory:', { integrations: FAKE_INTEGRATIONS });
   const engine = createEngine({ ...leo, executors: fakeExecutors() });
-  const routes = apiRoutes({ ...leo, ...engine, startJob, diffOf });
+  const routes = apiRoutes({ ...leo, ...engine, diffOf, hasBranch });
   const server = await startHttpServer({ port: 0, webDir: '', routes, complain });
   /** Runs a job until it is over or needs the owner. Returns its id. */
   const run = async (outcomes: FakeScript, { inputs = INPUTS, ...told }: RunOptions = {}) => {
@@ -102,8 +102,6 @@ export const startApi = async () => {
     ...(await signIn(server.link)),
     log: leo.log,
     link: server.link,
-    /** The jobs it was asked to start. */
-    jobs,
     run,
     close: async () => {
       await server.close();

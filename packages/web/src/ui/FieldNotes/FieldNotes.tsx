@@ -11,11 +11,10 @@ export const FieldNotes = ({ description, errorMessage, disabledReason }: FieldN
   return (
     <>
       <FieldError className={css.error}>{errorMessage}</FieldError>
-      {note !== undefined && (
-        <Text slot="description" className={css.note}>
-          {note}
-        </Text>
-      )}
+      {/* React Aria ties to the control only what is there from the start. */}
+      <Text slot="description" className={css.note} hidden={note === undefined}>
+        {note}
+      </Text>
     </>
   );
 };

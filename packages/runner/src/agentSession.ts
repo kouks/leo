@@ -7,10 +7,13 @@ import {
 } from '@anthropic-ai/claude-agent-sdk';
 import { invariant } from '@leo/core/assert';
 import type { StepContext } from '@leo/core/executor';
+import type { Report } from '@leo/core/reports';
 
 import { agentEnv, type AgentEnvOptions } from './agentEnv';
 import { agentOptions } from './agentOptions';
+import { agentServers } from './agentServers';
 import { startContainer } from './docker/startContainer';
+import type { ToolsOf } from './leoTool';
 import type { Workspace } from './workspace';
 
 type Session = { readonly prompt: AsyncIterable<SDKUserMessage>; readonly options: Options };
@@ -20,6 +23,7 @@ export type SessionOptions = Pick<AgentEnvOptions, 'env'> & {
   readonly readToken: () => string;
   /** Another Claude Code than the SDK's own, for an agent that runs on this computer. */
   readonly claudePath?: string | undefined;
+  readonly toolsOf?: ToolsOf;
   /** Tests pass a stand-in: a real session uses the owner's subscription. */
   readonly query?: (session: Session) => AsyncIterable<SDKMessage>;
 };
@@ -42,6 +46,8 @@ type Opening = {
   readonly prompt: AsyncIterable<SDKUserMessage>;
   /** Is asked about whatever the step does not allow. */
   readonly canUseTool: CanUseTool;
+  /** Hears of what Leo does for the agent. */
+  readonly report: Report;
 };
 
 /** Which Claude Code to start, and where. An agent image has its own. */
@@ -60,8 +66,8 @@ const placeOf = (
 
 /** Starts the Claude session of a step, or goes on with it. */
 export const openSession = (
-  { env, readToken, claudePath, query = startSession }: SessionOptions,
-  { context, workspace, prompt, canUseTool }: Opening,
+  { env, readToken, claudePath, toolsOf = () => [], query = startSession }: SessionOptions,
+  { context, workspace, prompt, canUseTool, report }: Opening,
 ): AsyncIterable<SDKMessage> => {
   const { definition: step } = context.step;
   invariant(step.type === 'agent', `"${step.id}" is not an agent step`);
@@ -69,7 +75,7 @@ export const openSession = (
   return query({
     prompt,
     options: {
-      ...agentOptions(step, workspace),
+      ...agentOptions(step, workspace, agentServers(step.access, toolsOf(context), report)),
       ...(session !== null && { resume: session }),
       canUseTool,
       env: agentEnv({ env, token: readToken(), workspace }),

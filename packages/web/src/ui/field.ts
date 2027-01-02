@@ -13,6 +13,8 @@ export type FieldProps = {
 
 /** The same, as React Aria's fields take it. */
 export const fieldState = ({ errorMessage, disabledReason }: FieldProps) => ({
+  // Whoever says what is wrong decides when it is right. The browser would not send the form again.
+  validationBehavior: 'aria' as const,
   ...(errorMessage !== undefined && { isInvalid: true }),
   ...(disabledReason !== undefined && { isDisabled: true }),
 });

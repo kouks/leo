@@ -7,7 +7,7 @@ import { openDatabase } from './database';
 import { loadTemplate } from './loadTemplate';
 import { createStepLibrary, seedSteps } from './stepLibrary';
 import type { Template, TemplateStep } from './template';
-import { validateTemplate } from './validateTemplate';
+import { type KnownInputTypes, validateTemplate } from './validateTemplate';
 
 const ROOT = path.join(import.meta.dirname, '../../..');
 
@@ -18,10 +18,14 @@ const BUILT_IN = loadTemplate(
   readFileSync(path.join(ROOT, 'templates/implement-feature.yaml'), 'utf8'),
 );
 
-const validate = (
-  template: Template,
-  enabledInputTypes = ['linear.ticket', 'notion.page', 'github.repository'],
-) => validateTemplate(template, { resolveStep: library.resolveStep, enabledInputTypes });
+const INPUT_TYPES: KnownInputTypes = {
+  'linear.ticket': { integration: 'Linear', isOn: true },
+  'notion.page': { integration: 'Notion', isOn: true },
+  'github.repository': { integration: 'GitHub', isOn: true },
+};
+
+const validate = (template: Template, inputTypes = INPUT_TYPES) =>
+  validateTemplate(template, { resolveStep: library.resolveStep, inputTypes });
 
 /** The built-in template with some of its steps replaced. */
 const withSteps = (steps: Readonly<Record<string, TemplateStep>>): Template => ({
@@ -80,9 +84,22 @@ describe('validateTemplate', () => {
     expect(validate(template).map(({ field }) => field)).toEqual(['steps.left', 'steps.right']);
   });
 
-  it('reports an input type no enabled integration provides', () => {
-    expect(validate(BUILT_IN, ['linear.ticket', 'github.repository'])).toEqual([
-      { field: 'inputs.docs.type', message: 'No enabled integration provides "notion.page"' },
+  it('reports a required input whose integration is off, by the name of that', () => {
+    const off = { integration: 'Linear', isOn: false };
+    expect(validate(BUILT_IN, { ...INPUT_TYPES, 'linear.ticket': off })).toEqual([
+      { field: 'inputs.ticket.type', message: 'Linear is switched off' },
+    ]);
+  });
+
+  it('lets the integration of an input that is not required be off', () => {
+    const off = { integration: 'Notion', isOn: false };
+    expect(validate(BUILT_IN, { ...INPUT_TYPES, 'notion.page': off })).toEqual([]);
+  });
+
+  it('reports an input type that no integration provides, required or not', () => {
+    const others = Object.entries(INPUT_TYPES).filter(([type]) => type !== 'notion.page');
+    expect(validate(BUILT_IN, Object.fromEntries(others))).toEqual([
+      { field: 'inputs.docs.type', message: 'No integration provides "notion.page"' },
     ]);
   });
 
@@ -90,7 +107,7 @@ describe('validateTemplate', () => {
     const template = withSteps({
       spec: { use: latest('specs'), next: { ok: 'nowhere' } },
     });
-    expect(validate(template, []).map(({ field }) => field)).toEqual([
+    expect(validate(template, {}).map(({ field }) => field)).toEqual([
       'inputs.ticket.type',
       'inputs.docs.type',
       'inputs.repo.type',

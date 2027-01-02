@@ -25,7 +25,12 @@ export const TextField = (props: TextFieldProps) => {
       {...fieldState(props)}
     >
       <Field {...props}>
-        <Input className={css.input} placeholder={placeholder} />
+        {/* A token is not the owner's password for this page, which a browser would fill in. */}
+        <Input
+          className={css.input}
+          placeholder={placeholder}
+          {...(type === 'password' && { autoComplete: 'new-password' })}
+        />
       </Field>
     </AriaTextField>
   );

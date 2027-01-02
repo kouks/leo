@@ -1,7 +1,9 @@
 import type { SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { StepEvent } from '@leo/core/executor';
-import type { JsonSchema } from '@leo/core/integration';
 import { z } from 'zod';
+
+/** A JSON Schema document. */
+type JsonSchema = Readonly<Record<string, unknown>>;
 
 const ANSWER = (outcomes: readonly string[]) =>
   z.strictObject({

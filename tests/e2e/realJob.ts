@@ -14,6 +14,12 @@ const OWNERS_SECRET = 'nobody may see this';
 /** Everything here is real but Claude: the containers, the clone, git, npm and the Agent SDK. */
 export const leoEnv = { LEO_AGENT_IMAGE: 'leo-agent-fake', OWNERS_SECRET };
 
+/** Stand-ins for all that the integrations reach: GitHub's CLI, Linear and Notion. */
+export const servicesEnv = {
+  PATH: `${path.join(import.meta.dirname, 'bin')}:${process.env['PATH'] ?? ''}`,
+  NODE_OPTIONS: `--import=${path.join(import.meta.dirname, 'fakeServices.ts')}`,
+};
+
 /** The same for a Leo without Docker. */
 export const hostEnv = {
   LEO_CLAUDE_PATH: path.join(import.meta.dirname, 'fakeClaude.ts'),
@@ -38,6 +44,13 @@ export const poster = (page: Page, link: string) => {
   const { origin } = new URL(link);
   return (target: string, data?: object) =>
     page.request.post(origin + target, { headers: { origin }, ...(data && { data }) });
+};
+
+/** Changes what the API has as the web does. */
+export const patcher = (page: Page, link: string) => {
+  const { origin } = new URL(link);
+  return (target: string, data: object) =>
+    page.request.patch(origin + target, { headers: { origin }, data });
 };
 
 /** Asks the API as the web does. */

@@ -27,6 +27,15 @@ export type PlanUsage = {
 /** What a step says while it works. */
 export type StepReport =
   | { readonly type: 'output'; readonly text: string; readonly code?: string }
+  /** Leo is about to write to an outside service. */
+  | {
+      readonly type: 'writing';
+      /** "Linear" */
+      readonly service: string;
+      /** "Comment" */
+      readonly action: string;
+      readonly parameters: Readonly<Record<string, unknown>>;
+    }
   /** The Claude session an agent step runs in, each time it speaks for the first time in a run. */
   | { readonly type: 'session'; readonly id: string }
   /** The agent has read the next so many of the owner's messages. */

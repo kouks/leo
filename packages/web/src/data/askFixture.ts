@@ -36,6 +36,16 @@ export const APPROVAL: Ask = {
   ],
 };
 
+/** What a job asks between two steps, when the owner wants to see its spec first. */
+export const PLAN: Ask = {
+  kind: 'plan',
+  prompt: 'Approve the spec?',
+  choices: [
+    { id: 'approve', label: 'Approve' },
+    { id: 'changes', label: 'Send back to Spec', needsNote: true },
+  ],
+};
+
 /** An ask of the job that `jobOf()` makes. */
 export const itemOf = (ask: Ask = QUESTION): InboxItem => ({
   id: '20',

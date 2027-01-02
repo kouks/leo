@@ -7,6 +7,7 @@
     "./*": "./src/*.ts"
   },
   "dependencies": {
-    "@leo/core": "workspace:*"
+    "@leo/core": "workspace:*",
+    "zod": "^4.6.7"
   }
 }

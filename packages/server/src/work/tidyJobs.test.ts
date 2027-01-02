@@ -7,7 +7,7 @@ import { tidyJobs } from './tidyJobs';
 const TEMPLATE: Template = {
   name: 'one-step',
   title: 'One step',
-  inputs: {},
+  inputs: { repo: { type: 'github.repository', required: true } },
   steps: { build: { use: { id: 'build', tag: 'latest' }, next: { ok: 'done' } } },
   limits: { max_rounds: 1, step_timeout_min: 600 },
 };

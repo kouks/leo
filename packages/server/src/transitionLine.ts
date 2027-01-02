@@ -1,10 +1,11 @@
 import type { LoggedEvent } from '@leo/core/eventLog';
 import type { Job, WaitReason } from '@leo/core/job';
 
-const whyWaiting = (reason: WaitReason, job: Job): string =>
-  reason === 'human'
-    ? 'needs your answer'
-    : `has had all of its ${job.template.limits.max_rounds} rounds`;
+const whyWaiting = (reason: WaitReason, job: Job): string => {
+  if (reason === 'round_limit')
+    return `has had all of its ${job.template.limits.max_rounds} rounds`;
+  return reason === 'approval' ? 'needs your approval' : 'needs your answer';
+};
 
 const nextOf = (job: Job, step: string, outcome: string): string =>
   job.template.steps[step]?.next[outcome] ?? 'nowhere';

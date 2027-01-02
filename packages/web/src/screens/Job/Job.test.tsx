@@ -5,7 +5,7 @@ import type { Activity } from '@leo/core/activity';
 import type { JobDetail, JobSummary } from '@leo/core/api';
 import { must } from '@leo/core/assert';
 
-import { itemOf } from '@/data/askFixture';
+import { itemOf, PLAN } from '@/data/askFixture';
 import { LIMITER } from '@/data/changesFixture';
 import { CONTROLS } from '@/data/controlsFixture';
 import { detailOf, fixtureStore, jobOf, messageOf } from '@/data/leoFixture';
@@ -85,10 +85,7 @@ it('steers the job as far as the server lets it', async () => {
   inLeo({ ...fixtureStore({ details: { '14': detail } }), control });
   const box = screen.getByRole('textbox', { name: 'Message Build' });
   fireEvent.change(box, { target: { value: 'Smaller' } });
-  await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-    await Promise.resolve();
-  });
+  await act(() => Promise.resolve(fireEvent.click(screen.getByRole('button', { name: 'Send' }))));
   fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
   expect(control.mock.calls).toEqual([
     ['14', 'message', { text: 'Smaller' }],
@@ -156,6 +153,12 @@ describe('what the owner approves', () => {
     panel().getByText('212 tests, lint and types passed');
   });
 
+  it('is the spec alone when they wanted to see that first', () => {
+    ask({ activity: LOGIN.slice(-4), item: { ...itemOf(PLAN), step: 'spec' } });
+    expect(parts().map(({ textContent }) => textContent)).toEqual(['Spec']);
+    panel().getByText('Sliding window, stored in Redis');
+  });
+
   it('is not there when an agent asks something', () => {
     ask({ activity: THEME_WAITING, item: itemOf() });
     expect(parts()).toEqual([]);
@@ -183,14 +186,12 @@ it('shows no mark for an input without a page', () => {
   expect(aside.getByRole('listitem').textContent).toBe('/home/me/jot jot');
 });
 
-const TICKET = 'https://linear.app/acme/issue/LIN-482';
+const GIVEN = ['https://linear.app/acme/issue/LIN-482', 'https://github.com/acme/web'];
 
 it('links whatever has a page', () => {
   open(detailOf());
   const links = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
-  const repository = 'https://github.com/acme/web';
-  const template = '/templates/implement-feature';
-  expect(links).toEqual(['/', TICKET, repository, template, TICKET, repository]);
+  expect(links).toEqual(['/', ...GIVEN, '/templates/implement-feature', ...GIVEN]);
 });
 
 it('has no links to inputs from a log without their addresses', () => {
@@ -271,9 +272,8 @@ it('opens the run at work and shuts it at its end, unless the owner did either',
 it('keeps what the owner is writing when the agent ends, for the next one', async () => {
   const { say, disconnect } = await follow();
   const box = (to: string) => screen.queryByRole<HTMLTextAreaElement>('textbox', { name: to });
-  fireEvent.change(must(box('Message Build'), 'The agent at work can be told'), {
-    target: { value: 'Keep it small' },
-  });
+  const message = must(box('Message Build'), 'The agent at work can be told');
+  fireEvent.change(message, { target: { value: 'Keep it small' } });
   say({ text: 'Done', run: BUILD, end: BUILT }, 'review');
   expect(box('Message Build')).toBeNull();
   say({ text: 'Started', run: { step: 'review', round: 1 } }, 'review');

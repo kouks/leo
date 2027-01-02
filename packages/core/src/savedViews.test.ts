@@ -67,7 +67,7 @@ it('does not give a deleted view’s id to another one', () => {
 
 it('has a place in a database from before there were any', () => {
   const old = open();
-  old.db.exec('drop table saved_views; pragma user_version = 2');
+  old.db.exec('drop table saved_views; drop table integrations; pragma user_version = 2');
   old.db.close();
 
   const { db, views } = open();

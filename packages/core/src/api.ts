@@ -2,7 +2,8 @@ import type { Activity } from './activity';
 import type { AskKind, InboxItem } from './ask';
 import type { ControlProblems } from './controls';
 import type { PlanUsage } from './executor';
-import type { ResolvedInput } from './integration';
+import type { FoundInput } from './integration';
+import type { IntegrationsMessage } from './integrationApi';
 import type { Job, JobTemplate } from './job';
 import type { Step } from './step';
 
@@ -17,16 +18,33 @@ export type StepSummary = {
   readonly about?: string;
 };
 
+/** Something that the jobs of a template are given. */
+export type TemplateInputSummary = {
+  /** Its name in the template: `docs`. */
+  readonly name: string;
+  /** `notion.page` */
+  readonly type: string;
+  /** "Notion pages" */
+  readonly label: string;
+  readonly isRequired: boolean;
+  readonly isMany: boolean;
+  /** Whether the owner types its ID. The others they pick from what a search finds. */
+  readonly isTyped: boolean;
+};
+
 export type TemplateSummary = Pick<JobTemplate, 'name' | 'title'> & {
   /** In order. */
   readonly steps: readonly StepSummary[];
+  readonly inputs: readonly TemplateInputSummary[];
+  /** How many times a job may enter the same step, unless its owner says otherwise. */
+  readonly maxRounds: number;
 };
 
 /** What a job wants from the owner: `ask` is the question in a line. */
 export type AskSummary = { readonly kind: AskKind; readonly ask: string };
 
 /** Something a job was given, such as a ticket. */
-export type JobInput = Omit<ResolvedInput, 'markdown'> & {
+export type JobInput = FoundInput & {
   /** `github.repository` */
   readonly type: string;
 };
@@ -114,17 +132,6 @@ export type JobDiff = {
   readonly isCut: boolean;
 };
 
-/** What `POST /api/jobs` takes. It answers with the `id` of the job it started. */
-export type NewJob = {
-  /** The template's slug. */
-  readonly template: string;
-  /** The folder of a git repository on this machine. */
-  readonly repository: string;
-  readonly name: string;
-  /** What to do, in Markdown. */
-  readonly task: string;
-};
-
 /** Something happened to a job: what it is now, and what the event adds to its screen. */
 export type JobMessage = {
   readonly type: 'job';
@@ -139,5 +146,5 @@ export type JobMessage = {
   readonly plan: PlanUsage | null;
 };
 
-/** What `/api/events` sends. Each message's id is the `seq` of the event it tells of. */
-export type StreamMessage = JobMessage;
+/** What `/api/events` sends. The id of a job's message is the `seq` of the event it tells of. */
+export type StreamMessage = JobMessage | IntegrationsMessage;

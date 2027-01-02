@@ -1,7 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it } from 'vitest';
 
-import { detailOf, fixtureStore, jobOf } from '@/data/leoFixture';
+import { must } from '@leo/core/assert';
+
+import { INTEGRATIONS } from '@/data/integrationsFixture';
+import { detailOf, fixtureStore, jobOf, TEMPLATE } from '@/data/leoFixture';
 import type { LeoState } from '@/data/leoState';
 import { LeoContext } from '@/data/useLeo';
 import { navigate } from '@/navigation';
@@ -35,6 +38,23 @@ it('opens a job at its address', () => {
   history.replaceState(null, '', '/jobs/14');
   open({ details: { '14': detailOf() } });
   expect(heading()).toBe('CSV export');
+});
+
+it('opens the integrations from the menu, which counts nothing there', () => {
+  open({ jobs: [jobOf({ waitingOn: { kind: 'question', ask: 'All rows?' } })] });
+  const link = screen.getByRole('link', { name: 'Integrations' });
+  fireEvent.click(link);
+  expect(heading()).toBe('Integrations');
+  expect(link.getAttribute('aria-current')).toBe('page');
+});
+
+it.each(['navigation', 'main'])('opens the form of a new job from the %s', (role) => {
+  open({ templates: [TEMPLATE], integrations: INTEGRATIONS });
+  const [place] = screen.getAllByRole(role);
+  fireEvent.click(within(must(place, `No ${role}`)).getByRole('link', { name: 'New job' }));
+  expect(location.pathname).toBe('/new');
+  expect(heading()).toBe('New job');
+  screen.getByRole('textbox', { name: 'Linear ticket' });
 });
 
 it('says when there is no page at the address', () => {

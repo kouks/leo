@@ -14,6 +14,7 @@ import {
 import { Button } from '@/ui/Button/Button';
 import { Icon } from '@/ui/Icon/Icon';
 import { Popover } from '@/ui/Popover/Popover';
+import { find, none } from '@/ui/Popover/Popover.css';
 
 import { ChoiceMenu } from '../ChoiceMenu/ChoiceMenu';
 import type { Choice, Property } from '../choices';
@@ -68,13 +69,13 @@ export const FilterMenu = (props: FilterMenuProps) => {
       <Popover>
         <Autocomplete filter={contains}>
           <SearchField aria-label="Find a filter" autoFocus>
-            <Input className={css.find} placeholder="Filter by" />
+            <Input className={find} placeholder="Filter by" />
           </SearchField>
           <Menu
             className={css.root}
             aria-label="Filter"
             onAction={handleQuick}
-            renderEmptyState={() => <p className={css.none}>No match</p>}
+            renderEmptyState={() => <p className={none}>No match</p>}
           >
             <MenuSection>
               <Header className={css.heading}>Quick</Header>

@@ -26,7 +26,7 @@ export type JobRuns = {
   /** Writes an event to the log, until the runs are closed. */
   readonly record: RecordEvent;
   /** Who waits for an agent slot, and the way to keep them all waiting. */
-  readonly agents: Pick<Scheduler, 'queue' | 'hold' | 'letGo'>;
+  readonly agents: Pick<Scheduler, 'queue' | 'ahead' | 'hold' | 'letGo'>;
   readonly idle: () => Promise<void>;
   /** Cuts every step short, and resolves once they have ended. */
   readonly close: () => Promise<void>;

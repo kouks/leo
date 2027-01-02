@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 /** How the stand-in for Claude Code hears and speaks. */
@@ -18,7 +18,7 @@ export type Heard = {
 export const argument = (name: string) =>
   process.argv.find((arg) => arg.startsWith(`${name}=`))?.slice(name.length + 1);
 
-export const inputs = argument('--add-dir') ?? '';
+const inputs = argument('--add-dir') ?? '';
 export const inInputs = (file: string) => path.join(inputs, file);
 /** Where it keeps what outlasts it: the folder of its sessions in a container, or its own home. */
 const home = process.env['CLAUDE_CONFIG_DIR'] ?? process.env['HOME'] ?? '';
@@ -30,6 +30,22 @@ export const session_id = resumed ?? randomUUID();
 /** Ends the session as Claude does when something is wrong, and so fails the job. */
 export const need = (condition: boolean, what: string) => {
   if (!condition) throw new Error(`The stand-in for Claude needs ${what}`);
+};
+
+/** It gets its own token, and nothing else that its owner would not show it. */
+export const needNoSecrets = (task: string) => {
+  need(process.env['CLAUDE_CODE_OAUTH_TOKEN'] === 'sk-ant-oat01-fake', 'its token');
+  need(process.env['OWNERS_SECRET'] === undefined, 'to be kept from the secrets of its owner');
+  const given = JSON.stringify([process.env, process.argv, task]);
+  need(!/lin_api_|ntn_|ghp_/.test(given), 'to be kept from the keys of the integrations');
+};
+
+/** All that the job was given, which is everything in the inputs folder but the spec. */
+export const readGiven = (): string => {
+  const files = readdirSync(inputs).filter((file) => file !== 'SPEC.md');
+  const isKnown = files.every((file) => /^(?:ticket|docs-\d|repo|notes)\.md$/.test(file));
+  need(isKnown && files.includes('ticket.md'), 'what the job was given, and no other files');
+  return files.map((file) => readFileSync(inInputs(file), 'utf8')).join('\n');
 };
 
 export const say = (message: Readonly<Record<string, unknown>>) => {
@@ -104,7 +120,8 @@ export const wishIn = (message: string) => /^The owner says:\n(.+)$/m.exec(messa
 export const needOwnersWord = (task: string) => {
   need(existsSync(inInputs('SPEC.md')), 'a spec');
   const written = readFileSync(inInputs('SPEC.md'), 'utf8');
-  const wanted = (name: string) => new RegExp(`${name}: (.+?)\\.`).exec(written)?.[1];
+  const wanted = (name: string) =>
+    new RegExp(`${name}: (.+?)\\.(?: Also:|$)`, 'm').exec(written)?.[1];
   need(wishIn(task) === wanted('Also'), 'what its owner said before');
   need(answerIn(task) === wanted('It takes'), 'what its owner answered before');
 };

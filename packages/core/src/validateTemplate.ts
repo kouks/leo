@@ -1,5 +1,5 @@
 import type { StepRef, StepRevision } from './step';
-import type { Template, TemplateStep } from './template';
+import type { Template, TemplateInput, TemplateStep } from './template';
 
 export type TemplateProblem = {
   /** Where it is in the template: `steps.checks.next.fail`. */
@@ -7,21 +7,33 @@ export type TemplateProblem = {
   readonly message: string;
 };
 
+/** Each type of input that Leo knows, by its id: `linear.ticket`. */
+export type KnownInputTypes = Readonly<
+  Record<string, { /** "Linear" */ readonly integration: string; readonly isOn: boolean }>
+>;
+
 /** What a template is checked against. */
 export type TemplateSurroundings = {
   /** Throws when there is no such step. */
   readonly resolveStep: (ref: StepRef) => StepRevision;
-  /** `linear.ticket` and the like, from the integrations that are on. */
-  readonly enabledInputTypes: readonly string[];
+  readonly inputTypes: KnownInputTypes;
 };
 
-const checkInputs = (template: Template, enabled: readonly string[]): TemplateProblem[] =>
-  Object.entries(template.inputs)
-    .filter(([, { type }]) => !enabled.includes(type))
-    .map(([name, { type }]) => ({
-      field: `inputs.${name}.type`,
-      message: `No enabled integration provides "${type}"`,
-    }));
+/** A job can do without an input that is not required, so its integration may be off. */
+const inputProblem = (
+  { type, required = false }: TemplateInput,
+  known: KnownInputTypes,
+): string | null => {
+  const found = known[type];
+  if (found === undefined) return `No integration provides "${type}"`;
+  return required && !found.isOn ? `${found.integration} is switched off` : null;
+};
+
+const checkInputs = ({ inputs }: Template, known: KnownInputTypes): TemplateProblem[] =>
+  Object.entries(inputs).flatMap(([name, input]) => {
+    const message = inputProblem(input, known);
+    return message === null ? [] : [{ field: `inputs.${name}.type`, message }];
+  });
 
 /** Whether each outcome of the step is wired, and nothing else is. */
 const checkOutcomes = (
@@ -64,12 +76,12 @@ const reachable = ({ steps }: Template): ReadonlySet<string> => {
 /** Everything that could strand a job started from the template. Empty when it is fine. */
 export const validateTemplate = (
   template: Template,
-  { resolveStep, enabledInputTypes }: TemplateSurroundings,
+  { resolveStep, inputTypes }: TemplateSurroundings,
 ): readonly TemplateProblem[] => {
   const keys = Object.keys(template.steps);
   const reached = reachable(template);
   return [
-    ...checkInputs(template, enabledInputTypes),
+    ...checkInputs(template, inputTypes),
     ...Object.entries(template.steps).flatMap(([key, step]) =>
       [...checkOutcomes(step, resolveStep), ...checkTargets(step, keys)].map((problem) => ({
         ...problem,

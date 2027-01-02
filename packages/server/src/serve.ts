@@ -6,19 +6,16 @@ import { apiRoutes } from './api/apiRoutes';
 import { openFakeLeo } from './fake/fakeLeo';
 import { type HttpServer, startHttpServer } from './http/httpServer';
 import { Refusal } from './http/request';
-import { leoHome, readTemplate, WEB_DIR } from './leo';
+import { leoHome, WEB_DIR } from './leo';
 import type { Output } from './output';
 import { type LeoOptions, openOwnLeo } from './ownLeo';
 import type { ServeArgs } from './serveArgs';
 import { forgetLink, saveLink } from './serverFile';
 import { hasToken, NO_TOKEN } from './work/claudeToken';
-import { inputsFor } from './work/newJob';
 
 /** Says why no job can start, or null. */
-const obstacle = ({ isFake, home }: LeoOptions): string | null => {
-  if (isFake) return 'This Leo has only made-up jobs. Start it without --fake.';
-  return hasToken(home) ? null : NO_TOKEN;
-};
+const obstacle = ({ isFake, home }: LeoOptions): string | null =>
+  isFake || hasToken(home) ? null : NO_TOKEN;
 
 /** Opens the database, starts the server and carries on with the unfinished jobs. */
 export const startLeo = async (options: LeoOptions): Promise<HttpServer> => {
@@ -28,10 +25,10 @@ export const startLeo = async (options: LeoOptions): Promise<HttpServer> => {
   const routes = apiRoutes({
     ...leo,
     ...engine,
-    startJob: (job) => {
+    startJob: (...job) => {
       const problem = obstacle(options);
       if (problem !== null) throw new Refusal(409, problem);
-      return engine.startJob(readTemplate(job.template), inputsFor(job));
+      return engine.startJob(...job);
     },
   });
   try {

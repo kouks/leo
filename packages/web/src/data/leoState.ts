@@ -4,9 +4,11 @@ import type {
   JobMessage,
   JobSummary,
   SavedView,
+  StreamMessage,
   TemplateSummary,
 } from '@leo/core/api';
 import type { PlanUsage } from '@leo/core/executor';
+import type { IntegrationSummary } from '@leo/core/integrationApi';
 import type { JobStatus } from '@leo/core/job';
 
 /** `lost` comes back by itself. `expired` needs the owner to open a new link. */
@@ -22,6 +24,8 @@ export type LeoState = {
   readonly finished: readonly JobSummary[] | null;
   /** The views that the owner saved, in their order. */
   readonly views: readonly SavedView[] | null;
+  /** What Leo can connect to. */
+  readonly integrations: readonly IntegrationSummary[] | null;
   /** The jobs on screen, by id. */
   readonly details: Readonly<Record<string, JobDetail | 'missing'>>;
   /** Where the owner's Claude plan stands, as the last agent was told. Null when nobody knows. */
@@ -38,6 +42,7 @@ export const EMPTY: LeoState = {
   jobs: null,
   finished: null,
   views: null,
+  integrations: null,
   details: {},
   plan: null,
   diff: null,
@@ -74,7 +79,8 @@ const withNews = (
       };
 
 /** The state after a message. What the message is not about stays the same object. */
-export const applyMessage = (state: LeoState, message: JobMessage): LeoState => {
+export const applyMessage = (state: LeoState, message: StreamMessage): LeoState => {
+  if (message.type === 'integrations') return { ...state, integrations: message.integrations };
   const { jobs, finished, details } = state;
   const detail = details[message.job.id];
   return {

@@ -121,6 +121,7 @@ describe('jobState', () => {
       id: 'one',
       template: TEMPLATE,
       inputs,
+      options: {},
       status: 'running',
       reason: null,
       ask: null,
@@ -132,10 +133,23 @@ describe('jobState', () => {
       queued: false,
       session: null,
       outcome: null,
+      approval: null,
       note: null,
+      results: {},
       checks: [],
       commit: null,
       rounds: {},
+    });
+  });
+
+  it('keeps what each step ended with the last time', () => {
+    const noted = { ...end('build', 'ok'), note: 'Added a' };
+    const back = [end('checks', 'fail'), enter('build'), end('build', 'ok')];
+    const { results } = jobState([...IN_STEP, noted, enter('checks')]);
+    expect(results).toEqual({ build: { outcome: 'ok', note: 'Added a' } });
+    expect(jobState([...IN_STEP, noted, enter('checks'), ...back]).results).toEqual({
+      build: { outcome: 'ok', note: null },
+      checks: { outcome: 'fail', note: null },
     });
   });
 

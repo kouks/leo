@@ -4,20 +4,12 @@ import { promisify } from 'node:util';
 
 import type { JobDiff } from '@leo/core/api';
 import type { ChangeCount } from '@leo/core/executor';
+import type { GitSource } from '@leo/core/integration';
 
+import { localEnv, serverEnv } from './gitEnv';
 import { type GitOutput, readCount, readDiff } from './readDiff';
 
 const run = promisify(execFile);
-
-/** None of the owner's git settings, and only repositories on this machine. */
-const SETTINGS = {
-  GIT_ALLOW_PROTOCOL: 'file',
-  GIT_CONFIG_GLOBAL: '/dev/null',
-  GIT_CONFIG_NOSYSTEM: '1',
-  // A repository could name a server, and how to reach it, for objects it says it lacks.
-  GIT_NO_LAZY_FETCH: '1',
-  LC_ALL: 'C',
-};
 
 /** Who an agent's commits are by. */
 export const AUTHOR = ['user.name=Leo', 'user.email=leo@localhost'];
@@ -31,16 +23,17 @@ export type Remote = {
   readonly receivePack: string;
 };
 
+type Source = string | Remote | GitSource;
+
 /**
  * Leo's own copy of a repository. An agent can change anything in a job's clone, such as its hooks
  * and its git config, so Leo takes the clone's commits from outside and reads them here.
  */
 export type Mirror = {
+  /** Whether another repository has a branch of this name. */
+  readonly hasBranch: (repository: Source, branch: string) => Promise<boolean>;
   /** Copies commits from another repository. `refs` has what to name them here, and their name there. */
-  readonly fetch: (
-    repository: string | Remote,
-    refs: Readonly<Record<string, string>>,
-  ) => Promise<void>;
+  readonly fetch: (repository: Source, refs: Readonly<Record<string, string>>) => Promise<void>;
   /** Makes a clone with this one branch, checked out. */
   readonly clone: (branch: string, dir: string) => Promise<void>;
   /** Copies this one branch to another repository. */
@@ -68,14 +61,12 @@ type GitError = Error & {
   readonly stderr?: string;
 };
 
-const envOf = () => ({ PATH: process.env['PATH'], ...SETTINGS });
-
 /** Runs git on the repository in `dir` and returns what it writes. */
 const gitOn =
-  (dir: string) =>
+  (dir: string, env: NodeJS.ProcessEnv = localEnv()) =>
   async (...args: readonly string[]): Promise<GitOutput> => {
     try {
-      const options = { cwd: dir, env: envOf(), maxBuffer: MAX_OUTPUT };
+      const options = { cwd: dir, env, maxBuffer: MAX_OUTPUT };
       const { stdout } = await run('git', ['--git-dir', dir, ...args], options);
       return { text: stdout, isWhole: true };
     } catch (error) {
@@ -86,20 +77,32 @@ const gitOn =
     }
   };
 
+/** Git as it can reach a repository, and what to tell it for that. */
+const wayTo = (mirror: string, repository: Source) => {
+  const git = gitOn(mirror);
+  if (typeof repository === 'string') return { git, through: [], from: repository };
+  if ('url' in repository) {
+    return { git: gitOn(mirror, serverEnv(repository)), through: [], from: repository.url };
+  }
+  return { git, through: [`--upload-pack=${repository.uploadPack}`], from: repository.dir };
+};
+
 /** The commands that take commits from one repository to another. */
 const copying = (
   mirror: string,
   git: (...args: readonly string[]) => Promise<string>,
-): Pick<Mirror, 'fetch' | 'clone' | 'send'> => ({
+): Pick<Mirror, 'hasBranch' | 'fetch' | 'clone' | 'send'> => ({
+  hasBranch: async (repository, branch) => {
+    const { git, through, from } = wayTo(mirror, repository);
+    const { text } = await git('ls-remote', ...through, '--', from, `refs/heads/${branch}`);
+    return text !== '';
+  },
   fetch: async (repository, refs) => {
     const names = Object.entries(refs).map(([here, there]) => `+${there}:${here}`);
     // shortcut: a job's clone has no tags. Fetch the repository's once a build needs them.
     const only = ['--no-tags', '--no-write-fetch-head'];
-    const [dir, through] =
-      typeof repository === 'string'
-        ? [repository, []]
-        : [repository.dir, [`--upload-pack=${repository.uploadPack}`]];
-    await git('fetch', '--quiet', ...only, ...through, '--', dir, ...names);
+    const { git, through, from } = wayTo(mirror, repository);
+    await git('fetch', '--quiet', ...only, ...through, '--', from, ...names);
   },
   clone: async (branch, target) => {
     // As from a server. A local clone links the mirror's files, those of other jobs included.
@@ -124,7 +127,8 @@ export const openMirror = (dir: string): Mirror => {
   const read = gitOn(dir);
   const git = async (...args: readonly string[]) => (await read(...args)).text.trim();
   // In one go, so that two jobs cannot both be making it.
-  if (!existsSync(dir)) execFileSync('git', ['init', '--quiet', '--bare', dir], { env: envOf() });
+  if (!existsSync(dir))
+    execFileSync('git', ['init', '--quiet', '--bare', dir], { env: localEnv() });
 
   return {
     ...copying(dir, git),

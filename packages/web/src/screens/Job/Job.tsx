@@ -6,6 +6,7 @@ import { JobFacts } from '@/jobs/JobFacts/JobFacts';
 import { StepCards } from '@/jobs/StepCards/StepCards';
 import { TurnPanel } from '@/jobs/TurnPanel/TurnPanel';
 import { Bar } from '@/layout/Bar/Bar';
+import * as columns from '@/layout/Columns.css';
 import { Chip } from '@/ui/Chip/Chip';
 import { TextLink } from '@/ui/TextLink/TextLink';
 
@@ -35,12 +36,12 @@ export const Job = (props: JobProps) => {
         <span className={css.meta}>{meta.map(metaPart)}</span>
       </Bar>
       <StepCards {...cards} />
-      <div className={css.body}>
-        <div className={css.main}>
+      <div className={columns.body}>
+        <div className={columns.main}>
           <TurnPanel {...turn} />
           <ActivityList {...runs} />
         </div>
-        <div className={css.side}>
+        <div className={columns.side}>
           <JobFacts {...facts} />
         </div>
       </div>

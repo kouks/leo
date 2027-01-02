@@ -31,6 +31,7 @@ it('runs the Claude Code of a container in it, with none of the environment of L
       },
       prompt: silence,
       canUseTool: () => Promise.reject(new Error('Nobody asked')),
+      report: () => Promise.reject(new Error('Nothing to report')),
     },
   );
   const { env, pathToClaudeCodeExecutable, spawnClaudeCodeProcess } = must(sessions[0], 'None');

@@ -1,11 +1,8 @@
-import { rmSync } from 'node:fs';
-
 import type { JobDetail, JobDiff, JobSummary, TemplateSummary } from '@leo/core/api';
 import type { Ask } from '@leo/core/ask';
 import { FAKE_SCENARIOS } from '@leo/core/fakeScenarios';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { makeRepository } from '../git/gitFixture';
 import { startApi } from './apiFixture';
 
 const TEMPLATE = { name: 'implement-feature', title: 'Implement a feature' };
@@ -36,6 +33,25 @@ it('lists each template with its steps in order', async () => {
   expect(template?.steps.slice(4, 6)).toEqual([
     { key: 'evaluate', name: 'Evaluate', type: 'gate' },
     { key: 'your_review', name: 'Your review', type: 'human' },
+  ]);
+});
+
+it('says what the jobs of a template are given', async () => {
+  const [template] = await api.get<readonly TemplateSummary[]>('/api/templates');
+  expect(template?.maxRounds).toBe(3);
+  expect(template?.inputs).toEqual([
+    {
+      ...{ name: 'ticket', type: 'linear.ticket', label: 'Linear ticket' },
+      ...{ isRequired: true, isMany: false, isTyped: true },
+    },
+    {
+      ...{ name: 'docs', type: 'notion.page', label: 'Notion pages' },
+      ...{ isRequired: false, isMany: true, isTyped: false },
+    },
+    {
+      ...{ name: 'repo', type: 'github.repository', label: 'GitHub repository' },
+      ...{ isRequired: true, isMany: false, isTyped: false },
+    },
   ]);
 });
 
@@ -225,17 +241,6 @@ describe('one job', () => {
       expect(body).not.toContain(secret);
     }
   });
-});
-
-it('starts a job, and answers with its id', async () => {
-  const { folder, repository } = makeRepository();
-  const job = { template: 'implement-feature', repository, name: 'CSV export', task: 'Export it' };
-  const response = await api.post('/api/jobs', job);
-  expect(response.status).toBe(201);
-  expect(await response.json()).toEqual({ id: '1' });
-  expect((await api.post('/api/jobs', { ...job, name: '' })).status).toBe(400);
-  expect(api.jobs).toEqual([job]);
-  rmSync(folder, { recursive: true });
 });
 
 it.each(['/api/templates', '/api/jobs', '/api/jobs/1', '/api/events'])(
