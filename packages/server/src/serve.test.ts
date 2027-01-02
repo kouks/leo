@@ -10,11 +10,14 @@ import type { HttpServer } from './http/httpServer';
 import { openLeo } from './leo';
 import { serve, startLeo } from './serve';
 
+/** These tests start no agent. */
+const ARGS = { isFake: false, hasDocker: false };
+
 let folder = '';
 let home = '';
 const started: HttpServer[] = [];
 const start = async (port = 0) => {
-  const leo = await startLeo({ home, port, isFake: false, complain: () => undefined });
+  const leo = await startLeo({ home, port, ...ARGS, complain: () => undefined });
   started.push(leo);
   return leo;
 };
@@ -31,11 +34,11 @@ afterEach(async () => {
 });
 
 /** What `leo serve` says when it cannot start. */
-const complaintOf = async (port: number) => {
+const complaintOf = async (port: number, hasDocker = false) => {
   const complaints: string[] = [];
   const print = () => undefined;
   const code = await serve(
-    { port, isFake: false },
+    { port, isFake: false, hasDocker },
     { print, complain: (line) => complaints.push(line) },
   );
   return { code, complaints };
@@ -102,6 +105,18 @@ describe('leo serve', () => {
       expect(complaints).toEqual([expect.stringMatching(/^ANTHROPIC_API_KEY is set/)]);
     } finally {
       delete process.env['ANTHROPIC_API_KEY'];
+    }
+  });
+
+  it('does not start without Docker, unless told to do without', async () => {
+    process.env['DOCKER_HOST'] = 'unix:///nowhere/docker.sock';
+    try {
+      const { code, complaints } = await complaintOf(0, true);
+      expect(code).toBe(1);
+      expect(complaints).toEqual([expect.stringMatching(/cannot reach it\..* --no-docker /)]);
+      await start();
+    } finally {
+      delete process.env['DOCKER_HOST'];
     }
   });
 

@@ -174,25 +174,25 @@ Use the Agent SDK's `query()` with streaming input, one session per step.
 - What a job changed is read in the mirror, from the commit it started at to the last one fetched. Binary files and files over 100,000 characters of patch come without their lines, and the whole diff stops at a million characters and 1,000 files, and says so. Settings in the repository, such as `.gitattributes`, cannot hide a change. One run of a step has a diff too, between the commits before and after it. The web asks for it by the event that ended the run, never by a commit. The web loads a run's diff when the run is first opened, and the whole job's when the owner has to approve it, and again when the job has another commit.
 - Git in the engine reads none of the owner's git settings. Agents commit as "Leo", and a clone cannot push.
 - The agent image (`docker/agent`) has Node, git, ripgrep and the Claude Code that the pinned Agent SDK expects. A project's own toolchain is not in it.
-- Agents launch through the SDK's `spawnClaudeCodeProcess` option, which hands over `command`, `args`, `cwd`, `env` and an abort signal. Replace the command with `claude` inside the image and wrap it in `docker run -i`. All traffic with the agent goes over stdin and stdout, so the container needs no ports.
+- Agents launch through the SDK's `spawnClaudeCodeProcess` option, which hands over `command`, `args`, `cwd` and `env`. With `pathToClaudeCodeExecutable: 'claude'` the command is the image's own Claude Code, and Leo puts `docker run -i` before it. All traffic with the agent goes over stdin and stdout, so the container needs no ports.
 
 ```
-docker run -i --rm --user 1000:1000 --cap-drop ALL \
-  --security-opt no-new-privileges --memory 4g --pids-limit 600 \
-  --network leo-agents \
-  -v job-<id>:/work -w /work \
-  -v job-<id>-claude:/claude -e CLAUDE_CONFIG_DIR=/claude \
-  -e CLAUDE_CODE_OAUTH_TOKEN  leo-agent  claude <args>
+docker run -i --rm --init --name leo-<uuid> --pull never --user <uid>:<gid> \
+  --cap-drop ALL --security-opt no-new-privileges --memory 4g --pids-limit 600 \
+  --label leo.home=<data folder> --label leo.job=<id> \
+  --mount type=bind,source=<job's work, home and inputs>,target=<the same path> \
+  --workdir <work> --env CLAUDE_CODE_OAUTH_TOKEN --env CLAUDE_CONFIG_DIR …  leo-agent  claude <args>
 ```
 
-- At its start, Leo removes the containers that the last one left, before any job goes on. Until there are containers, an agent outlives a Leo that is killed outright (`kill -9`, out of memory) until its turn is over, and works in the clone beside the one that goes on. Seen in a test run. Stopping Leo the usual way ends them.
-- `leo-agents` reaches only a proxy that allowlists Anthropic and package registries.
+- The environment goes on by name only, and the Docker client has the values: every user of the computer can read the arguments of a process. None of Leo's own variables go on, not even `PATH`.
+- Killing the Docker client leaves the container running. What Leo hands to the SDK has a `kill` that removes the container, and keeps trying for as long as the client may still be about to make it. Seen in a test: a client killed at that moment leaves a container behind.
+- Docker is how `leo serve` runs agents, and it does not start without Docker, or with an agent image that is missing or older than `docker/agent`. `--no-docker` runs them on the host, with the owner's rights.
+- At its start, Leo removes the containers that the last one left, before any job goes on: a Leo that was killed outright (`kill -9`, out of memory) leaves them to work in the clone beside the agent that goes on. They are known by the label with the data folder, so the containers of another Leo stay.
+- The network of an agent will reach only a proxy that allowlists Anthropic and package registries.
 - Never mount the Docker socket, `~/.ssh` or cloud credentials into an agent.
 - Script steps run in a separate container that has the clone but no Claude token.
 - Run the engine directly on the host at first. Putting it in Docker means giving it the Docker socket, which is control of the machine; use rootless Docker when that time comes.
 - Starting point per agent: 1 GB RAM, 5 GB disk, 1 CPU, plus whatever the project's build needs.
-
-The sketch above was not run against a real Docker daemon. Verify it early.
 
 ## Evaluate gate
 
@@ -290,9 +290,9 @@ Each one ends with something runnable.
 
 ## Checked and unchecked
 
-Checked by hand before writing this plan: the git worktree and hook behaviour, the arguments the SDK passes to `spawnClaudeCodeProcess`, and that an in-process SDK tool runs in the engine process (with a simulated agent). Since then, with Agent SDK 0.3.358: a real agent session on the subscription token (`pnpm smoke:agent` runs one), and everything under "Running agents". Whole jobs ran too, on throwaway repositories with the built-in prompts: spec, build, checks and review up to a commit in the mirror, a failed lint that the build step fixed from its output, a review that sent the job back, and a Leo that was stopped in the middle of a step and carried on. The usage limit was played by a stand-in for the API on this computer, with the real Claude Code: a refused session went on at the reset and finished its step. The share used and the reset time also came from the real service.
+Checked by hand before writing this plan: the git worktree and hook behaviour, the arguments the SDK passes to `spawnClaudeCodeProcess`, and that an in-process SDK tool runs in the engine process (with a simulated agent). Since then, with Agent SDK 0.3.358: a real agent session on the subscription token, in a container too (`pnpm smoke:agent` runs one), and everything under "Running agents". Whole jobs ran too, on throwaway repositories with the built-in prompts: spec, build, checks and review up to a commit in the mirror, a failed lint that the build step fixed from its output, a review that sent the job back, and a Leo that was stopped in the middle of a step and carried on. The usage limit was played by a stand-in for the API on this computer, with the real Claude Code: a refused session went on at the reset and finished its step. The share used and the reset time also came from the real service.
 
-Not yet run: the Docker launcher, the proxy, and the Linear and Notion calls. The Agent SDK and Claude Code change often, so read the current docs before relying on any option named here:
+Not yet run: the proxy, and the Linear and Notion calls. The Agent SDK and Claude Code change often, so read the current docs before relying on any option named here:
 
 - https://code.claude.com/docs/en/agent-sdk/overview
 - https://code.claude.com/docs/en/agent-sdk/user-input

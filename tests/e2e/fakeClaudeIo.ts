@@ -20,7 +20,9 @@ export const argument = (name: string) =>
 
 export const inputs = argument('--add-dir') ?? '';
 export const inInputs = (file: string) => path.join(inputs, file);
-export const atHome = (file: string) => path.join(process.env['HOME'] ?? '', file);
+/** Where it keeps what outlasts it: the folder of its sessions in a container, or its own home. */
+const home = process.env['CLAUDE_CONFIG_DIR'] ?? process.env['HOME'] ?? '';
+export const atHome = (file: string) => path.join(home, file);
 
 export const resumed = argument('--resume');
 export const session_id = resumed ?? randomUUID();

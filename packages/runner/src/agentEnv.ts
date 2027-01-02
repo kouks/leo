@@ -1,12 +1,12 @@
 import { stepEnv } from './stepEnv';
+import type { Workspace } from './workspace';
 
 export type AgentEnvOptions = {
   /** Leo's own environment. */
   readonly env: NodeJS.ProcessEnv;
   /** What `claude setup-token` printed. */
   readonly token: string;
-  /** The agent's home folder. */
-  readonly home: string;
+  readonly workspace: Pick<Workspace, 'home' | 'container'>;
 };
 
 const API_KEY_PROBLEM =
@@ -22,8 +22,13 @@ export const refuseApiKey = (env: NodeJS.ProcessEnv): void => {
 };
 
 /** An agent's whole environment: the SDK adds nothing of Leo's to it. */
-export const agentEnv = ({ env, token, home }: AgentEnvOptions): Record<string, string> => ({
-  ...stepEnv(env, home),
+export const agentEnv = ({
+  env,
+  token,
+  workspace: { home, container },
+}: AgentEnvOptions): Record<string, string> => ({
+  // A container has an environment of its own. Only the sessions have to outlast it.
+  ...(container === undefined ? stepEnv(env, home) : { CLAUDE_CONFIG_DIR: home }),
   CLAUDE_CODE_OAUTH_TOKEN: token,
   CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
   CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',

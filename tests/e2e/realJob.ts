@@ -1,4 +1,5 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { expect, type Page } from '@playwright/test';
@@ -8,11 +9,17 @@ import { makeToyRepository } from './toyRepository';
 
 /** What the tests with real jobs share. */
 
-/** Everything here is real but Claude: the clone, the commits, npm and the Agent SDK. */
-export const leoEnv = {
+const OWNERS_SECRET = 'nobody may see this';
+
+/** Everything here is real but Claude: the containers, the clone, git, npm and the Agent SDK. */
+export const leoEnv = { LEO_AGENT_IMAGE: 'leo-agent-fake', OWNERS_SECRET };
+
+/** The same for a Leo without Docker. */
+export const hostEnv = {
   LEO_CLAUDE_PATH: path.join(import.meta.dirname, 'fakeClaude.ts'),
-  OWNERS_SECRET: 'nobody may see this',
+  OWNERS_SECRET,
 };
+
 /** Makes the toy repository and a task for it, and returns the command that starts the job. */
 export const prepare = (home: string, task: string) => {
   const folder = path.dirname(home);
@@ -39,6 +46,12 @@ export const getter = (page: Page, link: string) => {
   return async <T>(target: string) => (await (await page.request.get(origin + target)).json()) as T;
 };
 
+/** Whether a container of the Leo on this data folder is there, running or not. */
+export const hasContainer = (home: string): boolean => {
+  const args = ['ps', '--all', '--quiet', '--filter', `label=leo.home=${home}`];
+  return execFileSync('docker', args, { encoding: 'utf8' }) !== '';
+};
+
 /** Starts a job whose first agent leaves `mark`. Returns a way to tell whether it still runs. */
 export const startJobWith = async (home: string, task: string, markName: string) => {
   await runLeo(home, ['token'], 'sk-ant-oat01-fake\n');
@@ -46,14 +59,7 @@ export const startJobWith = async (home: string, task: string, markName: string)
   expect(started).toMatchObject({ code: 0, complaints: '' });
   const mark = path.join(home, 'jobs', '1', 'home', markName);
   await expect.poll(() => existsSync(mark), { timeout: 20_000 }).toBe(true);
-  const pid = Number(readFileSync(mark, 'utf8'));
-  return () => {
-    try {
-      return process.kill(pid, 0);
-    } catch {
-      return false;
-    }
-  };
+  return () => hasContainer(home);
 };
 
 /** Its first agent never ends. */
