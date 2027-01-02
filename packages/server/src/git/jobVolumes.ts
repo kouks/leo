@@ -1,7 +1,6 @@
-import { createHash } from 'node:crypto';
-
 import type { Container } from '@leo/runner/docker/container';
-import { HOME_LABEL, JOB_LABEL } from '@leo/runner/docker/readyDocker';
+import { HOME_LABEL, JOB_LABEL, nameOfLeo } from '@leo/runner/docker/labels';
+import { behindProxy } from '@leo/runner/docker/network';
 import type { Containers } from '@leo/runner/workspace';
 
 /** Where a container has the files of its job. */
@@ -23,15 +22,13 @@ export type JobVolumes = {
   readonly containers: Containers;
 };
 
-/** Names the volumes of a job. Several Leos may share one Docker, and each counts its jobs from 1. */
+/** The volumes of a job. Every Leo counts its jobs from 1, so their names have its own in it. */
 export const jobVolumes = ({ dataDir, image }: JobVolumesOptions, jobId: string): JobVolumes => {
-  const leo = createHash('sha256').update(dataDir).digest('hex').slice(0, 8);
-  const work = `leo-${leo}-${jobId}`;
+  const work = `${nameOfLeo(dataDir)}-${jobId}`;
   const sessions = `${work}-claude`;
   const labels = { [HOME_LABEL]: dataDir, [JOB_LABEL]: jobId };
   const helper: Container = { image, labels, volumes: { [work]: WORK }, network: 'none' };
-  // shortcut: this network reaches everything. LEO-31 closes it.
-  const script: Container = { ...helper, network: 'bridge' };
+  const script: Container = { ...helper, ...behindProxy(dataDir) };
   const agent: Container = { ...script, volumes: { ...script.volumes, [sessions]: SESSIONS } };
   return { names: [work, sessions], labels, helper, containers: { agent, script } };
 };

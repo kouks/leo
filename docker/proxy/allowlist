@@ -1,0 +1,8 @@
+# The hosts that agents and checks can reach, one in a line. Anything an agent can read, it can also
+# send to any of them, so each one needs a reason. Then `pnpm docker:build`, and start Leo again.
+
+# Claude. With the token of `claude setup-token`, Claude Code needs no other host.
+api.anthropic.com
+
+# npm's packages, which a project's build and checks install.
+registry.npmjs.org

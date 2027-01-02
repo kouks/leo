@@ -3,7 +3,8 @@ import { rmSync } from 'node:fs';
 import { must } from '@leo/core/assert';
 import { docker, runInside } from '@leo/runner/docker/docker';
 import { AGENT_IMAGE } from '@leo/runner/docker/image';
-import { HOME_LABEL } from '@leo/runner/docker/readyDocker';
+import { HOME_LABEL } from '@leo/runner/docker/labels';
+import { closeNetwork, openNetwork } from '@leo/runner/docker/network';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { makeRepository } from './gitFixture';
@@ -34,10 +35,12 @@ const inJob = async (jobId: string, script: string, as: 'agent' | 'script' = 'ag
 };
 
 beforeAll(async () => {
+  await openNetwork(dataDir);
   await Promise.all(['1', '2'].map((id) => clones.open(sourceOf(id))));
 });
 
 afterAll(async () => {
+  await closeNetwork(dataDir);
   await docker('volume', 'rm', ...(await volumes()));
   rmSync(acme.folder, { recursive: true });
 });

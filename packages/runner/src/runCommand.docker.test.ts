@@ -4,7 +4,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { docker } from './docker/docker';
 import { AGENT_IMAGE } from './docker/image';
-import { HOME_LABEL, removeLeftContainers } from './docker/readyDocker';
+import { HOME_LABEL } from './docker/labels';
+import { removeLeftContainers } from './docker/leftContainers';
 import { runCommand } from './runCommand';
 
 const HOME = `/nowhere/${randomUUID()}`;
