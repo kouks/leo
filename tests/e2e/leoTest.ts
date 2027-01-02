@@ -39,11 +39,22 @@ export const test = base.extend<Options & Fixtures>({
     await provide(leo);
     await leo.stop();
   },
+  page: async ({ page }, provide) => {
+    // Chromium drops its requests when a test beside this one adds a Docker network or takes one
+    // away. The app asks Leo again for its data, but a lost stylesheet stays lost. Playwright's own
+    // requests are not dropped.
+    await page.route('**/assets/**', async (route) => {
+      // None once the test has stopped its Leo.
+      const response = await route.fetch().catch(() => null);
+      await (response === null ? route.abort() : route.fulfill({ response }));
+    });
+    await provide(page);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  },
   ownersPage: async ({ leo, page }, provide) => {
     const problems: string[] = [];
     page.on('console', (message) => {
-      // Chromium drops its requests when a test beside this one adds a Docker network or takes one
-      // away. The page loads again by itself.
+      // See `page`: the app asks again.
       if (message.text().includes('net::ERR_NETWORK_CHANGED')) return;
       if (['error', 'warning'].includes(message.type())) problems.push(message.text());
     });
