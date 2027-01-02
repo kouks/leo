@@ -9,6 +9,7 @@ import { KindBadge } from '@/ui/KindBadge/KindBadge';
 
 import { ActivityLine } from '../ActivityLine/ActivityLine';
 import type { Run } from '../activityParts';
+import type { OnLight } from '../lighting';
 import { LineCounts } from '../LineCounts/LineCounts';
 import { MessageBox, type MessageBoxProps } from '../MessageBox/MessageBox';
 import { RunParts } from '../RunParts/RunParts';
@@ -29,8 +30,9 @@ export type StepRunProps = {
   readonly seen: number;
   readonly isOpen: boolean;
   readonly onOpenChange: (isOpen: boolean) => void;
-  /** The pointer or the keyboard came to the run of this step, or left it. */
-  readonly onLight?: (step: string, isLit: boolean) => void;
+  /** The key of the step whose runs are pointed out, such as the one whose card the pointer is on. */
+  readonly lit?: string | null;
+  readonly onLight?: OnLight;
 };
 
 type View = ReturnType<typeof useStepRun>;
@@ -92,11 +94,11 @@ const body = ({ made, message, lines }: View) => (
 export const StepRun = (props: StepRunProps) => {
   const view = useStepRun(props);
   const { type, name, round, time, ids, describedBy, handlers } = view;
-  const { isOpen } = props;
+  const { isOpen, lit, run } = props;
   return (
     <div className={css.root}>
       <Button
-        className={css.header}
+        className={lit === run.step ? css.litHeader : css.header}
         aria-expanded={isOpen}
         aria-describedby={describedBy}
         {...handlers}

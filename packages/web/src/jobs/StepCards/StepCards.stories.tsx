@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { userEvent } from 'storybook/test';
 
 import { TEMPLATE } from '@/data/leoFixture';
 
@@ -12,6 +13,7 @@ const meta = {
     job: { status: 'running', currentStep: 'review' },
     runs: { spec: 1, build: 2, checks: 2, review: 1 },
     lit: null,
+    onShow: () => undefined,
   },
   parameters: { layout: 'fullscreen' },
 } satisfies Meta<typeof StepCards>;
@@ -33,6 +35,13 @@ export const Done: Story = { args: { job: { status: 'done', currentStep: 'watch_
 
 /** The pointer is on a run of Build. */
 export const Lit: Story = { args: { lit: 'build' } };
+
+/** The pointer is on the card itself. A step that has yet to run has nothing to open. */
+export const Hovered: Story = {
+  play: async ({ canvas }) => {
+    await userEvent.hover(canvas.getByRole('button', { name: /Spec/ }));
+  },
+};
 
 /** It went back, so later steps have run before. */
 export const SentBack: Story = {

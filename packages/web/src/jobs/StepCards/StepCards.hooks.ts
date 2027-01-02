@@ -4,6 +4,7 @@ import type { JobStatus } from '@leo/core/job';
 
 import { markOf } from '@/ui/integrationMarks';
 
+import { lightingOf } from '../lighting';
 import { type StageState, stageStates } from '../stages';
 import type { StepCardsProps } from './StepCards';
 
@@ -37,7 +38,7 @@ const useCurrentInView = (currentStep: string | null) => {
   return scroller;
 };
 
-export const useStepCards = ({ steps, job, runs, lit }: StepCardsProps) => {
+export const useStepCards = ({ steps, job, runs, lit, onLight, onShow }: StepCardsProps) => {
   const scroller = useCurrentInView(job.currentStep);
   const states = stageStates(steps, job);
   return {
@@ -52,6 +53,15 @@ export const useStepCards = ({ steps, job, runs, lit }: StepCardsProps) => {
         words: wordsOf(state, job.status, times),
         isCurrent: key === job.currentStep,
         isLit: key === lit,
+        handlers:
+          times === 0
+            ? null
+            : {
+                onPress: () => {
+                  onShow(key);
+                },
+                ...lightingOf(key, onLight),
+              },
       };
     }),
   };

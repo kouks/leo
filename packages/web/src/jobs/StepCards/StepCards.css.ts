@@ -1,4 +1,4 @@
-import { style, styleVariants } from '@vanilla-extract/css';
+import { globalStyle, style, styleVariants } from '@vanilla-extract/css';
 
 import { pulsing } from '@/jobs/Pulse.css';
 import { canvas } from '@/theme/canvas';
@@ -73,11 +73,13 @@ export const cards = styleVariants({
   ],
 });
 
-/** After the states, whose border and shadow it takes over. */
-export const lit = style({
+const LIT = {
   borderColor: colour.ink,
   boxShadow: `0 0 0 1px ${colour.ink}, ${shadow.lit}`,
-});
+} as const;
+
+/** After the states, whose border and shadow it takes over. */
+export const lit = style(LIT);
 
 export const content = style({
   display: 'flex',
@@ -89,6 +91,22 @@ export const content = style({
     [WIDE]: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 48 },
   },
 });
+
+/** All of a card whose step has run. */
+export const button = style([
+  content,
+  {
+    width: '100%',
+    border: 0,
+    borderRadius: radius.card,
+    background: 'none',
+    font: 'inherit',
+    color: 'inherit',
+    textAlign: 'left',
+    cursor: 'pointer',
+  },
+]);
+globalStyle(`${card}:has(> ${button}[data-hovered])`, LIT);
 
 export const words = style({
   display: 'flex',

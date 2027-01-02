@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
 import type { JobStatus } from '@leo/core/job';
@@ -11,7 +11,7 @@ const show = (props: Partial<StepCardsProps> = {}) => {
   const job = { status: 'running', currentStep: 'checks' } as const;
   const steps = TEMPLATE.steps.slice(0, 4);
   const view = (more: Partial<StepCardsProps>) => (
-    <StepCards {...{ steps, job, runs: {}, lit: null }} {...props} {...more} />
+    <StepCards {...{ steps, job, runs: {}, lit: null, onShow: vi.fn() }} {...props} {...more} />
   );
   const { rerender } = render(view({}));
   return (more: Partial<StepCardsProps>) => {
@@ -77,6 +77,25 @@ it('points out one card', () => {
   expect(lit()).toEqual([false, false, false, false]);
   change({ lit: 'build' });
   expect(lit()).toEqual([false, true, false, false]);
+});
+
+it('can be pressed where the step has run, and says which one the pointer is on', () => {
+  const [onShow, onLight] = [vi.fn(), vi.fn()];
+  show({ runs: { spec: 1, build: 2 }, onShow, onLight });
+  const buttons = screen.getAllByRole('button');
+  expect(buttons).toEqual([
+    screen.getByRole('button', { name: 'agent Spec Opus Done' }),
+    screen.getByRole('button', { name: 'agent Build Sonnet Done, ran 2 times' }),
+  ]);
+  const [, build] = buttons as [HTMLElement, HTMLElement];
+  fireEvent.pointerEnter(build);
+  fireEvent.click(build);
+  fireEvent.pointerLeave(build);
+  expect(onLight.mock.calls).toEqual([
+    ['build', true],
+    ['build', false],
+  ]);
+  expect(onShow.mock.calls).toEqual([['build']]);
 });
 
 it('brings the step that the job is in to the middle, and leaves it to the owner then', () => {

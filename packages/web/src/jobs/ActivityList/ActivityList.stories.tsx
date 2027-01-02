@@ -66,6 +66,9 @@ export const WholeStoryPhone: Story = {
   globals: { viewport: { value: 'mobile1' } },
 };
 
+/** The pointer is on the card of Build, above the list. */
+export const Lit: Story = { args: { lit: 'build' } };
+
 export const OneRun: Story = {
   args: { activity: activityOf([{ run: ['spec', 1], said: [['Read the ticket']] }]) },
 };
