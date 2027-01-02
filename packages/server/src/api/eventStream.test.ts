@@ -59,6 +59,11 @@ const listen = async (lastId?: number) => {
   };
 };
 
+const jobIn = (message: StreamMessage) => {
+  if (message.type !== 'job') throw new Error(`Not about a job: ${message.type}`);
+  return message.job;
+};
+
 const seqs = () => api.log.eventsSince(0).map(({ seq }) => seq);
 const lastSeq = () => seqs().at(-1) ?? 0;
 
@@ -80,8 +85,8 @@ it('sends a message for each event as it happens', async () => {
     plan: null,
   });
   expect(item?.ask.prompt).toBe('Approve this change?');
-  expect(received.at(-2)?.message.item).toBeNull();
-  expect(received.map(({ message }) => message.job.currentStep).slice(0, 4)).toEqual([
+  expect(received.at(-2)?.message).toMatchObject({ item: null });
+  expect(received.map(({ message }) => jobIn(message).currentStep).slice(0, 4)).toEqual([
     null,
     'spec',
     'spec',
@@ -122,7 +127,7 @@ it('sends nothing old to a client that never was connected', async () => {
   // The browser asks for what comes after this if it drops before the first message.
   expect(first).toBe(last);
   const { seq } = api.log.append({ jobId: await api.run({ spec: [null] }), type: 'stopped' });
-  expect((await upTo(seq)).every(({ message }) => message.job.id === '2')).toBe(true);
+  expect((await upTo(seq)).every(({ message }) => jobIn(message).id === '2')).toBe(true);
   await close();
 });
 
@@ -152,10 +157,14 @@ it('stops listening when the client goes away', () => {
   const request = new IncomingMessage(new Socket());
   const response = new ServerResponse(request);
   const exchange = { request, response, url: new URL(api.link), params: {} };
-  streamEvents(exchange, { ...createJobBoard(api.log), subscribe: () => unsubscribe });
+  const subscribe = () => unsubscribe;
+  streamEvents(exchange, {
+    board: { ...createJobBoard(api.log), subscribe },
+    integrations: { list: () => [], subscribe },
+  });
   expect(unsubscribe).not.toHaveBeenCalled();
   response.emit('close');
-  expect(unsubscribe).toHaveBeenCalledOnce();
+  expect(unsubscribe).toHaveBeenCalledTimes(2);
 });
 
 it('sends a sign of life every 15 seconds, until the client goes away', async () => {

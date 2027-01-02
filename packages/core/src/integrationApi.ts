@@ -29,3 +29,16 @@ export type IntegrationSummary = {
   readonly actions: readonly string[];
   readonly fields: readonly ConfigField[];
 };
+
+/** What `PATCH /api/integrations/:id` takes. What is not in there stays as it is. */
+export type IntegrationChange = {
+  readonly isEnabled?: boolean;
+  /** By the name of the field. An empty text clears it. */
+  readonly config?: Readonly<Record<string, string>>;
+};
+
+/** One of them has changed: this is all of them now. It is no event of a job, so it has no id. */
+export type IntegrationsMessage = {
+  readonly type: 'integrations';
+  readonly integrations: readonly IntegrationSummary[];
+};

@@ -3,6 +3,7 @@ import type { AskKind, InboxItem } from './ask';
 import type { ControlProblems } from './controls';
 import type { PlanUsage } from './executor';
 import type { ResolvedInput } from './integration';
+import type { IntegrationsMessage } from './integrationApi';
 import type { Job, JobTemplate } from './job';
 import type { Step } from './step';
 
@@ -139,5 +140,5 @@ export type JobMessage = {
   readonly plan: PlanUsage | null;
 };
 
-/** What `/api/events` sends. Each message's id is the `seq` of the event it tells of. */
-export type StreamMessage = JobMessage;
+/** What `/api/events` sends. The id of a job's message is the `seq` of the event it tells of. */
+export type StreamMessage = JobMessage | IntegrationsMessage;

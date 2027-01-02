@@ -13,6 +13,7 @@ import { type ControlOptions, controlRoutes } from './controlRoutes';
 import { rangeOf } from './diffRange';
 import { streamEvents } from './eventStream';
 import { type InboxOptions, inboxRoutes } from './inboxRoutes';
+import { type IntegrationOptions, integrationRoutes } from './integrationRoutes';
 import { createJobBoard, type JobBoard } from './jobBoard';
 import { detailOf } from './jobDetail';
 import { eventsOf } from './jobEvents';
@@ -31,6 +32,7 @@ const templatesWith = ({ resolveStep }: Pick<StepLibrary, 'resolveStep'>) =>
 
 export type ApiOptions = InboxOptions &
   ControlOptions &
+  IntegrationOptions &
   ViewOptions & {
     readonly steps: StepLibrary;
     /** Returns the job's id. Throws a `Refusal` if it cannot start. */
@@ -39,12 +41,12 @@ export type ApiOptions = InboxOptions &
     readonly diffOf: (job: Job, range: CommitRange) => Promise<JobDiff>;
   };
 
-const leoRoutes = ({ steps }: ApiOptions, board: JobBoard): Routes => ({
+const leoRoutes = ({ steps, integrations }: ApiOptions, board: JobBoard): Routes => ({
   '/api/health': ({ response }) => {
     sendJson(response, 200, { ok: true });
   },
   '/api/events': (exchange) => {
-    streamEvents(exchange, board);
+    streamEvents(exchange, { board, integrations });
   },
   '/api/templates': ({ response }) => {
     sendJson(response, 200, templatesWith(steps));
@@ -84,5 +86,6 @@ export const apiRoutes = (options: ApiOptions): Routes => {
     ...inboxRoutes(options),
     ...controlRoutes(options),
     ...viewRoutes(options),
+    ...integrationRoutes(options),
   };
 };
