@@ -100,7 +100,7 @@ export const startHttpServer = async (options: HttpServerOptions): Promise<HttpS
     for (const [name, value] of Object.entries(HEADERS)) response.setHeader(name, value);
     handle(request, response).catch((error: unknown) => {
       if (error instanceof Refusal) {
-        sendJson(response, error.status, { error: error.message });
+        sendJson(response, error.status, { error: error.message, fields: error.fields });
         return;
       }
       options.complain(String(error));

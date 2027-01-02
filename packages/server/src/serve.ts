@@ -6,13 +6,12 @@ import { apiRoutes } from './api/apiRoutes';
 import { openFakeLeo } from './fake/fakeLeo';
 import { type HttpServer, startHttpServer } from './http/httpServer';
 import { Refusal } from './http/request';
-import { leoHome, readTemplate, WEB_DIR } from './leo';
+import { leoHome, WEB_DIR } from './leo';
 import type { Output } from './output';
 import { type LeoOptions, openOwnLeo } from './ownLeo';
 import type { ServeArgs } from './serveArgs';
 import { forgetLink, saveLink } from './serverFile';
 import { hasToken, NO_TOKEN } from './work/claudeToken';
-import { inputsFor } from './work/newJob';
 
 /** Says why no job can start, or null. */
 const obstacle = ({ isFake, home }: LeoOptions): string | null => {
@@ -28,10 +27,10 @@ export const startLeo = async (options: LeoOptions): Promise<HttpServer> => {
   const routes = apiRoutes({
     ...leo,
     ...engine,
-    startJob: (job) => {
+    startJob: (template, inputs) => {
       const problem = obstacle(options);
       if (problem !== null) throw new Refusal(409, problem);
-      return engine.startJob(readTemplate(job.template), inputsFor(job));
+      return engine.startJob(template, inputs);
     },
   });
   try {

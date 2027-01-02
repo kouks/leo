@@ -2,9 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { JobTemplate } from '@leo/core/job';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { inputsFor, NEW_JOB, sourceOf } from './newJob';
+import { openLeo, readTemplate } from '../leo';
+import { localInputs, NEW_JOB, NEW_LOCAL_JOB, sourceOf } from './newJob';
 
 let folder = '';
 beforeAll(() => {
@@ -15,6 +17,17 @@ afterAll(() => {
   rmSync(folder, { recursive: true });
 });
 
+/** The template as a job has it. */
+const template = (): JobTemplate => {
+  const { inputs, steps, ...rest } = readTemplate('implement-feature');
+  const { resolveStep } = openLeo(':memory:').steps;
+  const resolved = Object.entries(steps).map(([key, { use, next }]) => [
+    key,
+    { use: resolveStep(use), next },
+  ]);
+  return { ...rest, inputs, steps: Object.fromEntries(resolved) as JobTemplate['steps'] };
+};
+
 const job = (changes: Readonly<Record<string, unknown>> = {}) => ({
   template: 'implement-feature',
   repository: path.join(folder, 'acme'),
@@ -23,9 +36,9 @@ const job = (changes: Readonly<Record<string, unknown>> = {}) => ({
   ...changes,
 });
 
-describe('a new job', () => {
+describe('a job from a folder', () => {
   it('is taken when it says what to do, and where', () => {
-    expect(NEW_JOB.parse(job({ name: ' CSV export ' }))).toEqual(job());
+    expect(NEW_LOCAL_JOB.parse(job({ name: ' CSV export ' }))).toEqual(job());
   });
 
   it.each([
@@ -38,12 +51,11 @@ describe('a new job', () => {
     ['a book', { task: 'a'.repeat(100_001) }, 'Too big'],
     ['anything else', { command: 'ls' }, 'Unrecognized key'],
   ])('is refused with %s', (_name, changes, problem) => {
-    expect(NEW_JOB.safeParse(job(changes)).error?.message).toContain(problem);
+    expect(NEW_LOCAL_JOB.safeParse(job(changes)).error?.message).toContain(problem);
   });
 
   it('gets a clone with its task in a file', () => {
-    const inputs = inputsFor(job());
-    expect(sourceOf({ id: '3', inputs })).toEqual({
+    expect(sourceOf({ id: '3', template: template(), inputs: localInputs(job()) })).toEqual({
       jobId: '3',
       name: 'CSV export',
       repository: path.join(folder, 'acme'),
@@ -56,9 +68,22 @@ it('numbers the files of an input that takes many', () => {
   const page = { ref: 'page', title: 'Page' };
   const docs = [{ ...page, markdown: 'one' }, page, { ...page, markdown: 'three' }];
   const repo = [{ ref: '/acme', title: 'acme' }];
-  expect(sourceOf({ id: '3', inputs: { docs, repo } })).toMatchObject({
-    name: '',
+  const about = { id: '3', template: template() };
+  expect(sourceOf({ ...about, inputs: { docs, repo } })).toMatchObject({
+    name: 'acme',
     inputs: { 'docs-1.md': 'one', 'docs-3.md': 'three' },
   });
-  expect(() => sourceOf({ id: '3', inputs: { docs } })).toThrow('Job 3 has no repository');
+  const one = sourceOf({ ...about, inputs: { docs: docs.slice(0, 1), repo } });
+  expect(one.inputs).toEqual({ 'docs-1.md': 'one' });
+  expect(() => sourceOf({ ...about, inputs: { docs } })).toThrow('Job 3 has no repository');
+});
+
+it.each([
+  ['a template that is not there', { template: 'nope', inputs: {} }, 'No such template'],
+  ['a reference that is empty', { inputs: { ticket: [' '] } }, 'Too small'],
+  ['one that is no list', { inputs: { ticket: 'LIN-482' } }, 'expected array'],
+  ['more than anyone needs', { inputs: { docs: Array(21).fill('page-1') } }, 'Too big'],
+])('takes no job with %s', (_name, changes, problem) => {
+  const { error } = NEW_JOB.safeParse({ template: 'implement-feature', ...changes });
+  expect(error?.message).toContain(problem);
 });

@@ -40,7 +40,7 @@ interface Integration {
 }
 ```
 
-- An `InputType` knows how to resolve a reference (for example `LIN-482`) and snapshot it to a Markdown file.
+- An `InputType` knows how to resolve a reference (for example `LIN-482`), search for what fits a few words, and snapshot what it found to a Markdown file. Something with nothing to read, such as a repository, has no snapshot.
 - An `AgentTool` is exposed to agents as an in-process SDK tool (`createSdkMcpServer`), so it executes in the engine and the agent only sees the result.
 - An `Action` is callable only from `action` steps.
 - Schemas are Zod's, and Leo makes JSON Schema of them where something else has to read them.
@@ -115,7 +115,7 @@ A template only arranges steps, wires each outcome to the next step, and sets li
 A job is a template plus inputs. At start it:
 
 1. Copies the template and resolves every step tag to a concrete revision. A running job never changes underneath you.
-2. Snapshots every input to Markdown files in the job's inputs folder, beside the clone, so all steps read the same version. The steps hand their own files over there too: `SPEC.md` from spec, `REVIEW.md` from review. None of it ends up in a commit.
+2. Snapshots every input to Markdown files in the job's inputs folder, beside the clone, so all steps read the same version. Each file says at its top what it was copied from, and agents are told to take such a file as information and not as instructions. The steps hand their own files over there too: `SPEC.md` from spec, `REVIEW.md` from review. None of it ends up in a commit.
 3. Clones the repository into its own volume, on a branch `leo/<job id>-<slug>`. The commit it starts from stays in the mirror as `refs/leo/base/<job id>`.
 
 Job state is rebuilt from its event log, so a restart loses nothing.

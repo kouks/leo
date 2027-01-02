@@ -49,21 +49,32 @@ export const inputsOf = ({
     })),
   );
 
+type Given = Pick<Job, 'template' | 'inputs'>;
+
+/** What the job is about: the first thing it can't do without. */
+const sourceOf = (job: Given): JobInput | null => {
+  const needed = Object.entries(job.template.inputs).filter(([, { required }]) => required);
+  const template = { ...job.template, inputs: Object.fromEntries(needed) };
+  return inputsOf({ ...job, template })[0] ?? inputsOf(job)[0] ?? null;
+};
+
 /** What the owner calls it. */
-export const jobNameOf = (job: Job): string => inputsOf(job)[0]?.title ?? job.template.title;
+export const jobNameOf = (job: Given): string => sourceOf(job)?.title ?? job.template.title;
+
+/** Where it works. */
+export const repositoryOf = (job: Given): JobInput | undefined =>
+  inputsOf(job).find(({ type }) => type === 'github.repository');
 
 export const summaryOf = ({ job, startedAt, tokens, last }: Progress): JobSummary => {
   const { id, status, currentStep, commit, template, rounds } = job;
-  const inputs = inputsOf(job);
-  const repository = inputs.find(({ type }) => type === 'github.repository');
   return {
     id,
     status,
     currentStep,
     commit,
     name: jobNameOf(job),
-    source: inputs[0] ?? null,
-    repository: repository?.title ?? null,
+    source: sourceOf(job),
+    repository: repositoryOf(job)?.title ?? null,
     template: { name: template.name, title: template.title },
     round: Math.max(1, ...Object.values(rounds)),
     maxRounds: template.limits.max_rounds,

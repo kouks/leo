@@ -1,5 +1,6 @@
 import type { IncomingMessage } from 'node:http';
 
+import type { Problem } from '@leo/core/problem';
 import { z } from 'zod';
 
 const MAX_BYTES = 1_000_000;
@@ -7,10 +8,12 @@ const MAX_BYTES = 1_000_000;
 /** What was asked cannot be done, in words for whoever asked. */
 export class Refusal extends Error {
   readonly status: 400 | 404 | 409 | 413 | 415;
+  readonly fields: Problem['fields'];
 
-  constructor(status: Refusal['status'], message: string) {
+  constructor(status: Refusal['status'], message: string, fields?: Problem['fields']) {
     super(message);
     this.status = status;
+    this.fields = fields;
   }
 }
 

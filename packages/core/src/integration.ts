@@ -7,14 +7,18 @@ export type IntegrationContext = {
   readonly signal: AbortSignal;
 };
 
-/** A reference that was found in its service. */
-export type ResolvedInput = {
+/** Something that was found in its service. */
+export type FoundInput = {
   /** `LIN-482` */
   readonly ref: string;
   readonly title: string;
   /** Its page in the service. */
   readonly url?: string;
-  /** What it says, as every step of the job reads it. */
+};
+
+/** What a job was given. */
+export type ResolvedInput = FoundInput & {
+  /** What it said when the job started. Every step reads it in a file. */
   readonly markdown?: string;
 };
 
@@ -24,9 +28,12 @@ export type InputType = {
   readonly id: string;
   /** The name the UI shows: "Ticket". */
   readonly name: string;
-  readonly resolve: (ref: string, context: IntegrationContext) => Promise<ResolvedInput>;
-  /** The input's content as Markdown. */
-  readonly snapshot: (input: ResolvedInput, context: IntegrationContext) => Promise<string>;
+  /** Null when the service has nothing by that reference. */
+  readonly resolve: (ref: string, context: IntegrationContext) => Promise<FoundInput | null>;
+  /** What fits the owner's words best, best first. */
+  readonly search: (query: string, context: IntegrationContext) => Promise<readonly FoundInput[]>;
+  /** Its content as Markdown. Something without any, such as a repository, leaves this out. */
+  readonly snapshot?: (input: FoundInput, context: IntegrationContext) => Promise<string>;
 };
 
 /** A read-only helper for agents. It runs in the engine, and the agent sees only the result. */
