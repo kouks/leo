@@ -8,6 +8,7 @@ import { openLeo, readTemplate } from '../leo';
 import { CAST, castOf, type FakeJob } from './cast';
 import { fakeActors } from './fakeActors';
 import { fakeDiff, filesIn } from './fakeChange';
+import { FAKE_INTEGRATIONS } from './fakeIntegrations';
 import { VIEWS } from './fakeViews';
 
 const MINUTE_MS = 60_000;
@@ -44,7 +45,7 @@ export const openFakeLeo = async (paceMs = PACE_MS) => {
     past += MINUTE_MS;
     return new Date(Math.min(past, Date.now()));
   };
-  const leo = openLeo(':memory:', now);
+  const leo = openLeo(':memory:', { now, integrations: FAKE_INTEGRATIONS });
 
   /** Runs a job up to where the cast has it. */
   const play = async ({ minutesAgo, at, then, ...about }: FakeJob): Promise<void> => {

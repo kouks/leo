@@ -1,5 +1,4 @@
-/** A JSON Schema document. */
-export type JsonSchema = Readonly<Record<string, unknown>>;
+import type { z } from 'zod';
 
 /** What every call into an integration gets from the engine. */
 export type IntegrationContext = {
@@ -23,6 +22,8 @@ export type ResolvedInput = {
 export type InputType = {
   /** The name templates use: `linear.ticket`. */
   readonly id: string;
+  /** The name the UI shows: "Ticket". */
+  readonly name: string;
   readonly resolve: (ref: string, context: IntegrationContext) => Promise<ResolvedInput>;
   /** The input's content as Markdown. */
   readonly snapshot: (input: ResolvedInput, context: IntegrationContext) => Promise<string>;
@@ -30,9 +31,12 @@ export type InputType = {
 
 /** A read-only helper for agents. It runs in the engine, and the agent sees only the result. */
 export type AgentTool = {
+  /** `search` */
   readonly id: string;
+  readonly name: string;
+  /** For the agent. */
   readonly description: string;
-  readonly inputSchema: JsonSchema;
+  readonly inputSchema: z.ZodObject;
   readonly run: (
     input: Readonly<Record<string, unknown>>,
     context: IntegrationContext,
@@ -40,8 +44,7 @@ export type AgentTool = {
 };
 
 /** A write to the outside service. Only the engine calls it. */
-export type Action = {
-  readonly id: string;
+export type Action = Omit<AgentTool, 'run'> & {
   readonly outcomes: readonly string[];
   /** Resolves to one of `outcomes`. */
   readonly run: (
@@ -54,8 +57,11 @@ export type Action = {
 export type Integration = {
   /** `linear` */
   readonly id: string;
+  /** The name the UI shows: "Linear". */
+  readonly name: string;
   readonly inputs: readonly InputType[];
   readonly tools: readonly AgentTool[];
   readonly actions: readonly Action[];
-  readonly configSchema: JsonSchema;
+  /** Its tokens and settings: one text each. The SDK's `secret` marks those nobody may see. */
+  readonly configSchema: z.ZodObject;
 };

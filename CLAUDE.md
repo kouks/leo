@@ -121,7 +121,7 @@ docs/PLAN.md      the build plan
 | `web`                                       | types from `core`, and `assert` |
 
 - **The `Integration` type belongs in `core`,** since template validation needs it. `integrations/sdk` builds on it, and an integration sees only the SDK.
-- **Adding an integration must not touch the engine.** It gets a folder, a layer, a line in the root `tsconfig.json`, and its place in `server`.
+- **Adding an integration must not touch the engine.** It gets a folder, a layer, a line in the root `tsconfig.json`, and one in `packages/server/src/integrations/builtIn.ts`. It is made with `defineIntegration`, gets its config with each call, and reads no environment variables. Mark each token in its `configSchema` with `secret`: Leo never shows those again.
 - **Git runs in `packages/server/src/git/mirror.ts` only,** and on Leo's mirror, never in a job's clone: an agent can change what git does there. Lint bans `child_process` in the rest of the server.
 - **What the server tells the web** is typed in `packages/core/src/api.ts` and made from the event log in `packages/server/src/api/`. It holds what a screen shows: no prompts, step definitions or tokens.
 - **`web` runs in a browser and `core` on Node,** so the web imports core's types only (`import type`).

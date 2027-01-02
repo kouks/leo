@@ -34,6 +34,13 @@ const MIGRATIONS: readonly string[] = [
     query text not null,
     position integer not null
   ) strict;`,
+
+  // The config has tokens in it: the file is for its owner only.
+  `create table integrations (
+    id text primary key,
+    enabled integer not null,
+    config text not null
+  ) strict;`,
 ];
 
 /** Runs all of the writes or, if one throws, none of them. */

@@ -32,16 +32,19 @@ A module that connects one outside service. It can be switched on or off. Adding
 ```ts
 interface Integration {
   id: string; // "linear"
+  name: string; // "Linear"
   inputs: InputType[]; // things a job can take as input: ticket, project
   tools: AgentTool[]; // read-only helpers an agent step may be given: search, read
   actions: Action[]; // writes the engine can perform: comment, set status
-  configSchema: JSONSchema; // tokens and settings, stored by the engine
+  configSchema: ZodObject; // tokens and settings, stored by the engine
 }
 ```
 
 - An `InputType` knows how to resolve a reference (for example `LIN-482`) and snapshot it to a Markdown file.
 - An `AgentTool` is exposed to agents as an in-process SDK tool (`createSdkMcpServer`), so it executes in the engine and the agent only sees the result.
 - An `Action` is callable only from `action` steps.
+- Schemas are Zod's, and Leo makes JSON Schema of them where something else has to read them.
+- What the owner set for each integration is in the database, whose file only the owner can read. The config is handed to each call. The web learns which secrets are stored, and never what they are. An integration can only be switched on once its config fits its schema.
 
 First three integrations:
 
@@ -103,7 +106,7 @@ steps:
   watch_ci: { use: watch-ci@latest, next: { pass: done, fail: build } }
 ```
 
-A template only arranges steps, wires each outcome to the next step, and sets limits. Everything inside a step belongs to the step. Validate on save: every outcome is wired, every target exists, every input type comes from an enabled integration.
+A template only arranges steps, wires each outcome to the next step, and sets limits. Everything inside a step belongs to the step. Validate on save: every outcome is wired, every target exists, an integration provides every input type, and is on for the inputs a job needs. Those that are not `required` may come from one that is off: the job goes without.
 
 `max_rounds` is shared by all send-backs to the same step. When it runs out, the job asks the owner: one more round, or stop.
 

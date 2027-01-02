@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { chmodSync, closeSync, mkdirSync, openSync } from 'node:fs';
 import path from 'node:path';
 
 import type { Engine } from '@leo/core/engine';
@@ -19,13 +19,21 @@ export type LeoOptions = ServeArgs & {
   readonly complain: Output['complain'];
 };
 
+/** The database has tokens in it. SQLite gives the files it puts beside it the same mode. */
+const databaseIn = (home: string): string => {
+  const file = path.join(home, 'leo.db');
+  closeSync(openSync(file, 'a'));
+  chmodSync(file, 0o600);
+  return file;
+};
+
 /** The owner's jobs, and all that they need. */
 export const openOwnLeo = async ({ home, hasDocker, keepFailedHours, complain }: LeoOptions) => {
   mkdirSync(home, { recursive: true, mode: 0o700 });
   const { files, makeReady, leave } = jobPlace(home, hasDocker);
   const clones = createJobClones(home, files);
   const executors = realExecutors({ clones, home, env: process.env });
-  const leo = openLeo(path.join(home, 'leo.db'));
+  const leo = openLeo(databaseIn(home));
   try {
     // Keeps a second Leo out until this one is gone: both would run the same jobs.
     leo.db.exec('pragma locking_mode = exclusive; begin exclusive; commit');

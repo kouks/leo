@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { networkInterfaces, tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -48,6 +48,17 @@ describe('leo serve', () => {
   it('makes a data folder that only its owner can open', async () => {
     await start();
     expect(statSync(home).mode & 0o777).toBe(0o700);
+  });
+
+  it('keeps the database, which has tokens in it, from everybody else', async () => {
+    mkdirSync(home);
+    writeFileSync(path.join(home, 'leo.db'), '', { mode: 0o644 });
+    await start();
+    const modes = readdirSync(home)
+      .filter((file) => file.startsWith('leo.db'))
+      .map((file) => [file, statSync(path.join(home, file)).mode & 0o777]);
+    expect(modes).toContainEqual(['leo.db', 0o600]);
+    expect(modes.filter(([, mode]) => mode !== 0o600)).toEqual([]);
   });
 
   it('listens on this computer alone', async () => {
