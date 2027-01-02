@@ -1,4 +1,4 @@
-import { style, styleVariants } from '@vanilla-extract/css';
+import { createVar, fallbackVar, style, styleVariants } from '@vanilla-extract/css';
 
 import { REDUCED_MOTION } from '@/theme/motion';
 import { theme } from '@/theme/Theme.css';
@@ -7,6 +7,9 @@ const { colour, duration, ease, font, radius } = theme;
 
 const HOVERED = '&[data-hovered]:not([aria-disabled])';
 const PRESSED = '&[data-pressed]:not([aria-disabled], [aria-expanded])';
+
+/** The ground of a button under the pointer, for a part of the page that has a tint. */
+export const hoverGround = createVar();
 
 const base = style({
   display: 'inline-flex',
@@ -25,7 +28,7 @@ const base = style({
   cursor: 'pointer',
   transition: `background-color ${duration.press}, border-color ${duration.press}, color ${duration.press}, transform ${duration.press} ${ease.out}`,
   selectors: {
-    [HOVERED]: { borderColor: colour.ink3, background: colour.fill },
+    [HOVERED]: { borderColor: colour.ink3, background: fallbackVar(hoverGround, colour.fill) },
     [PRESSED]: { transform: 'scale(.97)' },
     /** Its menu is open. */
     '&[aria-expanded="true"]': { background: colour.fill },

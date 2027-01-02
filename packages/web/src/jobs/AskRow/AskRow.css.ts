@@ -19,7 +19,7 @@ export const root = style({
   textDecoration: 'none',
   transition: `background-color ${duration.press}`,
   selectors: {
-    '&[data-hovered]': { background: colour.fill },
+    '&[data-hovered]': { background: colour.waitHover },
     '&[data-focus-visible]': { ...ring, outlineOffset: -2 },
   },
   '@media': {

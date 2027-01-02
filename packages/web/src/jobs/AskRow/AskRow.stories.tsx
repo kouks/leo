@@ -1,8 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { userEvent } from 'storybook/test';
+import { userEvent, within } from 'storybook/test';
+
+import { theme } from '@/theme/Theme.css';
 
 import { AskRow } from './AskRow';
 
+/** It lies on the tint of what waits for the owner. */
 const meta = {
   title: 'Jobs/AskRow',
   component: AskRow,
@@ -14,6 +17,13 @@ const meta = {
     href: '#jobs/14',
   },
   parameters: { layout: 'fullscreen' },
+  decorators: [
+    (StoryView) => (
+      <div style={{ padding: '6px 0', background: theme.colour.waitTint }}>
+        <StoryView />
+      </div>
+    ),
+  ],
 } satisfies Meta<typeof AskRow>;
 
 export default meta;
@@ -37,6 +47,12 @@ export const Review: Story = {
 export const Long: Story = {
   args: {
     ask: 'The ticket says “all rows”, and archived rows are hidden in the app today, so should the export include them, leave them out, or ask each time?',
+  },
+};
+
+export const Hovered: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.hover(within(canvasElement).getByRole('link'));
   },
 };
 
