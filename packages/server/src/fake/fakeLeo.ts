@@ -61,5 +61,6 @@ export const openFakeLeo = async (paceMs = PACE_MS) => {
     leo.db.close();
     return Promise.resolve();
   };
-  return { ...leo, executors, diffOf, leave };
+  const tidy = () => () => Promise.resolve();
+  return { ...leo, executors, diffOf, tidy, leave };
 };

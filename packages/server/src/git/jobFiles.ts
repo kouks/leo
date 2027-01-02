@@ -27,6 +27,10 @@ export type JobFiles = {
   readonly readInput: (jobId: string, name: string) => Promise<string | null>;
   /** Whether a job has files of the other kind, and so cannot go on here. */
   readonly isElsewhere: (jobId: string) => boolean;
+  /** The jobs with files that Leo removes once it has no use for them. */
+  readonly kept: () => Promise<readonly string[]>;
+  /** Removes all files of a job, and whatever still works on them. */
+  readonly remove: (jobId: string) => Promise<void>;
 };
 
 /** The folder of a job on this computer. */
@@ -70,4 +74,7 @@ export const hostFiles = (dataDir: string): JobFiles => ({
   readInput: (jobId, name) =>
     Promise.resolve(readAgentFile(path.join(foldersOf(dataDir, jobId).inputs, name))),
   isElsewhere: (jobId) => existsSync(inDocker(dataDir, jobId)),
+  // The owner can open these folders, and removes them by hand.
+  kept: () => Promise.resolve([]),
+  remove: () => Promise.resolve(),
 });

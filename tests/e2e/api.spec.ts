@@ -4,6 +4,7 @@ import { expect } from '@playwright/test';
 
 import { runLeo, serveLeo } from './leoProcess';
 import { test } from './leoTest';
+import { containersOf, volumesOf } from './docker';
 import { getter, leoEnv, prepare } from './realJob';
 
 test('jobs outlive the Leo that ran them', async ({ home, page }) => {
@@ -88,6 +89,8 @@ test.describe('a real job', () => {
       expect.objectContaining({ run: at('review') }),
     ]);
 
+    // What it changed is in Leo's own copy of the repository, and outlives the job's files.
+    await expect.poll(() => [...containersOf(home), ...volumesOf(home)]).toEqual([]);
     const diff = async (query = '') => changedIn(await get<Diff>(`/api/jobs/1/diff${query}`));
     const [before, half, whole] = ['a - b;', 'a + b', 'a + b;'].map(
       (sum) => `export const sum = (a, b) => ${sum}`,

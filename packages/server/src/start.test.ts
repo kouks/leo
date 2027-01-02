@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { cli } from './cli';
 import type { HttpServer } from './http/httpServer';
-import { type LeoOptions, startLeo } from './serve';
+import type { LeoOptions } from './ownLeo';
+import { startLeo } from './serve';
 import { saveToken } from './work/claudeToken';
 
 let folder = '';
@@ -30,8 +31,8 @@ afterEach(async () => {
 });
 
 const serve = async (options: Partial<LeoOptions> = {}) => {
-  const usual = { home, port: 0, isFake: false, hasDocker: false, complain: () => undefined };
-  leo = await startLeo({ ...usual, ...options });
+  const args = { port: 0, isFake: false, hasDocker: false, keepFailedHours: 24 };
+  leo = await startLeo({ ...args, home, complain: () => undefined, ...options });
   return new URL(leo.link).origin;
 };
 

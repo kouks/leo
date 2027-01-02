@@ -1,56 +1,18 @@
 import { once } from 'node:events';
-import { mkdirSync } from 'node:fs';
-import path from 'node:path';
 
 import { createEngine } from '@leo/core/engine';
-import type { Job } from '@leo/core/job';
 
 import { apiRoutes } from './api/apiRoutes';
 import { openFakeLeo } from './fake/fakeLeo';
-import { type CommitRange, createJobClones } from './git/jobClones';
 import { type HttpServer, startHttpServer } from './http/httpServer';
 import { Refusal } from './http/request';
-import { leoHome, openLeo, readTemplate, WEB_DIR } from './leo';
+import { leoHome, readTemplate, WEB_DIR } from './leo';
 import type { Output } from './output';
+import { type LeoOptions, openOwnLeo } from './ownLeo';
 import type { ServeArgs } from './serveArgs';
 import { forgetLink, saveLink } from './serverFile';
 import { hasToken, NO_TOKEN } from './work/claudeToken';
-import { jobPlace } from './work/jobPlace';
-import { inputsFor, sourceOf } from './work/newJob';
-import { realExecutors } from './work/realExecutors';
-
-export type LeoOptions = ServeArgs & {
-  /** The folder with everything Leo keeps. It is made if there is none. */
-  readonly home: string;
-  readonly complain: Output['complain'];
-};
-
-/** The owner's jobs. */
-const openOwnLeo = async ({ home, hasDocker }: LeoOptions) => {
-  mkdirSync(home, { recursive: true, mode: 0o700 });
-  const { files, makeReady, leave } = jobPlace(home, hasDocker);
-  const clones = createJobClones(home, files);
-  const executors = realExecutors({ clones, home, env: process.env });
-  const leo = openLeo(path.join(home, 'leo.db'));
-  // Keeps a second Leo out until this one is gone: both would run the same jobs.
-  leo.db.exec('pragma locking_mode = exclusive; begin exclusive; commit');
-  const leaveAll = async () => {
-    try {
-      await leave();
-    } finally {
-      // Last: the next Leo starts once it has the database.
-      leo.db.close();
-    }
-  };
-  try {
-    await makeReady(leo.log);
-  } catch (error) {
-    leo.db.close();
-    throw error;
-  }
-  const diffOf = (job: Job, range: CommitRange) => clones.diff(sourceOf(job), range);
-  return { ...leo, executors, diffOf, leave: leaveAll };
-};
+import { inputsFor } from './work/newJob';
 
 /** Says why no job can start, or null. */
 const obstacle = ({ isFake, home }: LeoOptions): string | null => {
@@ -76,11 +38,13 @@ export const startLeo = async (options: LeoOptions): Promise<HttpServer> => {
     const server = await startHttpServer({ port, complain, webDir: WEB_DIR, routes });
     if (!isFake) saveLink(home, server.link);
     engine.carryOn();
+    const stopTidying = leo.tidy(engine);
     return {
       ...server,
       close: async () => {
         if (!isFake) forgetLink(home);
         await engine.close();
+        await stopTidying();
         await server.close();
         await leo.leave();
       },

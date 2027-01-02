@@ -173,14 +173,27 @@ test('a command is allowed once, and then for good', async ({ home, leo, ownersP
   await expect(built.run.getByRole('button', { name: 'NOTES.md' })).toBeVisible();
 });
 
-test('an agent that a killed Leo left is gone once the next one runs', async ({ home }) => {
+test('a job survives a Leo that was killed, and its agent does not', async ({
+  home,
+  leo,
+  page,
+}) => {
+  await startLongJob(home);
+  await leo.kill();
+  // One that is still at work, whatever became of the other.
   const labels = ['--label', `leo.home=${home}`, '--label', 'leo.job=1'];
-  docker('run', '--detach', ...labels, 'leo-agent', 'sleep', '300');
-  expect(containersOf(home)).toHaveLength(1);
-  const leo = await serveLeo(home, ['--port', '0']);
-  expect(containersOf(home)).toEqual([]);
+  const agent = docker('run', '--detach', ...labels, 'leo-agent', 'sleep', '300').slice(0, 12);
+  expect(containersOf(home)).toContain(agent);
+
+  const next = await serveLeo(home, ['--port', '0'], leoEnv);
+  expect(containersOf(home)).not.toContain(agent);
+  await page.goto(next.link);
+  await page.goto(new URL('/jobs/1', next.link).href);
+  await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
+  await expectSpec(page, 'After a break, make sum add.');
+  await expect.poll(() => volumesOf(home)).toEqual([]);
   expect(networksOf(home)).toHaveLength(1);
-  await leo.stop();
+  await next.stop();
   expect(networksOf(home)).toEqual([]);
 });
 
