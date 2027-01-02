@@ -69,6 +69,12 @@ export const useSavedViews = () => useLeo(({ views }) => views);
 /** Saves, changes and deletes them. */
 export const useViewActions = () => useStore().views;
 
+/** What Leo can connect to. Null until it is loaded. */
+export const useIntegrations = () => useLeo(({ integrations }) => integrations);
+
+/** Switches one on or off, or sets it up. */
+export const useIntegrationChange = () => useStore().changeIntegration;
+
 /** Sends the owner's answer to an open item. */
 export const useAnswer = () => useStore().answer;
 

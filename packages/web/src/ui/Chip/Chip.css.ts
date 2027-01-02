@@ -3,7 +3,7 @@ import { keyframes, style, styleVariants } from '@vanilla-extract/css';
 import { REDUCED_MOTION } from '@/theme/motion';
 import { theme } from '@/theme/Theme.css';
 
-const { colour, font } = theme;
+const { colour, duration, font } = theme;
 
 const base = style({
   display: 'inline-flex',
@@ -14,6 +14,7 @@ const base = style({
   borderRadius: 11,
   font: `500 12px/1 ${font.sans}`,
   whiteSpace: 'nowrap',
+  transition: `color ${duration.enter}, box-shadow ${duration.enter}`,
 });
 
 export const tones = styleVariants({
@@ -24,6 +25,14 @@ export const tones = styleVariants({
       background: colour.ground,
       color: colour.ink2,
       boxShadow: `inset 0 0 0 1px ${colour.line2}`,
+    },
+  ],
+  faint: [
+    base,
+    {
+      background: colour.ground,
+      color: colour.ink3,
+      boxShadow: `inset 0 0 0 1px ${colour.line}`,
     },
   ],
   wait: [base, { background: colour.waitSoft, color: colour.wait }],

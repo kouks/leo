@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { GITHUB, INTEGRATIONS, LINEAR, NOTION } from './integrationsFixture';
 import { detailOf, jobOf, messageOf, TEMPLATE } from './leoFixture';
 import { type Answers, stubLeo } from './leoServerFixture';
 import { EMPTY } from './leoState';
@@ -36,6 +37,7 @@ beforeEach(() => {
     '/api/jobs/14': detailOf(),
     '/api/health': { ok: true },
     '/api/usage': PLAN,
+    '/api/integrations': INTEGRATIONS,
   };
   leo = stubLeo(answers);
   store = createLeoStore();
@@ -59,6 +61,7 @@ describe('loading', () => {
       connection: 'live',
       templates: [TEMPLATE],
       jobs: JOBS,
+      integrations: INTEGRATIONS,
       plan: PLAN,
     });
   });
@@ -207,6 +210,24 @@ describe('the finished jobs', () => {
     leo.send(messageOf({ id: '6', status: 'done', seq: 6 }));
     await settle();
     expect(ids()).toEqual(['6', '5']);
+  });
+});
+
+describe('a change of an integration', () => {
+  const change = () => store.changeIntegration('notion', { isEnabled: true });
+
+  it('is there as Leo answers, and leaves the others alone', async () => {
+    await connect();
+    const on = { ...NOTION, isEnabled: true };
+    answers['PATCH /api/integrations/notion'] = on;
+    expect(await change()).toBeNull();
+    expect(store.get().integrations).toEqual([GITHUB, LINEAR, on]);
+  });
+
+  it('is not made when Leo refuses', async () => {
+    await connect();
+    expect(await change()).toMatchObject({ error: 'Leo did not answer.' });
+    expect(store.get().integrations).toEqual(INTEGRATIONS);
   });
 });
 

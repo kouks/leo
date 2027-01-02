@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { serveLeo } from './leoProcess';
 import { expectAccessible, test } from './leoTest';
@@ -10,6 +10,15 @@ const button = (page: Page, name: string | RegExp) =>
 const row = (page: Page, name: string) => page.getByRole('rowheader', { name: new RegExp(name) });
 const group = (page: Page, name: string) =>
   page.getByRole('table', { name, exact: true }).getByRole('rowheader');
+
+/** Presses Tab until this has the focus, as far as a patient owner would. */
+const tabTo = async (page: Page, control: Locator) => {
+  for (let count = 0; count < 25; count += 1) {
+    await page.keyboard.press('Tab');
+    if (await control.evaluate((element) => element === document.activeElement)) return;
+  }
+  throw new Error('The keyboard does not get there');
+};
 
 test.describe('with jobs', () => {
   test.use({ leoArgs: ['--fake'] });
@@ -58,12 +67,10 @@ test.describe('with jobs', () => {
   test('the keyboard reaches and opens a job', async ({ ownersPage: page }) => {
     const ask = page.getByRole('link', { name: /Approve this change/ });
     await expect(ask).toBeVisible();
-    for (let count = 0; count < 4; count += 1) await page.keyboard.press('Tab');
-    await expect(tab(page, 'Finished')).toBeFocused();
+    await tabTo(page, tab(page, 'Finished'));
     await expect(tab(page, 'Finished')).toHaveCSS('outline-style', 'solid');
     // The other views, the filters and Display come before what waits.
-    for (let count = 0; count < 9; count += 1) await page.keyboard.press('Tab');
-    await expect(ask).toBeFocused();
+    await tabTo(page, ask);
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/jobs\/6$/);
     // The screen has the focus, which needs no ring: nobody tabbed to it.

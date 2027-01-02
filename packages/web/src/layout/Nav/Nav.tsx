@@ -22,7 +22,10 @@ export type NavProps = {
 };
 
 /** The menu. A screen gets its link here when it is built. */
-const ITEMS = [{ name: 'jobs', label: 'Jobs', icon: 'jobs' }] as const;
+const ITEMS = [
+  { name: 'jobs', label: 'Jobs', icon: 'jobs' },
+  { name: 'integrations', label: 'Integrations', icon: 'integrations' },
+] as const;
 
 export const Nav = ({
   current,
@@ -44,7 +47,7 @@ export const Nav = ({
       >
         <Icon name={icon} />
         {label}
-        {waitingCount > 0 && (
+        {name === 'jobs' && waitingCount > 0 && (
           <span className={css.count}>
             <Chip tone="wait">
               {waitingCount}

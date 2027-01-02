@@ -3,6 +3,7 @@ import { RouterProvider } from 'react-aria-components';
 import { Shell } from '@/layout/Shell/Shell';
 import type { Route } from '@/routes';
 import { Expired } from '@/screens/Expired/Expired';
+import { Integrations } from '@/screens/Integrations/Integrations';
 import { Job } from '@/screens/Job/Job';
 import { Jobs } from '@/screens/Jobs/Jobs';
 import { NotFound } from '@/screens/NotFound/NotFound';
@@ -13,6 +14,7 @@ import { useApp } from './App.hooks';
 const screenOf = (route: Route | null, query: string) => {
   if (route?.name === 'jobs') return <Jobs query={query} />;
   if (route?.name === 'job' && route.id !== null) return <Job id={route.id} />;
+  if (route?.name === 'integrations') return <Integrations />;
   return <NotFound />;
 };
 

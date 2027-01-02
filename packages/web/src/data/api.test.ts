@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { command, get, patch, post, remove } from './api';
+import { attempt, get, patch, post, remove } from './api';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -61,25 +61,30 @@ it('changes and deletes what Leo keeps', async () => {
   ]);
 });
 
-describe('a command', () => {
-  const pause = () => command('/api/jobs/14/pause', {});
+describe('what Leo may refuse', () => {
+  const pause = () => attempt('POST', '/api/jobs/14/pause', {});
 
-  it('posts, and has nothing to say when it was taken', async () => {
+  it('has no problem when it was done', async () => {
     const fetch = answerWith(() => Promise.resolve(new Response(null, { status: 204 })));
-    expect(await pause()).toBeNull();
+    expect(await pause()).toEqual({ value: null, problem: null });
     expect(fetch).toHaveBeenCalledWith(
       '/api/jobs/14/pause',
       expect.objectContaining({ method: 'POST', body: '{}' }),
     );
+    answerWith(() => Promise.resolve(Response.json({ id: 'linear' })));
+    expect((await attempt('PATCH', '/api/integrations/linear', {})).value).toEqual({
+      id: 'linear',
+    });
   });
 
   it('comes back with what is in the way', async () => {
-    const error = 'The job is over.';
-    answerWith(() => Promise.resolve(Response.json({ error }, { status: 409 })));
-    expect(await pause()).toBe(error);
+    const problem = { error: 'Check the settings', fields: { apiKey: 'Fill this in' } };
+    answerWith(() => Promise.resolve(Response.json(problem, { status: 400 })));
+    expect(await pause()).toEqual({ value: null, problem });
+    const silence = { value: null, problem: { error: 'Leo did not answer.' } };
     answerWith(() => Promise.reject(new Error('offline')));
-    expect(await pause()).toBe('Leo did not answer.');
+    expect(await pause()).toEqual(silence);
     answerWith(() => Promise.resolve(new Response('Open Leo from its link', { status: 401 })));
-    expect(await pause()).toBe('Leo did not answer.');
+    expect(await pause()).toEqual(silence);
   });
 });

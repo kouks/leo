@@ -37,6 +37,14 @@ it('opens a job at its address', () => {
   expect(heading()).toBe('CSV export');
 });
 
+it('opens the integrations from the menu, which counts nothing there', () => {
+  open({ jobs: [jobOf({ waitingOn: { kind: 'question', ask: 'All rows?' } })] });
+  const link = screen.getByRole('link', { name: 'Integrations' });
+  fireEvent.click(link);
+  expect(heading()).toBe('Integrations');
+  expect(link.getAttribute('aria-current')).toBe('page');
+});
+
 it('says when there is no page at the address', () => {
   history.replaceState(null, '', '/nope');
   open();
