@@ -1,6 +1,6 @@
 /**
- * `pnpm smoke:agent`: gives the real build step a small bug to fix in a temporary repository, and
- * prints the job's events. It uses the owner's Claude subscription, so CI does not run it.
+ * `pnpm smoke:agent`: gives the real build step a small bug to fix in a temporary repository, in the
+ * agent image, and prints the job's events. It uses the owner's Claude subscription, so CI does not run it.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -11,6 +11,8 @@ import { all, setup } from '@leo/core/engineFixture';
 import type { Template } from '@leo/core/template';
 
 import { createAgentExecutor } from './agentExecutor';
+import { AGENT_IMAGE } from './docker/image';
+import { checkDocker } from './docker/readyDocker';
 
 const TEMPLATE: Template = {
   name: 'smoke',
@@ -19,7 +21,9 @@ const TEMPLATE: Template = {
   steps: { build: { use: { id: 'build', tag: 'latest' }, next: { ok: 'done' } } },
   limits: { max_rounds: 1, step_timeout_min: 5 },
 };
-const BUG = 'add(1, 2) in add.js returns -1. It has to return 3.\n';
+/** Without the last sentence it asks to run a test that it wrote, and the step waits for an answer. */
+const BUG =
+  'add(1, 2) in add.js returns -1. It has to return 3. There are no tests, and none are wanted.\n';
 
 const folder = mkdtempSync(path.join(tmpdir(), 'leo-smoke-'));
 const [dir, home, inputs] = ['work', 'home', 'inputs'].map((name) => path.join(folder, name)) as [
@@ -37,7 +41,10 @@ git('config', 'user.email', 'leo@localhost');
 writeFileSync(path.join(dir, 'add.js'), 'export const add = (a, b) => a - b;\n');
 git('add', '.');
 git('commit', '--quiet', '--message', 'start');
-const workspace = { dir, home, inputs, base: git('rev-parse', 'HEAD').trim() };
+const mounts = Object.fromEntries([dir, home, inputs].map((made) => [made, made]));
+const container = { image: AGENT_IMAGE, labels: {}, mounts };
+const workspace = { dir, home, inputs, base: git('rev-parse', 'HEAD').trim(), container };
+await checkDocker(AGENT_IMAGE);
 
 const leoHome = process.env['LEO_HOME'] ?? path.join(homedir(), '.leo');
 const token = readFileSync(path.join(leoHome, 'claude-token'), 'utf8').trim();

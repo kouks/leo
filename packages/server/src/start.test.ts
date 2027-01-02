@@ -30,7 +30,8 @@ afterEach(async () => {
 });
 
 const serve = async (options: Partial<LeoOptions> = {}) => {
-  leo = await startLeo({ home, port: 0, isFake: false, complain: () => undefined, ...options });
+  const usual = { home, port: 0, isFake: false, hasDocker: false, complain: () => undefined };
+  leo = await startLeo({ ...usual, ...options });
   return new URL(leo.link).origin;
 };
 

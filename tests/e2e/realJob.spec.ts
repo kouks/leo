@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -6,7 +7,16 @@ import { expect } from '@playwright/test';
 import { activityOf, cardOf, expectSpec, runOf } from './activity';
 import { runLeo, serveLeo } from './leoProcess';
 import { expectAccessible, test } from './leoTest';
-import { leoEnv, poster, prepare, startJobWith, startLongJob, status } from './realJob';
+import {
+  hasContainer,
+  hostEnv,
+  leoEnv,
+  poster,
+  prepare,
+  startJobWith,
+  startLongJob,
+  status,
+} from './realJob';
 import { git } from './toyRepository';
 
 test.use({ leoEnv });
@@ -83,7 +93,7 @@ test('each build of a job shows what it changed', async ({ home, leo, ownersPage
 test('an agent goes on with its session after Leo was stopped', async ({ home, leo, page }) => {
   const isAtWork = await startLongJob(home);
   await leo.stop();
-  expect(isAtWork()).toBe(false);
+  await expect.poll(isAtWork).toBe(false);
 
   const next = await serveLeo(home, ['--port', '0'], leoEnv);
   await page.goto(next.link);
@@ -170,6 +180,26 @@ test('a command is allowed once, and then for good', async ({ home, leo, ownersP
   const built = runOf(page, 'Build round 1 Done');
   await built.header.click();
   await expect(built.run.getByRole('button', { name: 'NOTES.md' })).toBeVisible();
+});
+
+test('an agent that a killed Leo left is gone once the next one runs', async ({ home }) => {
+  const labels = ['--label', `leo.home=${home}`];
+  execFileSync('docker', ['run', '--detach', '--rm', ...labels, 'leo-agent', 'sleep', '300']);
+  expect(hasContainer(home)).toBe(true);
+  const leo = await serveLeo(home, ['--port', '0']);
+  expect(hasContainer(home)).toBe(false);
+  await leo.stop();
+});
+
+test.describe('without Docker', () => {
+  test.use({ leoEnv: hostEnv, leoArgs: ['--no-docker'] });
+
+  test('a job runs on this computer', async ({ home, leo, ownersPage: page }) => {
+    await runLeo(home, ['token'], 'sk-ant-oat01-fake\n');
+    await runLeo(home, prepare(home, '# Fix sum\n\n- sum(1, 2) is 3\n').command);
+    await page.goto(new URL('/jobs/1', leo.link).href);
+    await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
+  });
 });
 
 test('a job needs a running Leo', async ({ home, leo }) => {

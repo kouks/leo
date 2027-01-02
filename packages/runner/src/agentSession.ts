@@ -10,6 +10,7 @@ import type { StepContext } from '@leo/core/executor';
 
 import { agentEnv, type AgentEnvOptions } from './agentEnv';
 import { agentOptions } from './agentOptions';
+import { startContainer } from './docker/startContainer';
 import type { Workspace } from './workspace';
 
 type Session = { readonly prompt: AsyncIterable<SDKUserMessage>; readonly options: Options };
@@ -17,7 +18,7 @@ type Session = { readonly prompt: AsyncIterable<SDKUserMessage>; readonly option
 export type SessionOptions = Pick<AgentEnvOptions, 'env'> & {
   /** Reads what `claude setup-token` printed. Throws if the owner has not saved it. */
   readonly readToken: () => string;
-  /** Another Claude Code than the SDK's own. */
+  /** Another Claude Code than the SDK's own, for an agent that runs on this computer. */
   readonly claudePath?: string | undefined;
   /** Tests pass a stand-in: a real session uses the owner's subscription. */
   readonly query?: (session: Session) => AsyncIterable<SDKMessage>;
@@ -43,6 +44,20 @@ type Opening = {
   readonly canUseTool: CanUseTool;
 };
 
+/** Which Claude Code to start, and where. An agent image has its own. */
+const placeOf = (
+  { container }: Workspace,
+  claudePath: string | undefined,
+): Pick<Options, 'pathToClaudeCodeExecutable' | 'spawnClaudeCodeProcess'> => {
+  if (container !== undefined) {
+    return {
+      pathToClaudeCodeExecutable: 'claude',
+      spawnClaudeCodeProcess: (program) => startContainer(container, program),
+    };
+  }
+  return claudePath === undefined ? {} : { pathToClaudeCodeExecutable: claudePath };
+};
+
 /** Starts the Claude session of a step, or goes on with it. */
 export const openSession = (
   { env, readToken, claudePath, query = startSession }: SessionOptions,
@@ -57,9 +72,9 @@ export const openSession = (
       ...agentOptions(step, workspace),
       ...(session !== null && { resume: session }),
       canUseTool,
-      env: agentEnv({ env, token: readToken(), home: workspace.home }),
+      env: agentEnv({ env, token: readToken(), workspace }),
       abortController: following(context.signal),
-      ...(claudePath !== undefined && { pathToClaudeCodeExecutable: claudePath }),
+      ...placeOf(workspace, claudePath),
     },
   });
 };

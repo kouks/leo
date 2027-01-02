@@ -37,7 +37,7 @@ test('an agent hears its owner while it works', async ({ home, leo, ownersPage: 
   await expect(activity).toContainText('You: Floats are fine');
   // It was not stopped for this: the same agent goes on, and does what it was told.
   await expect(status(page, 'Done')).toBeVisible({ timeout: 20_000 });
-  expect(isAtWork()).toBe(false);
+  await expect.poll(isAtWork).toBe(false);
   await expectSpec(page, 'Make sum add. Also: Floats are fine.');
 
   const late = await poster(page, leo.link)('/api/jobs/1/message', { text: 'One more thing' });

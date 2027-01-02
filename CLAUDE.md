@@ -4,7 +4,7 @@ A personal tool that runs software development loops with Claude Code agents and
 
 `docs/PLAN.md` is the brief: the domain model, the engine, isolation, the screens and the milestones. Read the parts your task touches before starting. This file has the conventions every task needs. When a convention changes, update the nearest `CLAUDE.md` in the same commit.
 
-**State:** milestones 1 to 4 of the plan are done: `packages/core` runs a template with fake steps, `pnpm leo run` shows it, and `pnpm leo serve` serves the web UI with the Dashboard, Job and History screens. `--fake` fills it with made-up jobs. `pnpm leo start` starts a real job, whose agent and script steps run on the host with the owner's rights, so only on a throwaway repository until Docker (milestone 5). Gate and action steps are skipped with their first outcome. Agents and human steps ask the owner and wait, and the Job screen takes the answer, messages an agent, and pauses or stops a job. At the plan's usage limit jobs pause, and go on by themselves at the reset. The integrations are shells.
+**State:** milestones 1 to 4 of the plan are done: `packages/core` runs a template with fake steps, `pnpm leo run` shows it, and `pnpm leo serve` serves the web UI with the Dashboard, Job and History screens. `--fake` fills it with made-up jobs. `pnpm leo start` starts a real job, whose agents run in Docker. Milestone 5 is under way: the script steps still run on the host with the owner's rights and the agents' network is open, so only on a throwaway repository until it is done. Gate and action steps are skipped with their first outcome. Agents and human steps ask the owner and wait, and the Job screen takes the answer, messages an agent, and pauses or stops a job. At the plan's usage limit jobs pause, and go on by themselves at the reset. The integrations are shells.
 
 ## Where the rest is
 
@@ -42,8 +42,9 @@ Keep the list in step with `package.json`.
 
 ```bash
 pnpm install              # pnpm runs scripts on Node 24 (devEngines.runtime); `nvm use` for a bare shell
-pnpm leo serve            # Leo on port 5360 (`--port <n>`); open the link it prints. Needs `pnpm build` once
+pnpm leo serve            # Leo on port 5360 (`--port <n>`); open the link it prints. Needs `pnpm build` and `pnpm docker:build` once
 pnpm leo serve --fake     # the same with made-up jobs that move by themselves, kept nowhere
+pnpm leo serve --no-docker  # agents run on this computer with your own rights, not in containers
 pnpm leo token            # saves the Claude token that `claude setup-token` prints; real jobs need it
 pnpm leo start <template> --repo <folder> --task <file>  # a real job, on the Leo that runs
 pnpm dev                  # the web UI with live reload, on a running `leo serve`: open its link first
@@ -57,8 +58,9 @@ pnpm typecheck            # tsc -b across the workspace, tools last
 pnpm test                 # Vitest: every package, plus tools
 pnpm test:coverage        # core's tests again, with coverage; fails if packages/core drops below 90%
 pnpm docker:build         # the image that agents run in, `leo-agent`. Again after a change in `docker/`
+pnpm docker:fake          # the same with a stand-in for Claude, for the end-to-end tests
 pnpm test:docker          # the tests that need a Docker daemon and that image
-pnpm test:e2e             # builds the web, then Playwright and axe on a running Leo (`pnpm exec playwright install chromium` once)
+pnpm test:e2e             # builds the images and the web, then Playwright and axe on a running Leo (`pnpm exec playwright install chromium` once)
 pnpm smoke:agent          # one real agent step in a temporary folder, on the owner's subscription: not in CI
 pnpm deps:audit           # known vulnerabilities in the dependencies (fails on high or critical)
 pnpm commit:check <file>  # Conventional Commits and Linear ID check (`--text "…"` for a string)
@@ -168,8 +170,8 @@ Split long files by concern, extract helpers, and use early returns and lookup t
 - **The engine is tested with fake executors** behind the `StepExecutor` interface, never a real agent or a real service.
 - **A test must be able to fail.** Change what it checks and watch it go red before trusting it.
 - **End-to-end tests** (`tests/e2e/*.spec.ts`, Playwright) use Leo as the owner does: `leo serve` as its own process, the built web UI and a browser, on a desktop and a phone.
-  - A ticket that adds something the owner relies on adds its end-to-end test, as complete as it can be: no mocks between the browser and the database. Only agents are fake, since a real one uses the owner's subscription. Once there are containers, the tests start real ones.
-  - A real job's agents are played by `tests/e2e/fakeClaude.ts`, which Leo starts in place of Claude Code when `LEO_CLAUDE_PATH` names it. The Agent SDK, the clone, git and the checks are real.
+  - A ticket that adds something the owner relies on adds its end-to-end test, as complete as it can be: no mocks between the browser and the database. Only agents are fake, since a real one uses the owner's subscription. Their containers are real.
+  - A real job's agents are played by `tests/e2e/fakeClaude.ts`, in an image of its own that `LEO_AGENT_IMAGE` names, or on the host by `LEO_CLAUDE_PATH`. The containers, the Agent SDK, the clone, git and the checks are real.
   - `leoTest.ts` has the fixtures. `leo` is a Leo with an empty data folder of its own, and `ownersPage` a page signed in to it, which fails the test on any error in the browser's console. Each screen gets `expectAccessible`.
 - **Component tests** (`Foo.test.tsx`): query by role and name, as a user finds things.
 
