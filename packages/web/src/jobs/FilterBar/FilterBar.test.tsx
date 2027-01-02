@@ -116,4 +116,6 @@ it("asks for a name when the view is Leo's", async () => {
   expect(onCreate).toHaveBeenCalledExactlyOnceWith('Sent back');
   expect(onSave).not.toHaveBeenCalled();
   expect(screen.queryByRole('dialog')).toBeNull();
+  // Once the view is saved, its button goes.
+  await expectFocus(button('Filter'));
 });

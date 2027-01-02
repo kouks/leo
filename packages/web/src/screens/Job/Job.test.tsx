@@ -203,7 +203,7 @@ it('has no links to inputs from a log without their addresses', () => {
 it('says when there is no such job, with a way home', () => {
   open('missing');
   screen.getByRole('heading', { name: 'Job not found' });
-  screen.getByRole('link', { name: 'Go to the dashboard' });
+  screen.getByRole('link', { name: 'Go to Jobs' });
 });
 
 /** An open page that follows its job. `say` is the next thing that the job does. */

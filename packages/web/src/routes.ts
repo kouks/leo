@@ -1,8 +1,7 @@
 /** Every page's path. A page without a screen yet shows as not found. */
 const PATHS = {
-  dashboard: '/',
+  jobs: '/',
   job: '/jobs/:id',
-  history: '/history',
   newJob: '/new',
   template: '/templates/:id',
   step: '/steps/:id',

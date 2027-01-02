@@ -16,18 +16,18 @@ const open = (state: Partial<LeoState> = {}) =>
   );
 
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
-const dashboardLink = () => screen.getByRole('link', { name: 'Dashboard' });
+const jobsLink = () => screen.getByRole('link', { name: 'Jobs' });
 
 beforeEach(() => {
   history.replaceState(null, '', '/');
 });
 
-it('opens on the dashboard and marks it in the menu', () => {
+it('opens on the jobs and marks it in the menu', () => {
   open();
-  expect(heading()).toBe('Dashboard');
-  expect(screen.getByRole('navigation', { name: 'Main' }).contains(dashboardLink())).toBe(true);
-  expect(dashboardLink().getAttribute('aria-current')).toBe('page');
-  expect(document.title).toBe('Dashboard · Leo');
+  expect(heading()).toBe('Jobs');
+  expect(screen.getByRole('navigation', { name: 'Main' }).contains(jobsLink())).toBe(true);
+  expect(jobsLink().getAttribute('aria-current')).toBe('page');
+  expect(document.title).toBe('Jobs · Leo');
   expect(document.activeElement).toBe(document.body);
 });
 
@@ -41,15 +41,15 @@ it('says when there is no page at the address', () => {
   history.replaceState(null, '', '/nope');
   open();
   expect(heading()).toBe('Page not found');
-  expect(dashboardLink().hasAttribute('aria-current')).toBe(false);
+  expect(jobsLink().hasAttribute('aria-current')).toBe(false);
 });
 
 it('follows links without a page load, and the back button', async () => {
   history.replaceState(null, '', '/nope');
   open();
-  fireEvent.click(dashboardLink());
+  fireEvent.click(jobsLink());
   expect(location.pathname).toBe('/');
-  expect(heading()).toBe('Dashboard');
+  expect(heading()).toBe('Jobs');
   expect(document.activeElement).toBe(screen.getByRole('heading').closest('[tabindex]'));
 
   act(() => {
@@ -80,19 +80,33 @@ it('counts what waits for the owner in the menu', () => {
   const waitingOn = { kind: 'review', ask: 'Approve this change?' } as const;
   const waiting = { status: 'waiting', waitingOn } as const;
   open({ jobs: [jobOf(waiting), jobOf({ id: '12' }), jobOf({ id: '11', ...waiting })] });
-  screen.getByRole('link', { name: /^Dashboard ?2 waiting for you$/ });
+  screen.getByRole('link', { name: /^Jobs ?2 waiting for you$/ });
 });
 
-it('leads back from a job to the list it was opened from', () => {
-  open({ details: { '14': detailOf() }, finished: { jobs: [jobOf()], hasMore: false } });
-  const openFrom = (list: string) => {
-    fireEvent.click(screen.getByRole('link', { name: list }));
+it('leads back from a job to the view it was opened from', () => {
+  open({ details: { '14': detailOf() } });
+  const openFrom = (address: string) => {
+    act(() => {
+      navigate(address);
+    });
     act(() => {
       navigate('/jobs/14');
     });
     const [back] = within(screen.getByRole('main')).getAllByRole('link');
     return [back?.ariaLabel, back?.getAttribute('href')];
   };
-  expect(openFrom('History')).toEqual(['History', '/history']);
-  expect(openFrom('Dashboard')).toEqual(['Dashboard', '/']);
+  expect(openFrom('/?view=finished&group=status')).toEqual([
+    'Jobs',
+    '/?view=finished&group=status',
+  ]);
+  expect(openFrom('/')).toEqual(['Jobs', '/']);
+  expect(openFrom('/nope')).toEqual(['Jobs', '/']);
+});
+
+it('takes another view of the jobs for the same screen', () => {
+  open();
+  act(() => {
+    navigate('/?view=finished');
+  });
+  expect(document.activeElement).toBe(document.body);
 });

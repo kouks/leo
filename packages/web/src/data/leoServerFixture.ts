@@ -23,7 +23,7 @@ export class FakeEventSource {
   }
 }
 
-/** What Leo answers, by path. A number is a status without a body, a promise an answer that takes long. */
+/** What Leo answers, by path, and `POST /api/views` for what changes something. A number is a status without a body, a promise an answer that takes long. */
 export type Answers = Record<string, unknown>;
 
 /** Puts a fake Leo behind `fetch` and `EventSource`, until `vi.unstubAllGlobals()`. */
@@ -31,9 +31,10 @@ export const stubLeo = (answers: Answers) => {
   FakeEventSource.opened.length = 0;
   const asked: string[] = [];
   vi.stubGlobal('EventSource', FakeEventSource);
-  vi.stubGlobal('fetch', async (path: string) => {
-    asked.push(path);
-    const answer = (await answers[path]) ?? 404;
+  vi.stubGlobal('fetch', async (path: string, { method = 'GET' }: RequestInit = {}) => {
+    const name = method === 'GET' ? path : `${method} ${path}`;
+    asked.push(name);
+    const answer = (await answers[name]) ?? 404;
     return typeof answer === 'number'
       ? new Response('', { status: answer })
       : Response.json(answer);
@@ -44,7 +45,7 @@ export const stubLeo = (answers: Answers) => {
     return last;
   };
   return {
-    /** The paths that were asked for, in order. */
+    /** What it was asked, in order. */
     asked,
     streams: FakeEventSource.opened,
     open: () => {

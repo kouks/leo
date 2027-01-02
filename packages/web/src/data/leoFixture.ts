@@ -115,8 +115,11 @@ export const fixtureStore = (state: Partial<LeoState> = {}): LeoStore => {
     watchJob: () => stop,
     openDiff: stop,
     openRunDiff: stop,
-    openHistory: stop,
-    loadOlder: stop,
+    views: {
+      create: () => Promise.resolve(null),
+      change: () => Promise.resolve(true),
+      remove: () => Promise.resolve(true),
+    },
     answer: () => Promise.resolve(null),
     control: () => Promise.resolve(null),
   };

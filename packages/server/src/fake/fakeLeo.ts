@@ -24,6 +24,15 @@ const tidy = () => () => Promise.resolve();
 /** Waits until the signal aborts, and then throws. */
 const untilClosed = (signal: AbortSignal) => setTimeout(MAX_WAIT_MS, undefined, { signal });
 
+const inputsOf = ({
+  source,
+  name,
+  repository = 'acme/web',
+}: Pick<FakeJob, 'source' | 'name' | 'repository'>): Job['inputs'] => ({
+  ticket: [{ ref: source, title: name, url: `https://linear.app/acme/issue/${source}` }],
+  repo: [{ ref: repository, title: repository, url: `https://github.com/${repository}` }],
+});
+
 /**
  * A Leo in memory, as if it had been stopped in the middle of its work. The engine carries on with
  * the jobs that were running, as after any restart.
@@ -38,7 +47,7 @@ export const openFakeLeo = async (paceMs = PACE_MS) => {
   const leo = openLeo(':memory:', now);
 
   /** Runs a job up to where the cast has it. */
-  const play = async ({ source, name, minutesAgo, at, then }: FakeJob): Promise<void> => {
+  const play = async ({ minutesAgo, at, then, ...about }: FakeJob): Promise<void> => {
     past = Date.now() - minutesAgo * MINUTE_MS;
     const { promise: isThere, resolve: arrive } = Promise.withResolvers<undefined>();
     const executors = fakeActors(async ({ job, round, signal }) => {
@@ -47,10 +56,7 @@ export const openFakeLeo = async (paceMs = PACE_MS) => {
       await untilClosed(signal);
     });
     const engine = createEngine({ ...leo, executors });
-    const jobId = engine.startJob(readTemplate('implement-feature'), {
-      ticket: [{ ref: source, title: name, url: `https://linear.app/acme/issue/${source}` }],
-      repo: [{ ref: 'acme/web', title: 'acme/web', url: 'https://github.com/acme/web' }],
-    });
+    const jobId = engine.startJob(readTemplate('implement-feature'), inputsOf(about));
     await Promise.race([isThere, engine.idle()]);
     await engine.close();
     if (then !== undefined) leo.log.append({ jobId, ...then });

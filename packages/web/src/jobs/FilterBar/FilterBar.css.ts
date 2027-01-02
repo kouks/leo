@@ -1,4 +1,4 @@
-import { style } from '@vanilla-extract/css';
+import { globalStyle, style } from '@vanilla-extract/css';
 
 import { theme } from '@/theme/Theme.css';
 
@@ -12,4 +12,6 @@ export const root = style([
     borderBottom: `1px solid ${theme.colour.line}`,
   },
 ]);
+/** Without chips before it, the words of "Filter" begin where the tabs' do. */
+globalStyle(`${root} > button:first-child`, { marginLeft: -12 });
 export const end = style([line, { marginLeft: 'auto' }]);

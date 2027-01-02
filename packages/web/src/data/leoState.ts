@@ -1,9 +1,9 @@
 import type {
-  FinishedJobs,
   JobDetail,
   JobDiff,
   JobMessage,
   JobSummary,
+  SavedView,
   TemplateSummary,
 } from '@leo/core/api';
 import type { PlanUsage } from '@leo/core/executor';
@@ -18,8 +18,10 @@ export type LeoState = {
   readonly templates: readonly TemplateSummary[] | null;
   /** The jobs that are not finished, newest first. */
   readonly jobs: readonly JobSummary[] | null;
-  /** The pages of History so far. Null until somebody looks at it. */
-  readonly finished: FinishedJobs | null;
+  /** The jobs that are, the last to finish first. */
+  readonly finished: readonly JobSummary[] | null;
+  /** The views that the owner saved, in their order. */
+  readonly views: readonly SavedView[] | null;
   /** The jobs on screen, by id. */
   readonly details: Readonly<Record<string, JobDetail | 'missing'>>;
   /** Where the owner's Claude plan stands, as the last agent was told. Null when nobody knows. */
@@ -35,6 +37,7 @@ export const EMPTY: LeoState = {
   templates: null,
   jobs: null,
   finished: null,
+  views: null,
   details: {},
   plan: null,
   diff: null,
@@ -50,10 +53,10 @@ const withSummary = (jobs: readonly JobSummary[], job: JobSummary): readonly Job
   return known === undefined ? [job, ...jobs] : jobs.map((each) => (each === known ? job : each));
 };
 
-const withFinished = (finished: FinishedJobs, job: JobSummary): FinishedJobs =>
-  ACTIVE.has(job.status) || finished.jobs.some(({ id }) => id === job.id)
+const withFinished = (finished: readonly JobSummary[], job: JobSummary): readonly JobSummary[] =>
+  ACTIVE.has(job.status) || finished.some(({ id }) => id === job.id)
     ? finished
-    : { ...finished, jobs: [job, ...finished.jobs] };
+    : [job, ...finished];
 
 const withNews = (
   detail: JobDetail,

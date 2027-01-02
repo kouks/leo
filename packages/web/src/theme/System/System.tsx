@@ -4,7 +4,7 @@ import * as css from './System.css';
 
 const SCALE = [
   [css.ask, 'Should the export include archived rows?', 'Hedvig Letters Serif 22 / 30'],
-  [css.title, 'Dashboard', 'Hedvig Letters Serif 19 / 26'],
+  [css.title, 'Jobs', 'Hedvig Letters Serif 19 / 26'],
   [css.heading, 'Implement a feature', 'Hedvig Letters Serif 17 / 24'],
   [css.body, 'Login rate limit', 'Geist 14 / 20'],
   [css.meta, 'LIN-482', 'Geist 13'],

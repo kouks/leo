@@ -1,6 +1,6 @@
 import { rmSync } from 'node:fs';
 
-import type { FinishedJobs, JobDetail, JobDiff, JobSummary, TemplateSummary } from '@leo/core/api';
+import type { JobDetail, JobDiff, JobSummary, TemplateSummary } from '@leo/core/api';
 import type { Ask } from '@leo/core/ask';
 import { FAKE_SCENARIOS } from '@leo/core/fakeScenarios';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -94,32 +94,11 @@ describe('the list of jobs', () => {
     ]);
     api.log.append({ jobId: waiting, type: 'stopped' });
     expect(await idsAt('/api/jobs')).toEqual([[paused, 'waiting']]);
-    const { jobs, hasMore } = await api.get<FinishedJobs>('/api/jobs?finished=true');
-    expect(jobs.map(({ id, status }) => [id, status])).toEqual([
+    expect(await idsAt('/api/jobs?finished=true')).toEqual([
       [waiting, 'stopped'],
       [failed, 'failed'],
       [done, 'done'],
     ]);
-    expect(hasMore).toBe(false);
-  });
-
-  it('gives the finished ones a page at a time', async () => {
-    for (let count = 0; count < 51; count += 1) {
-      api.log.append({ jobId: await api.run({ spec: [null] }), type: 'stopped' });
-    }
-    const first = await api.get<FinishedJobs>('/api/jobs?finished=true');
-    expect(first.jobs.map(({ id }) => id)).toEqual(
-      Array.from({ length: 50 }, (_, index) => String(51 - index)),
-    );
-    expect(first.hasMore).toBe(true);
-    const before = first.jobs.at(-1)?.seq ?? 0;
-    const second = await api.get<FinishedJobs>(`/api/jobs?finished=true&before=${before}`);
-    expect(second.jobs.map(({ id }) => id)).toEqual(['1']);
-    expect(second.hasMore).toBe(false);
-    const newest = first.jobs[0]?.seq ?? 0;
-    const full = await api.get<FinishedJobs>(`/api/jobs?finished=true&before=${newest}`);
-    expect(full.jobs).toHaveLength(50);
-    expect(full.hasMore).toBe(false);
   });
 });
 

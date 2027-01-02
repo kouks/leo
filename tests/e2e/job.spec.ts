@@ -24,7 +24,7 @@ test('a job can be opened, followed and left again', async ({ ownersPage: page }
   await expect(lines.nth(1)).toContainText('Read src/table/columns.ts');
   await expect(status('Question')).toBeVisible();
 
-  await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
+  await page.getByRole('link', { name: /^Jobs \d/ }).click();
   await expect(page.getByRole('heading', { name: 'Needs you' })).toBeVisible();
 });
 
@@ -210,6 +210,6 @@ test('an unknown job says so', async ({ leo, page }) => {
   await page.goto(new URL('/jobs/99', leo.link).href);
   await expect(page.getByRole('heading', { name: 'Job not found' })).toBeVisible();
   await expectAccessible(page);
-  await page.getByRole('link', { name: 'Go to the dashboard' }).click();
-  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  await page.getByRole('link', { name: 'Go to Jobs' }).click();
+  await expect(page.getByRole('heading', { name: 'Jobs' })).toBeVisible();
 });

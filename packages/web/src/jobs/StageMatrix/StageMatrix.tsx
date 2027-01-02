@@ -15,7 +15,7 @@ export type StageMatrixProps = {
   readonly steps: readonly Stage[];
   readonly jobs: readonly StageJob[];
   /** How many jobs the template has, shown or not. Beside its title. */
-  readonly count?: number;
+  readonly count: number;
   /** The jobs that are not shown, and the way to show them. */
   readonly more?: ShowMoreProps | undefined;
   /** Sits at the end of the header: a link to edit the template. */
@@ -26,7 +26,7 @@ export type StageMatrixProps = {
 export const StageMatrix = (props: StageMatrixProps) => {
   const { columns, minWidth } = useStageMatrix(props);
   return (
-    <div className={props.count === undefined ? css.scroller : css.group}>
+    <div className={css.group}>
       <table className={css.table} style={{ minWidth }} aria-label={props.title}>
         <colgroup>
           {columns.map((width, index) => (
@@ -37,13 +37,8 @@ export const StageMatrix = (props: StageMatrixProps) => {
         <thead>
           <tr>
             <th className={css.title} scope="col" colSpan={2}>
-              <TextLink href={props.href}>{props.title}</TextLink>
-              {props.count !== undefined && (
-                <>
-                  {' '}
-                  <span className={css.count}>{props.count}</span>
-                </>
-              )}
+              <TextLink href={props.href}>{props.title}</TextLink>{' '}
+              <span className={css.count}>{props.count}</span>
             </th>
             {props.steps.map(({ key, name }) => (
               <th key={key} className={css.stage} scope="col">

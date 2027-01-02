@@ -226,19 +226,20 @@ CI: `gh pr checks <pr> --watch` waits without using Claude tokens (exit code 8 m
 
 ## UI
 
-Seven screens. Storybook (`packages/web`) is the source of truth for how things look. The first sketches are a private design canvas that stays out of this public repository. It is a guide: where it differs from Storybook or from this file, they win.
+Six screens. Storybook (`packages/web`) is the source of truth for how things look. The first sketches are a private design canvas that stays out of this public repository. It is a guide: where it differs from Storybook or from this file, they win.
 
-| Screen          | Contents                                                                                                                                                                                                                                                                                                   |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dashboard       | On top "Needs you": every question, permission, review and plan that waits for the owner, oldest first, each opening its job. Below, one table per template: a column per step, a row per active job (job, source, status, updated), a dot on the step it is in. Orange marks a job waiting for the owner. |
-| Job             | A card per step: what runs it, where the job is, how often it ran. Header: Pause or Resume, and Stop, which asks first. When the job waits for the owner, a panel on top asks and takes the answer. Below, every run of a step with what it made. Side: template, start, usage, inputs.                    |
-| New job         | Template choice, a form generated from the template's inputs, base branch, max rounds, notes, "approve spec first", "draft PR". Side: the template's steps.                                                                                                                                                |
-| Template editor | Inputs and the loop as a graph (dashed edges are send-backs), or the same as YAML. Saving makes a new version (`v4`). Side: the selected step's outcome wiring, its revision (`latest`, `r7`), a link to edit the step, and the template's limits. A menu adds steps.                                      |
-| Steps           | Library list with type. Editor: name, type, model, instructions (system prompt or skill), access (integrations, MCP servers, commands), a script's list of commands, outcomes, where it is used.                                                                                                           |
-| Integrations    | A row per integration: on/off switch, the inputs, tools and actions it provides, configure.                                                                                                                                                                                                                |
-| History         | Finished jobs (done, stopped, failed), newest first: job, source, template, how it ended, rounds, when. They leave the Dashboard as soon as they finish. Not in the design.                                                                                                                                |
+| Screen          | Contents                                                                                                                                                                                                                                                                                  |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Jobs            | Every job, active or finished, as the chosen view shows them: what waits for the owner on top, then the jobs. Grouped by template, a table per template with a column per step, a row per job and a dot on the step it is in. Grouped by anything else, or not at all, a list. See below. |
+| Job             | A card per step: what runs it, where the job is, how often it ran. Header: Pause or Resume, and Stop, which asks first. When the job waits for the owner, a panel on top asks and takes the answer. Below, every run of a step with what it made. Side: template, start, usage, inputs.   |
+| New job         | Template choice, a form generated from the template's inputs, base branch, max rounds, notes, "approve spec first", "draft PR". Side: the template's steps.                                                                                                                               |
+| Template editor | Inputs and the loop as a graph (dashed edges are send-backs), or the same as YAML. Saving makes a new version (`v4`). Side: the selected step's outcome wiring, its revision (`latest`, `r7`), a link to edit the step, and the template's limits. A menu adds steps.                     |
+| Steps           | Library list with type. Editor: name, type, model, instructions (system prompt or skill), access (integrations, MCP servers, commands), a script's list of commands, outcomes, where it is used.                                                                                          |
+| Integrations    | A row per integration: on/off switch, the inputs, tools and actions it provides, configure.                                                                                                                                                                                               |
 
-There is a row for each time a step ran, newest first: the step, its round, how it ended, and what came of it: the files it changed, how its checks went, or the note it handed over. A run that sent the job back says so in red, with an icon and "Back to Build". What happened to the job itself (paused, resumed, stopped, failed, done) stands between the rows. The step of the row that the pointer or the focus is on lights up among the cards, and the other way round every run of the card's step. Pressing a card opens those runs, shuts all others and goes to the newest. A step that has yet to run has nothing to show, so its card can't be pressed.
+A view says which jobs the Jobs screen shows, and how: its filters, what it groups and orders by, how far back it shows finished jobs, whether what needs the owner comes on top, and the columns of a list. Active, Needs you, Finished and All are Leo's own and stay as they are. The owner saves others, which Leo keeps in its database. The address has the view and what the owner changed in it but has not saved, so Back, Forward and a reload work. The server sends every job, and the web filters, groups, orders and counts them. It keeps a saved view as the text of its address and never reads it.
+
+On the Job screen there is a row for each time a step ran, newest first: the step, its round, how it ended, and what came of it: the files it changed, how its checks went, or the note it handed over. A run that sent the job back says so in red, with an icon and "Back to Build". What happened to the job itself (paused, resumed, stopped, failed, done) stands between the rows. The step of the row that the pointer or the focus is on lights up among the cards, and the other way round every run of the card's step. Pressing a card opens those runs, shuts all others and goes to the newest. A step that has yet to run has nothing to show, so its card can't be pressed.
 
 A row opens to what the run made, and then to what it did. The one that is at work is open already, and takes a message for its agent, or Interrupt, as long as the agent hears it. What the owner said and no agent has read yet says so.
 
@@ -255,7 +256,7 @@ The panel on the Job screen depends on what the job waits for:
 
 An answer can be taken back for 5 seconds, from its toast. The web sends it only after that, or as soon as the owner leaves the screen: the server has no undo.
 
-Navigation: the brand with a `+` for New job, Dashboard with the count of waiting items, then Templates, Steps, Integrations and History. A small plan-usage meter sits at the bottom.
+Navigation: the brand with a `+` for New job, Jobs with the count of waiting items, then Templates, Steps and Integrations. A small plan-usage meter sits at the bottom.
 
 The `human` step type is shown as "you".
 
@@ -286,7 +287,7 @@ steps/            built-in steps as YAML
 Each one ends with something runnable.
 
 1. **Core with fake steps.** Types, YAML loading and validation, step tags resolving `latest`, the engine with fake executors, SQLite event log. Tests cover: happy path, each send-back, round limit reached, sensitive change, CI failure, restart mid-job, queueing over the concurrency cap.
-2. **Server and read-only UI.** API, event stream, Dashboard, Job and History screens driven by fake jobs.
+2. **Server and read-only UI.** API, event stream, and the screens for the jobs and for one job, driven by fake jobs.
 3. **Real steps on the host.** Agent step through the SDK with structured outcomes, script step, clone per job. No Docker yet; use a throwaway repository.
 4. **Inbox.** Questions and permissions through `canUseTool`, human steps, message and interrupt, pause on usage limit and resume.
 5. **Docker.** Agent image, launcher via `spawnClaudeCodeProcess`, allowlist proxy, session volumes, script container.

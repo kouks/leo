@@ -6,14 +6,14 @@ import { expect } from '@playwright/test';
 import { runLeo, serveLeo } from './leoProcess';
 import { expectAccessible, test } from './leoTest';
 
-const dashboard = { name: 'Dashboard', level: 1 };
+const jobs = { name: 'Jobs', level: 1 };
 
-test('the link opens the dashboard, and a reload stays signed in', async ({ leo, ownersPage }) => {
+test('the link opens the jobs, and a reload stays signed in', async ({ leo, ownersPage }) => {
   await expect(ownersPage).toHaveURL(new URL('/', leo.link).href);
-  await expect(ownersPage.getByRole('heading', dashboard)).toBeVisible();
+  await expect(ownersPage.getByRole('heading', jobs)).toBeVisible();
   await expectAccessible(ownersPage);
   await ownersPage.reload();
-  await expect(ownersPage.getByRole('heading', dashboard)).toBeVisible();
+  await expect(ownersPage.getByRole('heading', jobs)).toBeVisible();
 });
 
 test('without the link there is nothing to see', async ({ leo, page }) => {
@@ -72,7 +72,7 @@ test('a restart needs its new link', async ({ home, page }) => {
   const second = await serveLeo(home, ['--port', port]);
   expect((await page.goto(origin))?.status()).toBe(401);
   await page.goto(second.link);
-  await expect(page.getByRole('heading', dashboard)).toBeVisible();
+  await expect(page.getByRole('heading', jobs)).toBeVisible();
   await second.stop();
 });
 

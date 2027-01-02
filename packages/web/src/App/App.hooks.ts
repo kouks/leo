@@ -9,15 +9,21 @@ const focus = (screen: HTMLElement | null) => {
   screen?.focus();
 };
 
+const here = () => ({ path: location.pathname, query: location.search });
+
 export const useApp = () => {
   const connection = useConnection();
   const waitingCount = useWaitingCount();
   const plan = usePlan();
-  const [{ path, isFirst }, setVisit] = useState({ path: location.pathname, isFirst: true });
+  const [visit, setVisit] = useState({ ...here(), isFirst: true });
 
   useEffect(() => {
     const handleMove = () => {
-      setVisit({ path: location.pathname, isFirst: false });
+      // Another view of the same page is not another screen.
+      setVisit(({ path, isFirst }) => ({
+        ...here(),
+        isFirst: isFirst && path === location.pathname,
+      }));
     };
     addEventListener('popstate', handleMove);
     return () => {
@@ -25,5 +31,5 @@ export const useApp = () => {
     };
   }, []);
 
-  return { connection, waitingCount, plan, path, route: routeAt(path), isFirst, navigate, focus };
+  return { connection, waitingCount, plan, ...visit, route: routeAt(visit.path), navigate, focus };
 };

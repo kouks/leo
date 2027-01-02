@@ -18,7 +18,11 @@ const JOB = {
   updated: '2 min',
   href: '#jobs/a',
 };
-const TEMPLATE = { title: 'Implement a feature', href: '/templates/implement-feature' };
+const TEMPLATE = {
+  title: 'Implement a feature',
+  href: '/templates/implement-feature',
+  count: 2,
+};
 
 it('has a column per step, and a row per job that says where the job is', () => {
   render(
@@ -39,7 +43,7 @@ it('has a column per step, and a row per job that says where the job is', () => 
     />,
   );
   const columns = screen.getAllByRole('columnheader').map(({ textContent }) => textContent);
-  expect(columns).toEqual(['Implement a feature', 'Spec', 'Build']);
+  expect(columns).toEqual(['Implement a feature 2', 'Spec', 'Build']);
   const links = screen.getAllByRole('link');
   expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
     ['Implement a feature', '/templates/implement-feature'],

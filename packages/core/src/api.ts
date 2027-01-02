@@ -51,12 +51,6 @@ export type JobSummary = Pick<Job, 'id' | 'status' | 'currentStep' | 'commit'> &
   readonly seq: number;
 };
 
-/** Finished jobs, the last to finish first. Ask for those `before` the last one's `seq` for more. */
-export type FinishedJobs = {
-  readonly jobs: readonly JobSummary[];
-  readonly hasMore: boolean;
-};
-
 /** A view of the jobs that the owner saved. */
 export type SavedView = {
   readonly id: string;

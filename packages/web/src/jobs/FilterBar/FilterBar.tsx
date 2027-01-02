@@ -23,7 +23,7 @@ export type FilterBarProps = Omit<FilterMenuProps, 'ref'> & {
 
 /** What the view on screen is made of, and the ways to change and keep it. */
 export const FilterBar = (props: FilterBarProps) => {
-  const { filter, chips, handleReset, handleSave } = useFilterBar(props);
+  const { filter, chips, afterNaming, ...handle } = useFilterBar(props);
   return (
     <div className={css.root}>
       {chips.map((chip) => (
@@ -33,21 +33,18 @@ export const FilterBar = (props: FilterBarProps) => {
       <div className={css.end}>
         {props.isChanged && (
           <>
-            <Button variant="quiet" onPress={handleReset}>
+            <Button variant="quiet" onPress={handle.handleReset}>
               Reset
             </Button>
             {props.isBuiltIn ? (
               <DialogTrigger>
                 <Button>Save view</Button>
-                <Popover
-                  placement="bottom end"
-                  restoreFocus={({ defaultTarget }) => defaultTarget ?? filter.current}
-                >
-                  <NameForm title="Save view" onSave={props.onCreate} />
+                <Popover placement="bottom end" restoreFocus={afterNaming}>
+                  <NameForm title="Save view" onSave={handle.handleCreate} />
                 </Popover>
               </DialogTrigger>
             ) : (
-              <Button onPress={handleSave}>Save view</Button>
+              <Button onPress={handle.handleSave}>Save view</Button>
             )}
           </>
         )}

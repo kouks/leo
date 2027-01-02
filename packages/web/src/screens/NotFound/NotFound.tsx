@@ -10,7 +10,7 @@ export const NotFound = ({ title = 'Page not found' }: NotFoundProps) => (
   <>
     <Bar title={title} />
     <div className={css.body}>
-      <LinkButton href={href('dashboard')}>Go to the dashboard</LinkButton>
+      <LinkButton href={href('jobs')}>Go to Jobs</LinkButton>
     </div>
   </>
 );

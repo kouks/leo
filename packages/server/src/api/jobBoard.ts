@@ -1,4 +1,4 @@
-import type { FinishedJobs, JobMessage, JobSummary } from '@leo/core/api';
+import type { JobMessage, JobSummary } from '@leo/core/api';
 import type { EventLog, LoggedEvent } from '@leo/core/eventLog';
 import type { PlanUsage } from '@leo/core/executor';
 import { isOver } from '@leo/core/jobState';
@@ -11,8 +11,8 @@ import { advance, type Progress } from './progress';
 export type JobBoard = {
   /** Newest first. */
   readonly active: () => readonly JobSummary[];
-  /** A page of the jobs that finished before the event `before`. */
-  readonly finished: (before: number) => FinishedJobs;
+  /** The last to finish first. */
+  readonly finished: () => readonly JobSummary[];
   /** Calls back with a message for each event from now on, and returns the way to stop. */
   readonly subscribe: (listener: (message: JobMessage) => void) => () => void;
   /** What the last agent was told of the owner's plan. Null once that is out of date. */
@@ -22,8 +22,6 @@ export type JobBoard = {
   /** The messages for the events after `seq`, in order. */
   readonly since: (seq: number) => readonly JobMessage[];
 };
-
-const PAGE = 50;
 
 const messagesSince = (log: EventLog, seq: number): readonly JobMessage[] =>
   [...new Set(log.eventsSince(seq).map(({ jobId }) => jobId))]
@@ -54,12 +52,11 @@ export const createJobBoard = (log: EventLog): JobBoard => {
     [...jobs.values()].filter(({ job }) => isOver(job) === isFinished);
   return {
     active: () => list(false).reverse().map(summaryOf),
-    finished: (before) => {
-      const jobs = list(true)
-        .filter(({ last }) => last.seq < before)
-        .sort((a, b) => b.last.seq - a.last.seq);
-      return { jobs: jobs.slice(0, PAGE).map(summaryOf), hasMore: jobs.length > PAGE };
-    },
+    // shortcut: sends every finished job, page on the server once there are thousands.
+    finished: () =>
+      list(true)
+        .sort((a, b) => b.last.seq - a.last.seq)
+        .map(summaryOf),
     subscribe: (listener) => {
       listeners.add(listener);
       return () => {

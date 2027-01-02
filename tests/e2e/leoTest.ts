@@ -42,6 +42,9 @@ export const test = base.extend<Options & Fixtures>({
   ownersPage: async ({ leo, page }, provide) => {
     const problems: string[] = [];
     page.on('console', (message) => {
+      // Chromium drops its requests when a test beside this one adds a Docker network or takes one
+      // away. The page loads again by itself.
+      if (message.text().includes('net::ERR_NETWORK_CHANGED')) return;
       if (['error', 'warning'].includes(message.type())) problems.push(message.text());
     });
     page.on('pageerror', (error) => problems.push(error.message));

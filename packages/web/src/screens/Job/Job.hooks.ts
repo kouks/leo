@@ -31,14 +31,6 @@ const metaOf = ({ summary, inputs }: JobDetail): readonly MetaPart[] => {
   ];
 };
 
-/** The list the owner opened the job from. */
-const backToList = () => {
-  const isFromHistory = cameFrom() === 'history';
-  return isFromHistory
-    ? { href: href('history'), label: 'History' }
-    : { href: href('dashboard'), label: 'Dashboard' };
-};
-
 /** What the owner approves, when that is what the job waits for: what its runs made so far. */
 const workOf = ({ summary, steps, item, activity }: JobDetail): TurnPanelProps['work'] => {
   const asking = steps.find(({ key }) => key === item?.step);
@@ -92,7 +84,7 @@ const useLit = () => {
 };
 
 export const useJob = ({ id }: JobProps) => {
-  const [back] = useState(backToList);
+  const [back] = useState(() => ({ href: cameFrom(), label: 'Jobs' }));
   const detail = useJobDetail(id);
   const now = useNow();
   const { runs, show } = useOpened();

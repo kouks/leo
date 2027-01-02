@@ -57,9 +57,8 @@ const leoRoutes = ({ steps }: ApiOptions, board: JobBoard): Routes => ({
 const jobRoutes = ({ log, startJob, diffOf }: ApiOptions, board: JobBoard): Routes => {
   return {
     '/api/jobs': ({ response, url }) => {
-      const { searchParams: query } = url;
-      if (query.get('finished') !== 'true') sendJson(response, 200, board.active());
-      else sendJson(response, 200, board.finished(Number(query.get('before') ?? Infinity)));
+      const isFinished = url.searchParams.get('finished') === 'true';
+      sendJson(response, 200, isFinished ? board.finished() : board.active());
     },
     'POST /api/jobs': async ({ request, response }) => {
       sendJson(response, 201, { id: startJob(await readJson(request, NEW_JOB)) });

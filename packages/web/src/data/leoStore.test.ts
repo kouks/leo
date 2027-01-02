@@ -185,38 +185,14 @@ describe('what a job changed', () => {
 });
 
 describe('the finished jobs', () => {
-  const page = (...ids: readonly number[]) =>
-    ids.map((id) => jobOf({ id: String(id), status: 'done', seq: id }));
-  const ids = () => store.get().finished?.jobs.map(({ id }) => id);
-  const pages = () => leo.asked.filter((path) => path.includes('finished'));
+  const ids = () => store.get().finished?.map(({ id }) => id);
 
   beforeEach(() => {
-    answers['/api/jobs?finished=true'] = { jobs: page(6, 5), hasMore: true };
-    answers['/api/jobs?finished=true&before=5'] = { jobs: page(4, 3), hasMore: false };
-  });
-
-  it('are loaded once somebody looks, and only once', async () => {
-    await connect();
-    expect(pages()).toEqual([]);
-    store.openHistory();
-    store.openHistory();
-    await settle();
-    expect(ids()).toEqual(['6', '5']);
-    expect(pages()).toHaveLength(1);
-  });
-
-  it('come a page at a time, whichever way they are asked for', async () => {
-    store.openHistory();
-    await connect();
-    store.loadOlder();
-    store.loadOlder();
-    await settle();
-    expect(ids()).toEqual(['6', '5', '4', '3']);
-    expect(store.get().finished?.hasMore).toBe(false);
+    const done = (id: number) => jobOf({ id: String(id), status: 'done', seq: id });
+    answers['/api/jobs?finished=true'] = [done(6), done(5)];
   });
 
   it('gain a job as it finishes', async () => {
-    store.openHistory();
     await connect();
     leo.send(messageOf({ seq: 20 }));
     expect(ids()).toEqual(['6', '5']);
@@ -226,22 +202,11 @@ describe('the finished jobs', () => {
   });
 
   it('have a job once when it finishes while they load', async () => {
-    store.openHistory();
     disconnect = store.connect();
     leo.open();
     leo.send(messageOf({ id: '6', status: 'done', seq: 6 }));
     await settle();
     expect(ids()).toEqual(['6', '5']);
-  });
-
-  it('are loaded again when the stream starts over', async () => {
-    store.openHistory();
-    await connect();
-    leo.refuse();
-    await vi.advanceTimersByTimeAsync(2000);
-    leo.open();
-    await settle();
-    expect(pages()).toHaveLength(2);
   });
 });
 
