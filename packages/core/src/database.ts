@@ -26,6 +26,14 @@ const MIGRATIONS: readonly string[] = [
     primary key (id, tag),
     foreign key (id, revision) references step_revisions (id, revision)
   ) strict;`,
+
+  // The ids are in addresses, so a deleted view's is not given to another one.
+  `create table saved_views (
+    id integer primary key autoincrement,
+    name text not null,
+    query text not null,
+    position integer not null
+  ) strict;`,
 ];
 
 /** Runs all of the writes or, if one throws, none of them. */

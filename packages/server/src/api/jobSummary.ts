@@ -54,14 +54,16 @@ export const jobNameOf = (job: Job): string => inputsOf(job)[0]?.title ?? job.te
 
 export const summaryOf = ({ job, startedAt, tokens, last }: Progress): JobSummary => {
   const { id, status, currentStep, commit, template, rounds } = job;
-  const [source = null] = inputsOf(job);
+  const inputs = inputsOf(job);
+  const repository = inputs.find(({ type }) => type === 'github.repository');
   return {
     id,
     status,
     currentStep,
     commit,
     name: jobNameOf(job),
-    source,
+    source: inputs[0] ?? null,
+    repository: repository?.title ?? null,
     template: { name: template.name, title: template.title },
     round: Math.max(1, ...Object.values(rounds)),
     maxRounds: template.limits.max_rounds,

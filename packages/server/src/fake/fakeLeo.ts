@@ -8,6 +8,7 @@ import { openLeo, readTemplate } from '../leo';
 import { CAST, castOf, type FakeJob } from './cast';
 import { fakeActors } from './fakeActors';
 import { fakeDiff, filesIn } from './fakeChange';
+import { VIEWS } from './fakeViews';
 
 const MINUTE_MS = 60_000;
 
@@ -16,6 +17,9 @@ const PACE_MS = 2000;
 
 /** Longer than any past takes to play. */
 const MAX_WAIT_MS = 60 * MINUTE_MS;
+
+/** It keeps nothing that would need tidying. */
+const tidy = () => () => Promise.resolve();
 
 /** Waits until the signal aborts, and then throws. */
 const untilClosed = (signal: AbortSignal) => setTimeout(MAX_WAIT_MS, undefined, { signal });
@@ -53,6 +57,7 @@ export const openFakeLeo = async (paceMs = PACE_MS) => {
   };
   for (const job of CAST) await play(job);
   past = null;
+  VIEWS.forEach(leo.views.add);
 
   const executors = fakeActors(({ signal }) => setTimeout(paceMs, undefined, { signal }));
   const diffOf = (job: Job, { from }: CommitRange) =>
@@ -61,6 +66,5 @@ export const openFakeLeo = async (paceMs = PACE_MS) => {
     leo.db.close();
     return Promise.resolve();
   };
-  const tidy = () => () => Promise.resolve();
   return { ...leo, executors, diffOf, tidy, leave };
 };

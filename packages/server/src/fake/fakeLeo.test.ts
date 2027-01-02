@@ -96,6 +96,12 @@ it('stands still once it is closed', async () => {
   leo.db.close();
 });
 
+it('has views of the owner’s own', async () => {
+  const leo = await openFakeLeo();
+  expect(leo.views.list().map(({ name }) => name)).toEqual(['acme/web', 'Sent back']);
+  leo.db.close();
+});
+
 it('has changes and checks to show', async () => {
   const leo = await openFakeLeo();
   const limit = jobState(leo.log.eventsOf('8'));

@@ -17,6 +17,7 @@ import { createJobBoard, type JobBoard } from './jobBoard';
 import { detailOf } from './jobDetail';
 import { eventsOf } from './jobEvents';
 import { stepOf } from './jobSummary';
+import { type ViewOptions, viewRoutes } from './viewRoutes';
 
 const templatesWith = ({ resolveStep }: Pick<StepLibrary, 'resolveStep'>) =>
   templateNames().map((file): TemplateSummary => {
@@ -29,7 +30,8 @@ const templatesWith = ({ resolveStep }: Pick<StepLibrary, 'resolveStep'>) =>
   });
 
 export type ApiOptions = InboxOptions &
-  ControlOptions & {
+  ControlOptions &
+  ViewOptions & {
     readonly steps: StepLibrary;
     /** Returns the job's id. Throws a `Refusal` if it cannot start. */
     readonly startJob: (job: NewJob) => string;
@@ -82,5 +84,6 @@ export const apiRoutes = (options: ApiOptions): Routes => {
     ...jobRoutes(options, board),
     ...inboxRoutes(options),
     ...controlRoutes(options),
+    ...viewRoutes(options),
   };
 };

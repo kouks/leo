@@ -35,6 +35,8 @@ export type JobSummary = Pick<Job, 'id' | 'status' | 'currentStep' | 'commit'> &
   readonly name: string;
   /** Where the job came from: the first of its inputs. */
   readonly source: JobInput | null;
+  /** The short name of the repository it works in. */
+  readonly repository: string | null;
   readonly template: Pick<JobTemplate, 'name' | 'title'>;
   /** The most times the job has entered any one step. */
   readonly round: number;
@@ -53,6 +55,14 @@ export type JobSummary = Pick<Job, 'id' | 'status' | 'currentStep' | 'commit'> &
 export type FinishedJobs = {
   readonly jobs: readonly JobSummary[];
   readonly hasMore: boolean;
+};
+
+/** A view of the jobs that the owner saved. */
+export type SavedView = {
+  readonly id: string;
+  readonly name: string;
+  /** Its filters and display options, as the web writes them in an address. Only the web reads it. */
+  readonly query: string;
 };
 
 /** An open item of the inbox, and where it comes from. */
