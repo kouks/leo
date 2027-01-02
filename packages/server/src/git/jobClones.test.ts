@@ -9,7 +9,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { commit, git, makeRepository } from './gitFixture';
 import { branchOf, createJobClones, type JobClones, type JobSource } from './jobClones';
@@ -117,6 +117,32 @@ describe("a job's clone", () => {
     const ids = ['1', '2', '3', '4'];
     const dirs = await Promise.all(ids.map((id) => open(sourceOf(id))));
     for (const dir of dirs) expect(git(dir, 'rev-parse', 'HEAD')).toBe(acme.first);
+  });
+
+  it('comes from a server through Leo alone, which keeps the credentials', async () => {
+    const source = sourceOf('1', { repository: 'acme/web' });
+    const log = path.join(acme.folder, 'asked');
+    const locate = vi.fn(() =>
+      Promise.resolve({
+        url: `file://${acme.repository}`,
+        credentialHelper: `!echo "$SECRET" >> ${log}; echo password=x; :`,
+        env: { SECRET: 'tok_1' },
+      }),
+    );
+    clones = createJobClones(acme.dataDir, hostFiles(acme.dataDir), locate);
+    const { dir, base } = await clones.open(source);
+    expect(base).toBe(acme.first);
+    const commitOfAgent = commit(dir, { 'a.txt': 'a' });
+    expect((await clones.collect(source, null)).commit).toBe(commitOfAgent);
+    expect(locate.mock.calls).toEqual([['acme/web']]);
+
+    // Git may go to the internet for it. This is as far as that goes here.
+    const closed = { url: 'https://127.0.0.1:1/acme', credentialHelper: '!true' };
+    locate.mockResolvedValueOnce({ ...closed, env: { SECRET: '' } });
+    await expect(clones.open({ ...source, jobId: '2' })).rejects.toThrow('unable to access');
+    for (const config of [path.join(dir, '.git/config'), path.join(mirrorDir(), 'config')]) {
+      expect(readFileSync(config, 'utf8')).not.toMatch(/tok_1|credential|file:/);
+    }
   });
 
   it('needs a repository', async () => {

@@ -13,6 +13,7 @@ export type {
   ActionContext,
   AgentTool,
   FoundInput,
+  GitSource,
   InputType,
   Integration,
   IntegrationContext,

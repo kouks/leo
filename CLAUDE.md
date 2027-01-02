@@ -4,7 +4,7 @@ A personal tool that runs software development loops with Claude Code agents and
 
 `docs/PLAN.md` is the brief: the domain model, the engine, isolation, the screens and the milestones. Read the parts your task touches before starting. This file has the conventions every task needs. When a convention changes, update the nearest `CLAUDE.md` in the same commit.
 
-**State:** milestones 1 to 5 of the plan are done: `packages/core` runs a template with fake steps, `pnpm leo run` shows it, and `pnpm leo serve` serves the web UI with the Jobs and Job screens. `--fake` fills it with made-up jobs. `pnpm leo start` starts a real job, whose agents and scripts run in Docker and reach only the hosts in `docker/proxy/allowlist`. Gate and action steps are skipped with their first outcome. Agents and human steps ask the owner and wait, and the Job screen takes the answer, messages an agent, and pauses or stops a job. At the plan's usage limit jobs pause, and go on by themselves at the reset. The integrations are shells.
+**State:** milestones 1 to 5 of the plan are done: `packages/core` runs a template with fake steps, `pnpm leo run` shows it, and `pnpm leo serve` serves the web UI with the Jobs and Job screens. `--fake` fills it with made-up jobs. `pnpm leo start` starts a real job, whose agents and scripts run in Docker and reach only the hosts in `docker/proxy/allowlist`. Gate and action steps are skipped with their first outcome. Agents and human steps ask the owner and wait, and the Job screen takes the answer, messages an agent, and pauses or stops a job. At the plan's usage limit jobs pause, and go on by themselves at the reset. GitHub is the first integration; Linear and Notion are shells.
 
 ## Where the rest is
 
@@ -122,7 +122,7 @@ docs/PLAN.md      the build plan
 
 - **The `Integration` type belongs in `core`,** since template validation needs it. `integrations/sdk` builds on it, and an integration sees only the SDK.
 - **Adding an integration must not touch the engine.** It gets a folder, a layer, a line in the root `tsconfig.json`, and one in `packages/server/src/integrations/builtIn.ts`. It is made with `defineIntegration`, gets its config with each call, and reads no environment variables. Mark each token in its `configSchema` with `secret`: Leo never shows those again.
-- **Git runs in `packages/server/src/git/mirror.ts` only,** and on Leo's mirror, never in a job's clone: an agent can change what git does there. Lint bans `child_process` in the rest of the server.
+- **Git runs in `packages/server/src/git/mirror.ts` only,** and on Leo's mirror, never in a job's clone: an agent can change what git does there. It reaches a server only to fetch a repository that an integration names. Lint bans `child_process` in the rest of the server.
 - **What the server tells the web** is typed in `packages/core/src/api.ts` and made from the event log in `packages/server/src/api/`. It holds what a screen shows: no prompts, step definitions or tokens.
 - **`web` runs in a browser and `core` on Node,** so the web imports core's types only (`import type`).
 - **Names:** a package is `@leo/` and its folder, `/` written as `-`: `packages/integrations/github` is `@leo/integrations-github`.
@@ -171,7 +171,7 @@ Split long files by concern, extract helpers, and use early returns and lookup t
 - **A test must be able to fail.** Change what it checks and watch it go red before trusting it.
 - **End-to-end tests** (`tests/e2e/*.spec.ts`, Playwright) use Leo as the owner does: `leo serve` as its own process, the built web UI and a browser, on a desktop and a phone.
   - A ticket that adds something the owner relies on adds its end-to-end test, as complete as it can be: no mocks between the browser and the database. Only agents are fake, since a real one uses the owner's subscription. Their containers are real.
-  - A real job's agents are played by `tests/e2e/fakeClaude.ts`, in an image of its own that `LEO_AGENT_IMAGE` names, or on the host by `LEO_CLAUDE_PATH`. The containers, the Agent SDK, the clone, git and the checks are real.
+  - A real job's agents are played by `tests/e2e/fakeClaude.ts`, in an image of its own that `LEO_AGENT_IMAGE` names, or on the host by `LEO_CLAUDE_PATH`. The containers, the Agent SDK, the clone, git and the checks are real. `tests/e2e/bin/gh` stands in for the GitHub CLI.
   - `leoTest.ts` has the fixtures. `leo` is a Leo with an empty data folder of its own, and `ownersPage` a page signed in to it, which fails the test on any error in the browser's console. Each screen gets `expectAccessible`.
 - **Component tests** (`Foo.test.tsx`): query by role and name, as a user finds things.
 

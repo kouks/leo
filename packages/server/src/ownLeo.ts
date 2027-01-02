@@ -10,6 +10,7 @@ import { openLeo } from './leo';
 import type { Output } from './output';
 import type { ServeArgs } from './serveArgs';
 import { jobPlace } from './work/jobPlace';
+import { locateWith } from './work/jobInputs';
 import { sourceOf } from './work/newJob';
 import { realExecutors } from './work/realExecutors';
 import { tidyJobs } from './work/tidyJobs';
@@ -32,8 +33,8 @@ const databaseIn = (home: string): string => {
 export const openOwnLeo = async ({ home, hasDocker, keepFailedHours, complain }: LeoOptions) => {
   mkdirSync(home, { recursive: true, mode: 0o700 });
   const { files, makeReady, leave } = jobPlace(home, hasDocker);
-  const clones = createJobClones(home, files);
   const leo = openLeo(databaseIn(home));
+  const clones = createJobClones(home, files, locateWith(leo.integrations));
   let executors: Executors;
   try {
     executors = realExecutors({ clones, home, env: process.env, ...leo });

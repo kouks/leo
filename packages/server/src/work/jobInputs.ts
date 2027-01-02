@@ -1,8 +1,13 @@
+import path from 'node:path';
+
 import type { NewJob } from '@leo/core/api';
+import { must } from '@leo/core/assert';
 import type { FoundInput, ResolvedInput } from '@leo/core/integration';
 import type { Job } from '@leo/core/job';
 import type { Template, TemplateInput } from '@leo/core/template';
 
+import { REPOSITORY } from '../api/jobSummary';
+import type { Locate } from '../git/jobClones';
 import { Refusal } from '../http/request';
 import type { Registry } from '../integrations/registry';
 
@@ -17,6 +22,16 @@ const openType = (integrations: Integrations, id: string) => {
   if (type === undefined) throw new Refusal(404, `${integration.name} has no input "${id}"`);
   return { service: integration.name, type, call };
 };
+
+/** A full path is a repository on this computer, and anything else one of GitHub's. */
+export const locateWith =
+  (integrations: Integrations): Locate =>
+  async (repository) => {
+    if (path.isAbsolute(repository)) return repository;
+    const { service, type, call } = openType(integrations, REPOSITORY);
+    const gitSource = must(type.gitSource, `${service} gives Leo no clones`);
+    return call((context) => gitSource(repository, context));
+  };
 
 /** What a reference stands for. Throws a `Refusal` if it stands for nothing. */
 export const findInput = async (

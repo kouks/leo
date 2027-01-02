@@ -4,6 +4,7 @@ import path from 'node:path';
 
 import type { JobDiff } from '@leo/core/api';
 import type { ChangeCount } from '@leo/core/executor';
+import type { GitSource } from '@leo/core/integration';
 import type { Workspace } from '@leo/runner/workspace';
 
 import type { JobFiles } from './jobFiles';
@@ -13,7 +14,7 @@ export type JobSource = {
   readonly jobId: string;
   /** What the job is called. The branch is named after it. */
   readonly name: string;
-  /** The folder of the repository on this machine. */
+  /** The folder of a repository on this machine, or the name of one on a server: `acme/web`. */
   readonly repository: string;
   /** Without it, the branch the repository is on. */
   readonly baseBranch?: string;
@@ -56,9 +57,15 @@ const mirrorOf = (dataDir: string, repository: string): Mirror => {
   return openMirror(path.join(dataDir, 'mirrors', `${path.basename(repository)}-${id}.git`));
 };
 
+/** Where git finds a repository. */
+export type Locate = (repository: string) => Promise<string | GitSource>;
+
+type Places = { readonly files: JobFiles; readonly mirror: Mirror; readonly locate: Locate };
+
 /** Takes the job's branch from its repository, and makes the job's files. */
-const make = async (source: JobSource, files: JobFiles, mirror: Mirror): Promise<void> => {
-  const { jobId, repository, baseBranch, inputs = {} } = source;
+const make = async (source: JobSource, { files, mirror, locate }: Places): Promise<void> => {
+  const { jobId, baseBranch, inputs = {} } = source;
+  const repository = await locate(source.repository);
   const base = baseBranch === undefined ? 'HEAD' : `refs/heads/${baseBranch}`;
   const branch = branchOf(source);
   await mirror.fetch(repository, { [baseRefOf(source)]: base, [`refs/heads/${branch}`]: base });
@@ -66,10 +73,14 @@ const make = async (source: JobSource, files: JobFiles, mirror: Mirror): Promise
 };
 
 /** Every job gets its own clone: in a shared repository, one job's hooks would run for another. */
-export const createJobClones = (dataDir: string, files: JobFiles): JobClones => ({
+export const createJobClones = (
+  dataDir: string,
+  files: JobFiles,
+  locate: Locate = (folder) => Promise.resolve(folder),
+): JobClones => ({
   open: async (source) => {
     const mirror = mirrorOf(dataDir, source.repository);
-    if (!files.isMade(source.jobId)) await make(source, files, mirror);
+    if (!files.isMade(source.jobId)) await make(source, { files, mirror, locate });
     return {
       ...(await files.open(source.jobId)),
       base: await mirror.commitOf(baseRefOf(source)),
