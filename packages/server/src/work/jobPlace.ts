@@ -1,7 +1,8 @@
 import type { EventLog } from '@leo/core/eventLog';
 import { isOver, jobState } from '@leo/core/jobState';
 import { AGENT_IMAGE } from '@leo/runner/docker/image';
-import { checkDocker, dockerProblem, removeLeftContainers } from '@leo/runner/docker/readyDocker';
+import { closeNetwork, openNetwork } from '@leo/runner/docker/network';
+import { checkDocker, dockerProblem } from '@leo/runner/docker/checkDocker';
 
 import { hostFiles, type JobFiles } from '../git/jobFiles';
 import { volumeFiles } from '../git/volumeFiles';
@@ -18,6 +19,8 @@ export type JobPlace = {
    * a Leo that has the data folder to itself. What it throws is for the owner.
    */
   readonly makeReady: (log: EventLog) => Promise<void>;
+  /** Leaves nothing running, and the jobs as they are. */
+  readonly leave: () => Promise<void>;
 };
 
 /** Where the jobs run: in Docker, or on this computer with the owner's rights. */
@@ -38,7 +41,11 @@ export const jobPlace = (home: string, hasDocker: boolean): JobPlace => {
       }
       if (!hasDocker) return;
       await checkDocker(image);
-      await removeLeftContainers(home);
+      // It also removes what the last Leo left, which would work beside the agents of this one.
+      await openNetwork(home);
+    },
+    leave: async () => {
+      if (hasDocker) await closeNetwork(home);
     },
   };
 };

@@ -6,6 +6,7 @@ const CONTAINER = {
   image: 'leo-agent',
   labels: { 'leo.home': '/home/owner/.leo', 'leo.job': '7' },
   network: 'agents',
+  env: { HTTPS_PROXY: 'http://proxy' },
   volumes: { 'leo-7': '/work', 'leo-7-claude': '/claude' },
 };
 
@@ -20,7 +21,7 @@ it('gives a program its volumes and its limits, and nothing of this computer', (
     ...['--label', 'leo.home=/home/owner/.leo', '--label', 'leo.job=7'],
     ...['--mount', 'type=volume,source=leo-7,target=/work'],
     ...['--mount', 'type=volume,source=leo-7-claude,target=/claude'],
-    ...['--workdir', '/work'],
+    ...['--workdir', '/work', '--env', 'HTTPS_PROXY=http://proxy'],
     // Only the names: every user of this computer can read the arguments of a process.
     ...['--env', 'CLAUDE_CODE_OAUTH_TOKEN', '--env', 'CLAUDE_CONFIG_DIR'],
     ...['leo-agent', 'claude', '--verbose', '-p'],

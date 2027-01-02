@@ -8,6 +8,8 @@ export type Container = {
   readonly volumes: Readonly<Record<string, string>>;
   /** What Docker calls the network that it is on. */
   readonly network: string;
+  /** What is in its environment whatever it runs. Not for secrets: it is in the arguments. */
+  readonly env?: Readonly<Record<string, string>>;
   /** Whose it is, so that Leo finds it again. */
   readonly labels: Readonly<Record<string, string>>;
 };
@@ -20,9 +22,11 @@ export type Program = {
 };
 
 const LIMITS = ['--memory', '4g', '--pids-limit', '600'];
-const NO_RIGHTS = ['--cap-drop', 'ALL', '--security-opt', 'no-new-privileges'];
+export const NO_RIGHTS = ['--cap-drop', 'ALL', '--security-opt', 'no-new-privileges'];
 
 const pairs = (flag: string, values: readonly string[]) => values.flatMap((value) => [flag, value]);
+const assigned = (values: Readonly<Record<string, string>>) =>
+  Object.entries(values).map(([name, value]) => `${name}=${value}`);
 
 /**
  * What to tell the Docker client to start a program in a container of its own, which is gone once
@@ -31,7 +35,7 @@ const pairs = (flag: string, values: readonly string[]) => values.flatMap((value
  */
 export const runArgs = (
   name: string,
-  { image, volumes, network, labels }: Container,
+  { image, volumes, network, labels, env: own = {} }: Container,
   { command, args, cwd = '/', env }: Program,
 ): readonly string[] => [
   ...['run', '--interactive', '--rm', '--init', '--name', name],
@@ -40,15 +44,13 @@ export const runArgs = (
   ...NO_RIGHTS,
   ...LIMITS,
   ...['--network', network],
-  ...pairs(
-    '--label',
-    Object.entries(labels).map(([key, value]) => `${key}=${value}`),
-  ),
+  ...pairs('--label', assigned(labels)),
   ...pairs(
     '--mount',
     Object.entries(volumes).map(([name, to]) => `type=volume,source=${name},target=${to}`),
   ),
   ...['--workdir', cwd],
+  ...pairs('--env', assigned(own)),
   ...pairs(
     '--env',
     Object.keys(env).filter((key) => env[key] !== undefined),

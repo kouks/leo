@@ -182,6 +182,7 @@ Use the Agent SDK's `query()` with streaming input, one session per step.
 ```
 docker run -i --rm --init --name leo-<uuid> --pull never \
   --cap-drop ALL --security-opt no-new-privileges --memory 4g --pids-limit 600 \
+  --network leo-<data folder> --env HTTPS_PROXY=http://proxy:8888 … \
   --label leo.home=<data folder> --label leo.job=<id> \
   --mount type=volume,source=<job>,target=/work --mount type=volume,source=<job>-claude,target=/claude \
   --workdir /work/clone --env CLAUDE_CODE_OAUTH_TOKEN --env CLAUDE_CONFIG_DIR …  leo-agent  claude <args>
@@ -189,9 +190,12 @@ docker run -i --rm --init --name leo-<uuid> --pull never \
 
 - The environment goes on by name only, and the Docker client has the values: every user of the computer can read the arguments of a process. None of Leo's own variables go on, not even `PATH`.
 - Killing the Docker client leaves the container running. What Leo hands to the SDK has a `kill` that removes the container, and keeps trying for as long as the client may still be about to make it. Seen in a test: a client killed at that moment leaves a container behind.
-- Docker is how `leo serve` runs agents and scripts, and it does not start without Docker, or with an agent image that is missing or older than `docker/agent`. `--no-docker` runs them on the host, with the owner's rights.
+- Docker is how `leo serve` runs agents and scripts, and it does not start without Docker, or with an image that is missing or older than its folder in `docker/`. `--no-docker` runs them on the host, with the owner's rights.
 - At its start, Leo removes the containers that the last one left, before any job goes on: a Leo that was killed outright (`kill -9`, out of memory) leaves them to work in the clone beside the agent that goes on. They are known by the label with the data folder, so the containers of another Leo stay.
-- The network of an agent will reach only a proxy that allowlists Anthropic and package registries.
+- Agents and scripts are on a network of their Leo that has no way out, not even to the computer itself: `docker network create --internal` with the gateway mode `isolated`, which takes Docker 28. Names outside it are not known there either, because a lookup could carry a message out. Agents of the same Leo can reach each other on it.
+- The one thing on it with a second network is the proxy (`docker/proxy`, tinyproxy). It lets HTTPS through to the hosts in `docker/proxy/allowlist`, each with its reason, and refuses the rest: `api.anthropic.com` and `registry.npmjs.org` for now. Anything an agent can read it can also send to a host on that list, so the list stays short. The proxy sees the name of the host that a program asks for, and not what is said. `docker logs` on it shows what was let through and what was refused.
+- Containers find the proxy by `HTTPS_PROXY`. A program that does not read it, such as Node's own `fetch`, reaches nothing.
+- `leo serve` makes the network and the proxy when it starts, and removes both when it stops.
 - Never mount the Docker socket, `~/.ssh`, cloud credentials or any folder of the host into an agent.
 - Each command of a script step runs in a container of its own, started like an agent's. It has the volume with the clone, but not the one with the sessions, and no Claude token: its environment is `CI=1`. What a command leaves outside the clone is gone for the next one. When Docker cannot run a command, the job fails with Docker's own words: it is not a failed check, which would go back to Build.
 - Run the engine directly on the host at first. Putting it in Docker means giving it the Docker socket, which is control of the machine; use rootless Docker when that time comes.
@@ -295,7 +299,7 @@ Each one ends with something runnable.
 
 Checked by hand before writing this plan: the git worktree and hook behaviour, the arguments the SDK passes to `spawnClaudeCodeProcess`, and that an in-process SDK tool runs in the engine process (with a simulated agent). Since then, with Agent SDK 0.3.358: a real agent session on the subscription token, in a container too (`pnpm smoke:agent` runs one), and everything under "Running agents". Whole jobs ran too, on throwaway repositories with the built-in prompts: spec, build, checks and review up to a commit in the mirror, a failed lint that the build step fixed from its output, a review that sent the job back, and a Leo that was stopped in the middle of a step and carried on. The usage limit was played by a stand-in for the API on this computer, with the real Claude Code: a refused session went on at the reset and finished its step. The share used and the reset time also came from the real service.
 
-Not yet run: the proxy, and the Linear and Notion calls. The Agent SDK and Claude Code change often, so read the current docs before relying on any option named here:
+Not yet run: the Linear and Notion calls. The Agent SDK and Claude Code change often, so read the current docs before relying on any option named here:
 
 - https://code.claude.com/docs/en/agent-sdk/overview
 - https://code.claude.com/docs/en/agent-sdk/user-input

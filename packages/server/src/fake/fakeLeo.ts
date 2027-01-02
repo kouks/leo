@@ -57,5 +57,9 @@ export const openFakeLeo = async (paceMs = PACE_MS) => {
   const executors = fakeActors(({ signal }) => setTimeout(paceMs, undefined, { signal }));
   const diffOf = (job: Job, { from }: CommitRange) =>
     Promise.resolve(fakeDiff(filesIn(castOf(job).files, from === null)));
-  return { ...leo, executors, diffOf };
+  const leave = () => {
+    leo.db.close();
+    return Promise.resolve();
+  };
+  return { ...leo, executors, diffOf, leave };
 };

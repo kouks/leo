@@ -4,7 +4,7 @@ A personal tool that runs software development loops with Claude Code agents and
 
 `docs/PLAN.md` is the brief: the domain model, the engine, isolation, the screens and the milestones. Read the parts your task touches before starting. This file has the conventions every task needs. When a convention changes, update the nearest `CLAUDE.md` in the same commit.
 
-**State:** milestones 1 to 4 of the plan are done: `packages/core` runs a template with fake steps, `pnpm leo run` shows it, and `pnpm leo serve` serves the web UI with the Dashboard, Job and History screens. `--fake` fills it with made-up jobs. `pnpm leo start` starts a real job, whose agents and scripts run in Docker. Milestone 5 is under way: their network is open, so only on a throwaway repository until it is done. Gate and action steps are skipped with their first outcome. Agents and human steps ask the owner and wait, and the Job screen takes the answer, messages an agent, and pauses or stops a job. At the plan's usage limit jobs pause, and go on by themselves at the reset. The integrations are shells.
+**State:** milestones 1 to 4 of the plan are done: `packages/core` runs a template with fake steps, `pnpm leo run` shows it, and `pnpm leo serve` serves the web UI with the Dashboard, Job and History screens. `--fake` fills it with made-up jobs. `pnpm leo start` starts a real job, whose agents and scripts run in Docker and reach only the hosts in `docker/proxy/allowlist`. Milestone 5 is under way. Gate and action steps are skipped with their first outcome. Agents and human steps ask the owner and wait, and the Job screen takes the answer, messages an agent, and pauses or stops a job. At the plan's usage limit jobs pause, and go on by themselves at the reset. The integrations are shells.
 
 ## Where the rest is
 
@@ -57,9 +57,9 @@ pnpm format               # Prettier write  (format:check in CI)
 pnpm typecheck            # tsc -b across the workspace, tools last
 pnpm test                 # Vitest: every package, plus tools
 pnpm test:coverage        # core's tests again, with coverage; fails if packages/core drops below 90%
-pnpm docker:build         # the image that agents run in, `leo-agent`. Again after a change in `docker/`
+pnpm docker:build         # the images `leo-agent` and `leo-proxy`. Again after a change in `docker/`
 pnpm docker:fake          # the same with a stand-in for Claude, for the end-to-end tests
-pnpm test:docker          # the tests that need a Docker daemon and that image
+pnpm test:docker          # the tests that need a Docker daemon, those images and the internet
 pnpm test:e2e             # builds the images and the web, then Playwright and axe on a running Leo (`pnpm exec playwright install chromium` once)
 pnpm smoke:agent          # one real agent step in a temporary folder, on the owner's subscription: not in CI
 pnpm deps:audit           # known vulnerabilities in the dependencies (fails on high or critical)
@@ -99,7 +99,7 @@ packages/
   web/            React UI
 steps/            the built-in steps as YAML, one file per step, named after its id
 templates/        the built-in templates as YAML
-docker/           `agent/`, the image that agents run in
+docker/           `agent/`, the image that agents and scripts run in, and `proxy/`, their one way out
 tests/e2e/        end-to-end tests of the running app
 tools/            architecture test, ESLint config test, git checks
 eslint/           ESLint config modules, composed by eslint.config.ts

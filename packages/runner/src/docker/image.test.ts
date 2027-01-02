@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { expect, it } from 'vitest';
 
-import { imageVersion } from './image';
+import { IMAGE_FOLDERS, imageVersion } from './image';
 
 it('has another version once anything in its folder changes', () => {
   const folder = mkdtempSync(path.join(tmpdir(), 'leo-image-'));
@@ -21,5 +21,6 @@ it('has another version once anything in its folder changes', () => {
   } finally {
     rmSync(folder, { recursive: true });
   }
-  expect(imageVersion()).toMatch(/^[0-9a-f]{12}$/);
+  const versions = Object.values(IMAGE_FOLDERS).map(imageVersion);
+  expect(versions).toEqual([expect.stringMatching(/^[0-9a-f]{12}$/), expect.any(String)]);
 });

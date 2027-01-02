@@ -9,7 +9,7 @@ import { all, setup } from '@leo/core/engineFixture';
 import type { Template } from '@leo/core/template';
 import { createAgentExecutor } from '@leo/runner/agentExecutor';
 import { docker } from '@leo/runner/docker/docker';
-import { HOME_LABEL } from '@leo/runner/docker/readyDocker';
+import { HOME_LABEL } from '@leo/runner/docker/labels';
 
 import { commit, makeRepository } from './git/gitFixture';
 import { createJobClones } from './git/jobClones';
@@ -33,7 +33,7 @@ commit(repository, { 'add.js': 'export const add = (a, b) => a - b;\n' });
 const source = { jobId: '1', name: 'Fix add', repository, inputs: { 'SPEC.md': BUG } };
 
 const leo = setup();
-const { files, makeReady } = jobPlace(dataDir, true);
+const { files, makeReady, leave } = jobPlace(dataDir, true);
 await makeReady(leo.log);
 const clones = createJobClones(dataDir, files);
 const agent = createAgentExecutor({
@@ -48,6 +48,7 @@ await engine.idle();
 for (const { type, ...event } of leo.log.eventsOf('1').slice(1)) console.log(type, event);
 const last = await clones.collect(source, null);
 console.log(JSON.stringify(await clones.diff(source, { from: null, to: last.commit }), null, 2));
+await leave();
 const volumes = await docker(
   'volume',
   'ls',

@@ -28,12 +28,20 @@ export type LeoOptions = ServeArgs & {
 /** The owner's jobs. */
 const openOwnLeo = async ({ home, hasDocker }: LeoOptions) => {
   mkdirSync(home, { recursive: true, mode: 0o700 });
-  const { files, makeReady } = jobPlace(home, hasDocker);
+  const { files, makeReady, leave } = jobPlace(home, hasDocker);
   const clones = createJobClones(home, files);
   const executors = realExecutors({ clones, home, env: process.env });
   const leo = openLeo(path.join(home, 'leo.db'));
   // Keeps a second Leo out until this one is gone: both would run the same jobs.
   leo.db.exec('pragma locking_mode = exclusive; begin exclusive; commit');
+  const leaveAll = async () => {
+    try {
+      await leave();
+    } finally {
+      // Last: the next Leo starts once it has the database.
+      leo.db.close();
+    }
+  };
   try {
     await makeReady(leo.log);
   } catch (error) {
@@ -41,7 +49,7 @@ const openOwnLeo = async ({ home, hasDocker }: LeoOptions) => {
     throw error;
   }
   const diffOf = (job: Job, range: CommitRange) => clones.diff(sourceOf(job), range);
-  return { ...leo, executors, diffOf };
+  return { ...leo, executors, diffOf, leave: leaveAll };
 };
 
 /** Says why no job can start, or null. */
@@ -74,11 +82,11 @@ export const startLeo = async (options: LeoOptions): Promise<HttpServer> => {
         if (!isFake) forgetLink(home);
         await engine.close();
         await server.close();
-        leo.db.close();
+        await leo.leave();
       },
     };
   } catch (error) {
-    leo.db.close();
+    await leo.leave();
     throw error;
   }
 };
@@ -103,8 +111,11 @@ const stopped = (): Promise<unknown> =>
 export const serve = async (args: ServeArgs, { print, complain }: Output): Promise<number> => {
   const options = { ...args, home: leoHome(), complain };
   let leo: HttpServer;
+  let stop: Promise<unknown>;
   try {
     leo = await startLeo(options);
+    // Before the link is out: whoever waits for it may press Ctrl+C at once.
+    stop = stopped();
     print(`Open ${leo.link}`);
     if (!args.isFake && !hasToken(options.home)) print(NO_TOKEN);
   } catch (error) {
@@ -113,7 +124,7 @@ export const serve = async (args: ServeArgs, { print, complain }: Output): Promi
     complain(explanation);
     return 1;
   }
-  await stopped();
+  await stop;
   await leo.close();
   return 0;
 };

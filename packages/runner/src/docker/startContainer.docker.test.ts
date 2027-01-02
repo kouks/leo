@@ -4,9 +4,11 @@ import { text } from 'node:stream/consumers';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { checkDocker } from './checkDocker';
 import { docker } from './docker';
 import { AGENT_IMAGE } from './image';
-import { checkDocker, HOME_LABEL, removeLeftContainers } from './readyDocker';
+import { HOME_LABEL } from './labels';
+import { removeLeftContainers } from './leftContainers';
 import { startContainer } from './startContainer';
 
 /** Marks the containers of this run, as a Leo on a data folder of its own would. */

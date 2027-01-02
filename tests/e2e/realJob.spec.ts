@@ -4,7 +4,7 @@ import path from 'node:path';
 import { expect } from '@playwright/test';
 
 import { activityOf, cardOf, expectSpec, runOf } from './activity';
-import { containersOf, docker, volumesOf } from './docker';
+import { containersOf, docker, networksOf, volumesOf } from './docker';
 import { runLeo, serveLeo } from './leoProcess';
 import { expectAccessible, test } from './leoTest';
 import { hostEnv, leoEnv, poster, prepare, startJobWith, startLongJob, status } from './realJob';
@@ -174,11 +174,14 @@ test('a command is allowed once, and then for good', async ({ home, leo, ownersP
 });
 
 test('an agent that a killed Leo left is gone once the next one runs', async ({ home }) => {
-  docker('run', '--detach', '--label', `leo.home=${home}`, 'leo-agent', 'sleep', '300');
+  const labels = ['--label', `leo.home=${home}`, '--label', 'leo.job=1'];
+  docker('run', '--detach', ...labels, 'leo-agent', 'sleep', '300');
   expect(containersOf(home)).toHaveLength(1);
   const leo = await serveLeo(home, ['--port', '0']);
   expect(containersOf(home)).toEqual([]);
+  expect(networksOf(home)).toHaveLength(1);
   await leo.stop();
+  expect(networksOf(home)).toEqual([]);
 });
 
 test.describe('without Docker', () => {

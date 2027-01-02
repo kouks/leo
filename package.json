@@ -26,7 +26,7 @@
     "test:docker": "vitest run --config vitest.docker.config.ts",
     "test:coverage": "vitest run --project core --coverage",
     "test:e2e": "pnpm docker:build && pnpm docker:fake && pnpm --filter @leo/web build && playwright test",
-    "docker:build": "node tools/run.ts packages/runner/src/docker/buildImage.ts",
+    "docker:build": "node tools/run.ts packages/runner/src/docker/buildImages.ts",
     "docker:fake": "docker build --tag leo-agent-fake --file tests/e2e/fakeClaude.Dockerfile tests/e2e",
     "smoke:agent": "node tools/run.ts packages/server/src/smokeAgent.ts",
     "storybook": "pnpm --filter @leo/web storybook",
