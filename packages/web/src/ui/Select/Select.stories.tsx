@@ -50,6 +50,8 @@ export const Open: Story = {
   },
 };
 
+export const Inline: Story = { args: { isInline: true } };
+
 export const Invalid: Story = { args: { value: null, errorMessage: 'Choose a model' } };
 
 export const Disabled: Story = { args: { disabledReason: 'The job has started' } };

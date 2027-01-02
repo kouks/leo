@@ -15,6 +15,16 @@ export const button = style({
   selectors: { '&[data-disabled]': { cursor: 'not-allowed' } },
 });
 
+export const inline = style([
+  button,
+  {
+    alignSelf: 'auto',
+    flexDirection: 'row-reverse',
+    justifyContent: 'space-between',
+    minHeight: 40,
+  },
+]);
+
 export const track = style({
   position: 'relative',
   flex: 'none',

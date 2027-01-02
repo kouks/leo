@@ -6,6 +6,7 @@ export const ICON_PATHS = {
   integrations: 'M6 2v3M10 2v3M4 5h8v2.5a4 4 0 0 1-8 0zM8 11.5V14',
   history: 'M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM8 5v3.25l2 1.25',
   plus: 'M8 3v10M3 8h10',
+  display: 'M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6M10 3.5v3M6 9.5v3',
   back: 'M10 3.5L5.5 8l4.5 4.5',
   sentBack: 'M6.5 3.5L3 7l3.5 3.5M3 7h6a3.5 3.5 0 0 1 0 7H7.5',
   next: 'M6 3.5L10.5 8 6 12.5',

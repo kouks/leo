@@ -6,7 +6,18 @@ import { theme } from '@/theme/Theme.css';
 const { colour, duration, radius } = theme;
 
 export const root = style({ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 });
-export const label = style(text.label);
+/** In a line, in place of `root`: the name at the start, the control at the end. */
+export const inline = style({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 12,
+  minHeight: 40,
+});
+export const label = style({
+  ...text.label,
+  selectors: { [`${inline} > &`]: { ...text.body, color: colour.ink } },
+});
 export const note = style(text.meta);
 export const error = style({ fontSize: 13, color: colour.bad });
 

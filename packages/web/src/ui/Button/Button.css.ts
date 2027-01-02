@@ -6,7 +6,7 @@ import { theme } from '@/theme/Theme.css';
 const { colour, duration, ease, font, radius } = theme;
 
 const HOVERED = '&[data-hovered]:not([aria-disabled])';
-const PRESSED = '&[data-pressed]:not([aria-disabled])';
+const PRESSED = '&[data-pressed]:not([aria-disabled], [aria-expanded])';
 
 const base = style({
   display: 'inline-flex',
@@ -27,6 +27,8 @@ const base = style({
   selectors: {
     [HOVERED]: { borderColor: colour.ink3, background: colour.fill },
     [PRESSED]: { transform: 'scale(.97)' },
+    /** Its menu is open. */
+    '&[aria-expanded="true"]': { background: colour.fill },
     '&[aria-disabled]': { opacity: 0.45, cursor: 'not-allowed' },
   },
   '@media': { [REDUCED_MOTION]: { selectors: { [PRESSED]: { transform: 'none' } } } },

@@ -10,12 +10,20 @@ export type TextFieldProps = FieldProps & {
   readonly placeholder?: string;
   /** A password's characters are hidden: an integration's token. */
   readonly type?: 'text' | 'password';
+  readonly maxLength?: number;
+  /** Takes the focus when it appears. */
+  readonly autoFocus?: boolean;
 };
 
 export const TextField = (props: TextFieldProps) => {
-  const { value, onChange, placeholder = '', type = 'text' } = props;
+  const { value, onChange, placeholder = '', type = 'text', maxLength, autoFocus = false } = props;
   return (
-    <AriaTextField className={css.root} {...{ value, onChange, type }} {...fieldState(props)}>
+    <AriaTextField
+      className={css.root}
+      {...{ value, onChange, type, autoFocus }}
+      {...(maxLength !== undefined && { maxLength })}
+      {...fieldState(props)}
+    >
       <Field {...props}>
         <Input className={css.input} placeholder={placeholder} />
       </Field>
