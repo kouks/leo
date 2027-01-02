@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { networkInterfaces, tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -60,10 +60,8 @@ describe('leo serve', () => {
     await expect(fetch(`http://${outside.address}:${port}/`)).rejects.toThrow();
   });
 
-  it('carries on with the jobs that were running', async () => {
-    await (await start()).close();
-    started.length = 0;
-    const file = path.join(home, 'leo.db');
+  /** Puts a job in the log that was cut off before its first step. */
+  const leaveJob = (file: string) => {
     const before = openLeo(file);
     const step = before.steps.resolveStep({ id: 'spec', tag: 'latest' });
     before.log.append({
@@ -79,6 +77,13 @@ describe('leo serve', () => {
       },
     });
     before.db.close();
+  };
+
+  it('carries on with the jobs that were running', async () => {
+    await (await start()).close();
+    started.length = 0;
+    const file = path.join(home, 'leo.db');
+    leaveJob(file);
 
     await start();
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -118,6 +123,15 @@ describe('leo serve', () => {
     } finally {
       delete process.env['DOCKER_HOST'];
     }
+  });
+
+  it('does not go on in Docker with a job that began without it', async () => {
+    mkdirSync(path.join(home, 'jobs/1/work'), { recursive: true });
+    leaveJob(path.join(home, 'leo.db'));
+    expect(await complaintOf(0, true)).toEqual({
+      code: 1,
+      complaints: ['Job 1 was started without Docker. Finish or stop it with --no-docker first.'],
+    });
   });
 
   it('says when the port is taken, and lets go of the data folder', async () => {

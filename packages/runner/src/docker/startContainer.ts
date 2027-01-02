@@ -1,9 +1,8 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { type Container, type Program, runArgs } from './container';
-import { docker } from './docker';
+import { containerName, docker } from './docker';
 
 /** What the Docker client ends with when it could not start the container. A program may do so too. */
 const DOCKER_FAILED = 125;
@@ -22,7 +21,7 @@ export const startContainer = (
   container: Container,
   program: Program,
 ): ChildProcessWithoutNullStreams => {
-  const name = `leo-${randomUUID()}`;
+  const name = containerName();
   const client = spawn('docker', runArgs(name, container, program), {
     env: { ...process.env, ...program.env },
     // Ctrl+C is for Leo, which ends its containers itself.

@@ -14,7 +14,7 @@ A personal tool that runs software development loops with Claude Code agents and
 | `packages/web/CLAUDE.md` | Components, styling, accessibility and copy                      |
 | `packages/*/CLAUDE.md`   | A package's own conventions, added once it has some worth a file |
 
-What Leo keeps is outside the repository, in `~/.leo` or the folder `LEO_HOME` names: its database, a folder per job (`jobs/<id>/`, with its clone in `work`), Leo's own copies of the repositories (`mirrors/`), the Claude token (`claude-token`), the link of the Leo that runs (`link`), and later settings. One Leo uses it at a time.
+What Leo keeps is outside the repository, in `~/.leo` or the folder `LEO_HOME` names: its database, a folder per job that runs without Docker (`jobs/<id>/`, with its clone in `work`; in Docker a job has two volumes instead), Leo's own copies of the repositories (`mirrors/`), the Claude token (`claude-token`), the link of the Leo that runs (`link`), and later settings. One Leo uses it at a time.
 
 ## Rules
 

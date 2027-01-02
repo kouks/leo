@@ -36,7 +36,8 @@ const run = async (commands: readonly string[], changes: Changes = {}) => {
   const definition = { ...builtIn, ...rest, commands: named };
   const executor = createScriptExecutor({
     env: LEO_ENV,
-    workspaceOf: () => Promise.resolve({ dir, home: '/jobs/1/home', inputs: '', base: '' }),
+    workspaceOf: () =>
+      Promise.resolve({ dir, home: '/jobs/1/home', inputs: '', files: [], base: '' }),
   });
   const events: StepEvent[] = [];
   const context = { ...checks, signal, step: { ...checks.step, definition } };

@@ -31,11 +31,11 @@ describe('an agent step', () => {
   });
 
   it('gives the agent the step, the job and what the step before said', async () => {
-    const { options, session, inputs } = await runAgent(await reviewContext(), [DONE]);
+    const { options, session } = await runAgent(await reviewContext(), [DONE]);
     expect(options).toMatchObject({
       model: 'opus',
       cwd: WORKSPACE.dir,
-      additionalDirectories: [inputs],
+      additionalDirectories: [WORKSPACE.inputs],
       pathToClaudeCodeExecutable: '/opt/claude',
       systemPrompt: { append: expect.stringMatching(/^Review the job's change/) as string },
     });
@@ -43,7 +43,7 @@ describe('an agent step', () => {
       [
         'Do the step "Review", round 1.',
         "You are in the job's own clone of the repository, on its own branch. The branch started at commit abc123.",
-        `The inputs folder is ${inputs}. It has:\n- SPEC.md\n- ticket.md`,
+        `The inputs folder is ${WORKSPACE.inputs}. It has:\n- SPEC.md\n- ticket.md`,
         'The step before says:\nAll 12 tests pass',
       ].join('\n\n'),
     ]);

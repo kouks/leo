@@ -9,7 +9,7 @@ const OLD_IMAGE =
   'The image that agents run in is missing or out of date. Run `pnpm docker:build`.';
 
 /** An error whose message is for the owner. */
-const refusal = (message: string, cause?: unknown) =>
+export const dockerProblem = (message: string, cause?: unknown) =>
   Object.assign(new Error(message, { cause }), { code: 'ERR_DOCKER' });
 
 /** Throws if no agent could start. The message is for the owner, under the code `ERR_DOCKER`. */
@@ -17,11 +17,11 @@ export const checkDocker = async (image: string): Promise<void> => {
   try {
     await docker('version');
   } catch (error) {
-    throw refusal(NO_DOCKER, error);
+    throw dockerProblem(NO_DOCKER, error);
   }
   const format = `{{index .Config.Labels "${VERSION_LABEL}"}}`;
   const version = await docker('image', 'inspect', '--format', format, image).catch(() => null);
-  if (version !== imageVersion()) throw refusal(OLD_IMAGE);
+  if (version !== imageVersion()) throw dockerProblem(OLD_IMAGE);
 };
 
 /** The label with the data folder of the Leo that a container belongs to. */

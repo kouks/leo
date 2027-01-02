@@ -168,8 +168,11 @@ Use the Agent SDK's `query()` with streaming input, one session per step.
 ## Isolation
 
 - **One clone per job, in its own Docker volume.** Do not use git worktrees on a shared volume: a worktree needs the main repository's `.git`, and a hook written there from one worktree runs when the engine commits in the main repository. Tested with git 2.43.
+- A volume is no folder of the computer, so git reaches it as it reaches a server: `git fetch --upload-pack` and `git push --receive-pack` start git's other half in a small container on the volume, which has no network, no token and nothing but that volume, and is gone afterwards. Each takes a quarter of a second. A `git bundle` needs the same container and a file besides. A folder of the host, mounted into the container, needs none, but an agent can leave links in it that lead Leo's own programs to the owner's other files, and its files belong to whoever owns them on the host.
+- A job has two volumes: `leo-<data folder>-<id>` at `/work`, with the clone and the inputs folder in it, and `leo-<data folder>-<id>-claude` at `/claude`, with the sessions. The data folder is in the name, as a hash, and on a label, because several Leos may share one Docker and each counts its jobs from 1. The files belong to uid 1000, the image's user.
+- A job stays where it was started. Leo does not start in Docker while a job from without it is unfinished, or the other way around: the job would begin again from nothing.
 - The engine pulls results with `git fetch <clone> <branch>` into a mirror of its own, one per repository, after every step that can commit. The commit goes on the step's ended event, with how many files and lines the step changed, and the mirror keeps it as `refs/leo/commits/<job id>/<commit>`: an agent may rewrite its commits, and git deletes one without a name after some weeks. A test plants hooks, a file system monitor, an ssh command and a pack hook in a clone, and none of them run. Never run other git commands on a job's clone from the engine: lint lets one file of the server start processes, and every command in it runs on the mirror.
-- A clone is made with `--no-local`. A plain local clone copies every object of the mirror, those of other jobs included.
+- A clone has the objects of its own branch only. On the host that takes `--no-local`: a plain local clone copies every object of the mirror, those of other jobs included.
 - The spec on the Job screen is `SPEC.md` as the spec step left it, kept in the log. Leo reads a file that an agent wrote without following a link, and only up to a size.
 - What a job changed is read in the mirror, from the commit it started at to the last one fetched. Binary files and files over 100,000 characters of patch come without their lines, and the whole diff stops at a million characters and 1,000 files, and says so. Settings in the repository, such as `.gitattributes`, cannot hide a change. One run of a step has a diff too, between the commits before and after it. The web asks for it by the event that ended the run, never by a commit. The web loads a run's diff when the run is first opened, and the whole job's when the owner has to approve it, and again when the job has another commit.
 - Git in the engine reads none of the owner's git settings. Agents commit as "Leo", and a clone cannot push.
@@ -177,11 +180,11 @@ Use the Agent SDK's `query()` with streaming input, one session per step.
 - Agents launch through the SDK's `spawnClaudeCodeProcess` option, which hands over `command`, `args`, `cwd` and `env`. With `pathToClaudeCodeExecutable: 'claude'` the command is the image's own Claude Code, and Leo puts `docker run -i` before it. All traffic with the agent goes over stdin and stdout, so the container needs no ports.
 
 ```
-docker run -i --rm --init --name leo-<uuid> --pull never --user <uid>:<gid> \
+docker run -i --rm --init --name leo-<uuid> --pull never \
   --cap-drop ALL --security-opt no-new-privileges --memory 4g --pids-limit 600 \
   --label leo.home=<data folder> --label leo.job=<id> \
-  --mount type=bind,source=<job's work, home and inputs>,target=<the same path> \
-  --workdir <work> --env CLAUDE_CODE_OAUTH_TOKEN --env CLAUDE_CONFIG_DIR …  leo-agent  claude <args>
+  --mount type=volume,source=<job>,target=/work --mount type=volume,source=<job>-claude,target=/claude \
+  --workdir /work/clone --env CLAUDE_CODE_OAUTH_TOKEN --env CLAUDE_CONFIG_DIR …  leo-agent  claude <args>
 ```
 
 - The environment goes on by name only, and the Docker client has the values: every user of the computer can read the arguments of a process. None of Leo's own variables go on, not even `PATH`.
@@ -189,8 +192,8 @@ docker run -i --rm --init --name leo-<uuid> --pull never --user <uid>:<gid> \
 - Docker is how `leo serve` runs agents and scripts, and it does not start without Docker, or with an agent image that is missing or older than `docker/agent`. `--no-docker` runs them on the host, with the owner's rights.
 - At its start, Leo removes the containers that the last one left, before any job goes on: a Leo that was killed outright (`kill -9`, out of memory) leaves them to work in the clone beside the agent that goes on. They are known by the label with the data folder, so the containers of another Leo stay.
 - The network of an agent will reach only a proxy that allowlists Anthropic and package registries.
-- Never mount the Docker socket, `~/.ssh` or cloud credentials into an agent.
-- Each command of a script step runs in a container of its own, started like an agent's. It has the clone, but not the sessions of the job's agents, and no Claude token: its environment is `CI=1`. What a command leaves outside the clone is gone for the next one. When Docker cannot run a command, the job fails with Docker's own words: it is not a failed check, which would go back to Build.
+- Never mount the Docker socket, `~/.ssh`, cloud credentials or any folder of the host into an agent.
+- Each command of a script step runs in a container of its own, started like an agent's. It has the volume with the clone, but not the one with the sessions, and no Claude token: its environment is `CI=1`. What a command leaves outside the clone is gone for the next one. When Docker cannot run a command, the job fails with Docker's own words: it is not a failed check, which would go back to Build.
 - Run the engine directly on the host at first. Putting it in Docker means giving it the Docker socket, which is control of the machine; use rootless Docker when that time comes.
 - Starting point per agent: 1 GB RAM, 5 GB disk, 1 CPU, plus whatever the project's build needs.
 

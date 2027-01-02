@@ -25,7 +25,8 @@ it('leaves no process of a job behind that was stopped', async () => {
   const log = createEventLog(openDatabase(':memory:'), () => new Date());
   const script = createScriptExecutor({
     env: LEO_ENV,
-    workspaceOf: () => Promise.resolve({ dir: folder, home: folder, inputs: '', base: '' }),
+    workspaceOf: () =>
+      Promise.resolve({ dir: folder, home: folder, inputs: '', files: [], base: '' }),
   });
   const revision = { ...step, definition: { ...definition, commands } };
   const engine = createEngine({

@@ -11,8 +11,10 @@ export type Workspace = {
   readonly dir: string;
   /** The home folder of what runs in it. Claude keeps its sessions there. */
   readonly home: string;
-  /** What the job was given, and the files its steps leave for each other. */
+  /** The folder with what the job was given, and the files its steps leave for each other. */
   readonly inputs: string;
+  /** The names of the files in it. */
+  readonly files: readonly string[];
   /** The commit the job started from. */
   readonly base: string;
   /** What its steps run in. Without them they run on this computer, with the rights of its owner. */

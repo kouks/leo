@@ -15,15 +15,10 @@ const OWNERS_WORD =
 /** A message from the owner. Claude Code would take one that starts with `/` for a command. */
 export const ownersWords = (text: string): string => `The owner says:\n${text}`;
 
-export type AgentTaskOptions = Pick<Workspace, 'base' | 'inputs'> & {
-  /** The names of the files in `inputs`. */
-  readonly files: readonly string[];
-};
-
 /** The first message of a step's session. What the agent is there for is its system prompt. */
 export const agentTask = (
   { step, round, note, job }: StepContext,
-  { base, inputs, files }: AgentTaskOptions,
+  { base, inputs, files }: Pick<Workspace, 'base' | 'inputs' | 'files'>,
 ): string => {
   const said = (wasRead: boolean): readonly string[] =>
     job.messages.filter(({ isRead }) => isRead === wasRead).map(({ text }) => ownersWords(text));

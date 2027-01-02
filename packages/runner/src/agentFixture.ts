@@ -1,7 +1,3 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-
 import type { Options, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { must } from '@leo/core/assert';
 import type { StepContext, StepEvent } from '@leo/core/executor';
@@ -12,7 +8,13 @@ import { contextAt, LEO_ENV } from './stepFixture';
 
 /** What the agent executor's tests share. */
 
-export const WORKSPACE = { dir: '/jobs/1/work', home: '/jobs/1/home', base: 'abc123' };
+export const WORKSPACE = {
+  dir: '/jobs/1/work',
+  home: '/jobs/1/home',
+  inputs: '/jobs/1/inputs',
+  files: ['SPEC.md', 'ticket.md'],
+  base: 'abc123',
+};
 
 /** The step that the agent's tests run. */
 export const reviewContext = () => contextAt('review');
@@ -93,23 +95,17 @@ export const runAgent = async (
   onEvent: (event: StepEvent) => unknown = () => undefined,
 ) => {
   const { session, sdk } = stubOf(play);
-  const inputs = mkdtempSync(path.join(tmpdir(), 'leo-inputs-'));
-  for (const file of ['ticket.md', 'SPEC.md']) writeFileSync(path.join(inputs, file), '');
   const executor = createAgentExecutor({
     env: LEO_ENV,
     readToken: () => 'claude-token',
-    workspaceOf: () => Promise.resolve({ ...WORKSPACE, inputs }),
+    workspaceOf: () => Promise.resolve(WORKSPACE),
     claudePath: '/opt/claude',
     query: (given) => sdk.query(given),
   });
   const events: { readonly event: StepEvent; readonly sessionIsOver: boolean }[] = [];
-  try {
-    for await (const event of executor.run(context)) {
-      events.push({ event, sessionIsOver: session.isOver });
-      onEvent(event);
-    }
-  } finally {
-    rmSync(inputs, { recursive: true });
+  for await (const event of executor.run(context)) {
+    events.push({ event, sessionIsOver: session.isOver });
+    onEvent(event);
   }
-  return { events, session, inputs, options: must(session.options, 'No session was started') };
+  return { events, session, options: must(session.options, 'No session was started') };
 };

@@ -11,7 +11,12 @@ import { startContainer } from './startContainer';
 
 /** Marks the containers of this run, as a Leo on a data folder of its own would. */
 const HOME = `/nowhere/${randomUUID()}`;
-const CONTAINER = { image: AGENT_IMAGE, labels: { [HOME_LABEL]: HOME }, mounts: {} };
+const CONTAINER = {
+  image: AGENT_IMAGE,
+  labels: { [HOME_LABEL]: HOME },
+  network: 'none',
+  volumes: {},
+};
 const shell = (script: string, env = {}) => ({ command: 'sh', args: ['-c', script], env });
 const runningOf = (home: string) =>
   docker('ps', '--all', '--quiet', '--filter', `label=${HOME_LABEL}=${home}`);
