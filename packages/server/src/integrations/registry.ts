@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 
 import type { Problem } from '@leo/core/problem';
-import type { Integration, IntegrationContext } from '@leo/core/integration';
+import type { InputType, Integration, IntegrationContext } from '@leo/core/integration';
 import type { IntegrationChange, IntegrationSummary } from '@leo/core/integrationApi';
 import type { IntegrationSetting, IntegrationSettings } from '@leo/core/integrationSettings';
 import type { KnownInputTypes } from '@leo/core/validateTemplate';
@@ -20,12 +20,15 @@ export type OpenIntegration = {
   ) => Promise<T>;
 };
 
+/** Each type of input, by its id. */
+type InputTypes = Readonly<Record<string, KnownInputTypes[string] & Omit<InputType, 'id'>>>;
+
 /** The integrations that Leo comes with, and what the owner set for each. */
 export type Registry = {
   /** For the web: it has no secrets in it. */
   readonly list: () => readonly IntegrationSummary[];
-  /** For the validation of templates. */
-  readonly inputTypes: () => KnownInputTypes;
+  /** For the validation of templates, and for the form of a new job. */
+  readonly inputTypes: () => InputTypes;
   /** Throws a `Refusal` if there is none by that id, or if it is off. */
   readonly open: (id: string) => OpenIntegration;
   /** Returns what is wrong with the change, or null once it is kept. */
@@ -59,12 +62,12 @@ const summaryOf = (integration: Integration, setting: IntegrationSetting): Integ
 
 type Known = { readonly integration: Integration; readonly setting: IntegrationSetting };
 
-const inputTypesOf = (all: readonly Known[]): KnownInputTypes =>
+const inputTypesOf = (all: readonly Known[]): InputTypes =>
   Object.fromEntries(
     all.flatMap(({ integration, setting }) =>
-      integration.inputs.map(({ id }) => [
+      integration.inputs.map(({ id, ...type }) => [
         id,
-        { integration: integration.name, isOn: isOn(integration, setting) },
+        { ...type, integration: integration.name, isOn: isOn(integration, setting) },
       ]),
     ),
   );

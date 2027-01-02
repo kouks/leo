@@ -35,7 +35,11 @@ export const LongAndOld: Story = {
     template: { title: 'Implement a feature with two reviews', href: '#templates/two-reviews' },
     inputs: [
       ticketOf('LIN-455', 'Let people choose a light, dark or system theme'),
-      { type: 'notion.page', ref: 'Design tokens', title: 'Design tokens' },
+      {
+        type: 'notion.page',
+        ref: '1c9f2e70-5b1a-80d3-9a4e-d2f6b8a07c11',
+        title: 'Design tokens',
+      },
     ],
   },
 };

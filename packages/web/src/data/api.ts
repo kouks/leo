@@ -49,11 +49,11 @@ export type Attempt<T> =
   | { readonly value: T; readonly problem: null }
   | { readonly value: null; readonly problem: Problem };
 
-/** Tells Leo to do something that it may refuse. */
+/** Asks Leo for something, or tells it to do something, that it may refuse. */
 export const attempt = async <T>(
-  method: 'POST' | 'PATCH',
+  method: 'GET' | 'POST' | 'PATCH',
   path: string,
-  body: unknown,
+  body?: unknown,
 ): Promise<Attempt<T>> => {
   try {
     const response = await fetch(path, sent(method, body));

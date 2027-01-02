@@ -26,6 +26,10 @@ type Fixtures = {
 
 const DROPPED = 'net::ERR_NETWORK_CHANGED';
 const REFUSED = /^Failed to load resource: .* status of (?:400|409) /;
+/** What the owner types may stand for nothing. */
+const FINDS = '/api/inputs/resolve?';
+
+const LOST_FOR_GOOD = /\/assets\/|\/api\/inputs\/|\/api\/jobs$/;
 
 /** Loads a page again if Chromium dropped it. */
 const loadAgain = (page: Page): Page['goto'] => {
@@ -60,9 +64,9 @@ export const test = base.extend<Options & Fixtures>({
   },
   page: async ({ page }, provide) => {
     // Chromium drops its requests when a test beside this one adds a Docker network or takes one
-    // away. The app asks Leo again for its data, but a lost page or stylesheet stays lost.
-    // Playwright's own requests are not dropped.
-    await page.route('**/assets/**', async (route) => {
+    // away. The app asks Leo again for its data, but a lost page or stylesheet stays lost, and so
+    // does what the owner looks up or starts. Playwright's own requests are not dropped.
+    await page.route(LOST_FOR_GOOD, async (route) => {
       // None once the test has stopped its Leo.
       const response = await route.fetch().catch(() => null);
       await (response === null ? route.abort() : route.fulfill({ response }));
@@ -76,7 +80,8 @@ export const test = base.extend<Options & Fixtures>({
     const problems: string[] = [];
     page.on('console', (message) => {
       // See `page`: the app asks again. And when Leo refuses something, the app says so itself.
-      if (message.text().includes(DROPPED) || REFUSED.test(message.text())) return;
+      const isSaid = REFUSED.test(message.text()) || message.location().url.includes(FINDS);
+      if (message.text().includes(DROPPED) || isSaid) return;
       if (['error', 'warning'].includes(message.type())) problems.push(message.text());
     });
     page.on('pageerror', (error) => problems.push(error.message));

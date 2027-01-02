@@ -16,6 +16,7 @@ const KNOWN: Known = {
   templates: [
     TEMPLATE,
     {
+      ...TEMPLATE,
       ...PLAN,
       steps: [
         { key: 'draft', name: 'Draft', type: 'agent' },

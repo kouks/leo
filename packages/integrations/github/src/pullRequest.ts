@@ -49,6 +49,7 @@ const snapshot: InputType['snapshot'] = async ({ ref }, context) => {
 export const pullRequest: InputType = {
   id: 'pull-request',
   name: 'Pull request',
+  isTyped: true,
   resolve: async (ref, context) => {
     if (/^#?\d+$/.test(ref.trim())) {
       throw new Error(

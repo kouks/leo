@@ -32,7 +32,7 @@ const base = style({
     [PRESSED]: { transform: 'scale(.97)' },
     /** Its menu is open. */
     '&[aria-expanded="true"]': { background: colour.fill },
-    '&[aria-disabled]': { opacity: 0.45, cursor: 'not-allowed' },
+    '&[aria-disabled], &[data-disabled]': { opacity: 0.45, cursor: 'not-allowed' },
   },
   '@media': { [REDUCED_MOTION]: { selectors: { [PRESSED]: { transform: 'none' } } } },
 });

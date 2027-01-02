@@ -14,10 +14,8 @@ import { forgetLink, saveLink } from './serverFile';
 import { hasToken, NO_TOKEN } from './work/claudeToken';
 
 /** Says why no job can start, or null. */
-const obstacle = ({ isFake, home }: LeoOptions): string | null => {
-  if (isFake) return 'This Leo has only made-up jobs. Start it without --fake.';
-  return hasToken(home) ? null : NO_TOKEN;
-};
+const obstacle = ({ isFake, home }: LeoOptions): string | null =>
+  isFake || hasToken(home) ? null : NO_TOKEN;
 
 /** Opens the database, starts the server and carries on with the unfinished jobs. */
 export const startLeo = async (options: LeoOptions): Promise<HttpServer> => {

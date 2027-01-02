@@ -16,11 +16,10 @@ const TICKETS: readonly FoundInput[] = CAST.map(({ source, name }) => ({
   url: `https://linear.app/acme/issue/${source}`,
 }));
 
-const PAGES: readonly FoundInput[] = ['Export guidelines', 'Data model'].map((title, index) => ({
-  ref: `page-${index + 1}`,
-  title,
-  url: `https://www.notion.so/page-${index + 1}`,
-}));
+const PAGES: readonly FoundInput[] = ['Export guidelines', 'Data model'].map((title, index) => {
+  const id = `1c9f2e70-5b1a-80d3-9a4e-d2f6b8a07c1${index + 1}`;
+  return { ref: id, title, url: `https://www.notion.so/${id.replaceAll('-', '')}` };
+});
 
 const REPOSITORIES: readonly FoundInput[] = ['acme/web', 'acme/api'].map((name) => ({
   ref: name,
@@ -91,7 +90,7 @@ export const FAKE_INTEGRATIONS: readonly Integration[] = [
       apiKey: secret('API key'),
       team: text('Default team').exactOptional(),
     }),
-    inputs: [textOf('ticket', 'Ticket', TICKETS)],
+    inputs: [{ ...textOf('ticket', 'Ticket', TICKETS), isTyped: true }],
     tools: [searchIn('Searches the tickets.', TICKETS)],
     actions: [comment],
     check: ({ config: { apiKey } }) =>

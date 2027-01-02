@@ -36,6 +36,25 @@ it('lists each template with its steps in order', async () => {
   ]);
 });
 
+it('says what the jobs of a template are given', async () => {
+  const [template] = await api.get<readonly TemplateSummary[]>('/api/templates');
+  expect(template?.maxRounds).toBe(3);
+  expect(template?.inputs).toEqual([
+    {
+      ...{ name: 'ticket', type: 'linear.ticket', label: 'Linear ticket' },
+      ...{ isRequired: true, isMany: false, isTyped: true },
+    },
+    {
+      ...{ name: 'docs', type: 'notion.page', label: 'Notion pages' },
+      ...{ isRequired: false, isMany: true, isTyped: false },
+    },
+    {
+      ...{ name: 'repo', type: 'github.repository', label: 'GitHub repository' },
+      ...{ isRequired: true, isMany: false, isTyped: false },
+    },
+  ]);
+});
+
 describe('the list of jobs', () => {
   it('says where a job is, what it is about and what it needs', async () => {
     await api.run(FAKE_SCENARIOS.sensitive);

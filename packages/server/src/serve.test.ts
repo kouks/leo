@@ -16,8 +16,8 @@ const ARGS = { isFake: false, hasDocker: false, keepFailedHours: 24 };
 let folder = '';
 let home = '';
 const started: HttpServer[] = [];
-const start = async (port = 0) => {
-  const leo = await startLeo({ home, port, ...ARGS, complain: () => undefined });
+const start = async (port = 0, isFake = false) => {
+  const leo = await startLeo({ home, port, ...ARGS, isFake, complain: () => undefined });
   started.push(leo);
   return leo;
 };
@@ -69,6 +69,25 @@ describe('leo serve', () => {
     expect((await fetch(`http://127.0.0.1:${port}/`)).status).toBe(401);
     if (outside === undefined) return;
     await expect(fetch(`http://${outside.address}:${port}/`)).rejects.toThrow();
+  });
+
+  it('starts more made-up jobs, without a token for Claude', async () => {
+    const { link } = await start(0, true);
+    const { origin } = new URL(link);
+    const { headers } = await fetch(link, { redirect: 'manual' });
+    const response = await fetch(`${origin}/api/jobs`, {
+      method: 'POST',
+      headers: {
+        origin,
+        'content-type': 'application/json',
+        cookie: headers.get('set-cookie')?.split(';')[0] ?? '',
+      },
+      body: JSON.stringify({
+        template: 'implement-feature',
+        inputs: { ticket: ['LIN-490'], repo: ['acme/api'] },
+      }),
+    });
+    expect([response.status, await response.json()]).toEqual([201, { id: '12' }]);
   });
 
   /** Puts a job in the log that was cut off before its first step. */
