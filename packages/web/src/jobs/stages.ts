@@ -8,7 +8,7 @@ export type Stage = { readonly key: string; readonly name: string };
 export type StageJob = Pick<JobSummary, 'id' | 'status' | 'currentStep' | 'source'> & {
   readonly number: number;
   readonly name: string;
-  /** The status in a word: "Working", "Question". */
+  /** The status in a word: "Working", "Question". A job that is over shows it. */
   readonly statusLabel: string;
   /** How long ago it last changed: "2 min". */
   readonly updated: string;
@@ -26,6 +26,10 @@ const CURRENT: Readonly<Record<JobStatus, StageState>> = {
   failed: 'held',
   done: 'done',
 };
+
+/** Whether a job has come to its end, a good one or not. */
+export const isOver = ({ status }: Pick<Job, 'status'>): boolean =>
+  status === 'done' || status === 'failed' || status === 'stopped';
 
 /** Where a job is in its template: one state per step, in order. */
 export const stageStates = (

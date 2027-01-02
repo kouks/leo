@@ -42,10 +42,17 @@ export const link = style({
 export const number = style({
   display: 'inline-block',
   width: 30,
+  textIndent: 0,
   fontWeight: 400,
   fontSize: 13,
   color: colour.ink3,
 });
+
+/** The row of a job that is over steps back: its words and the steps it passed are grey. */
+export const over = style([row, { color: colour.ink3 }]);
+
+/** How the job ended, before the time. */
+export const ending = style({ marginRight: 4 });
 
 /** A step's cell: a dot, with half a line on either side of it. */
 const track = style([
@@ -71,13 +78,30 @@ const track = style([
   },
 ]);
 
-const reached = style([track, { selectors: { '&::before': { background: colour.ink } } }]);
+const reached = style([
+  track,
+  {
+    selectors: {
+      '&::before': { background: colour.ink },
+      [`${over} > &::before`]: { background: colour.line2 },
+    },
+  },
+]);
 
 export const tracks = styleVariants({
-  done: [reached, { selectors: { '&::after': { background: colour.ink } } }],
+  done: [
+    reached,
+    {
+      selectors: {
+        '&::after': { background: colour.ink },
+        [`${over} > &::after`]: { background: colour.line2 },
+      },
+    },
+  ],
   now: [reached],
   wait: [reached],
   held: [reached],
+  failed: [reached],
   ahead: [track],
 });
 
@@ -95,7 +119,14 @@ const dot = style({
 });
 
 export const dots = styleVariants({
-  done: [dot, { background: colour.ink, transform: 'scale(.78)' }],
+  done: [
+    dot,
+    {
+      background: colour.ink,
+      transform: 'scale(.78)',
+      selectors: { [`${over} > * > &`]: { background: colour.line2 } },
+    },
+  ],
   now: [dot, pulsing, { background: colour.go, transform: 'scale(1.3)' }],
   wait: [
     dot,
@@ -106,5 +137,13 @@ export const dots = styleVariants({
     },
   ],
   held: [dot, { boxShadow: `inset 0 0 0 2px ${colour.ink}`, transform: 'scale(1.3)' }],
+  failed: [
+    dot,
+    {
+      background: colour.badSoft,
+      boxShadow: `inset 0 0 0 2px ${colour.bad}`,
+      transform: 'scale(1.3)',
+    },
+  ],
   ahead: [dot, { boxShadow: `inset 0 0 0 1.5px ${colour.line2}` }],
 });
