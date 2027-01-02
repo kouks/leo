@@ -22,6 +22,8 @@ export type JobTemplate = Omit<Template, 'steps'> & {
 /** Something the owner said to an agent of their own accord. */
 export type OwnerMessage = { readonly text: string; readonly isRead: boolean };
 
+export type StepResult = { readonly outcome: string; readonly note: string | null };
+
 /** A template plus inputs, and how far it has come. */
 export type Job = {
   readonly id: string;
@@ -51,6 +53,8 @@ export type Job = {
   readonly outcome: string | null;
   /** What the last step to end had to say to the next one. */
   readonly note: string | null;
+  /** What each step ended with the last time, by key. */
+  readonly results: Readonly<Record<string, StepResult>>;
   /** What the last step to end found, if it ran commands. */
   readonly checks: readonly CheckResult[];
   /** The last commit on its branch, as the engine fetched it. */

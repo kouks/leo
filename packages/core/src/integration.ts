@@ -50,13 +50,23 @@ export type AgentTool = {
   ) => Promise<string>;
 };
 
+export type ActionContext = IntegrationContext & {
+  /**
+   * A UUID of this write. It is the same when Leo asks for the same write again after a restart, so
+   * an action can tell what it already did.
+   */
+  readonly key: string;
+  /** Tells the owner how it is going, in a line. */
+  readonly say: (text: string) => Promise<void>;
+};
+
 /** A write to the outside service. Only the engine calls it. */
 export type Action = Omit<AgentTool, 'run'> & {
   readonly outcomes: readonly string[];
   /** Resolves to one of `outcomes`. */
   readonly run: (
     parameters: Readonly<Record<string, unknown>>,
-    context: IntegrationContext,
+    context: ActionContext,
   ) => Promise<string>;
 };
 

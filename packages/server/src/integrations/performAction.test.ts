@@ -1,6 +1,12 @@
 import type { StepReport } from '@leo/core/executor';
+import { jobState } from '@leo/core/jobState';
+import { enter, started as begun } from '@leo/core/jobStateFixture';
 import { secret } from '@leo/integrations-sdk/configFields';
-import { defineAction, defineIntegration } from '@leo/integrations-sdk/defineIntegration';
+import {
+  type ActionContext,
+  defineAction,
+  defineIntegration,
+} from '@leo/integrations-sdk/defineIntegration';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
@@ -8,9 +14,10 @@ import { openLeo } from '../leo';
 import { performAction } from './performAction';
 
 const order: unknown[] = [];
-const run = vi.fn(() => {
+const run = vi.fn(async (_parameters: unknown, { say }: ActionContext) => {
   order.push('written');
-  return Promise.resolve('ok' as const);
+  await say('Half way');
+  return 'ok' as const;
 });
 const report = vi.fn((said: StepReport) => {
   order.push(said);
@@ -38,11 +45,14 @@ const wiki = defineIntegration({
 const PARAMETERS = { page: 'P-1', body: 'Done' };
 const { signal } = new AbortController();
 
+/** The second round of a job's first step. */
+const context = { job: jobState([begun(), enter('build')]), round: 2 };
+
 const perform = async (changes: object = {}, isEnabled = true) => {
   const { integrations } = openLeo(':memory:', { integrations: [wiki] });
   await integrations.change('wiki', { isEnabled, config: { token: 'tok_1' } });
   const wanted = { integration: 'wiki', action: 'comment', parameters: PARAMETERS };
-  return performAction(integrations, { ...wanted, signal, report, ...changes });
+  return performAction(integrations, { ...wanted, context, signal, report, ...changes });
 };
 
 beforeEach(() => {
@@ -53,8 +63,20 @@ beforeEach(() => {
 it('tells the owner what it writes before it does, and returns the outcome', async () => {
   expect(await perform()).toBe('ok');
   const said = { type: 'writing', service: 'Wiki', action: 'Comment', parameters: PARAMETERS };
-  expect(order).toEqual([said, 'written']);
-  expect(run).toHaveBeenCalledWith(PARAMETERS, { config: { token: 'tok_1' }, signal });
+  expect(order).toEqual([said, 'written', { type: 'output', text: 'Half way' }]);
+  const given = { config: { token: 'tok_1' }, signal };
+  expect(run).toHaveBeenCalledWith(PARAMETERS, expect.objectContaining(given));
+});
+
+it('has a key for each write, which is the same once it is asked for again', async () => {
+  await perform();
+  await perform();
+  await perform({ parameters: { ...PARAMETERS, body: 'Not done' } });
+  await perform({ context: { ...context, round: 3 } });
+  const [first, again, ...others] = run.mock.calls.map(([, { key }]) => key);
+  expect(first).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
+  expect(again).toBe(first);
+  expect(new Set([first, ...others]).size).toBe(3);
 });
 
 it('writes nothing that the owner can’t see', async () => {
