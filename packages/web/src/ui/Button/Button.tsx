@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 
 import type { ButtonLook } from '../buttonLook';
@@ -6,6 +7,7 @@ import { Tooltip } from '../Tooltip/Tooltip';
 import { useButton } from './Button.hooks';
 
 export type ButtonProps = ButtonLook & {
+  readonly ref?: Ref<HTMLButtonElement> | undefined;
   readonly type?: 'button' | 'submit';
   readonly onPress?: () => void;
   /** Takes the focus when it appears, in place of what the owner pressed. */
@@ -19,7 +21,7 @@ export const Button = (props: ButtonProps) => {
   // The tooltip is always around it: a button that turned into another one would lose the focus.
   return (
     <Tooltip content={props.disabledReason}>
-      <AriaButton {...button}>
+      <AriaButton ref={props.ref} {...button}>
         {props.icon !== undefined && <Icon name={props.icon} />}
         {props.children}
       </AriaButton>
