@@ -130,3 +130,14 @@ it('has no run for what happens between two steps', async () => {
     [null, 'Failed: Build ran out of time'],
   ]);
 });
+
+it('shows what Leo writes to an outside service, and where', () => {
+  const parameters = { ticket: 'LIN-482', body: 'All done.\nSee the pull request.', labels: [] };
+  const writing = { type: 'writing', service: 'Linear', action: 'Comment', parameters } as const;
+  const event = { jobId: '1', type: 'step_event', step: 'build', event: writing } as const;
+  const before = jobState([begun(), enter('build')]);
+  expect(eventActivity(before, { ...event, seq: 3, at: '' })).toMatchObject({
+    text: 'Linear: Comment',
+    code: 'LIN-482, All done.',
+  });
+});

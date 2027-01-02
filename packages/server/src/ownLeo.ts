@@ -2,6 +2,7 @@ import { chmodSync, closeSync, mkdirSync, openSync } from 'node:fs';
 import path from 'node:path';
 
 import type { Engine } from '@leo/core/engine';
+import type { Executors } from '@leo/core/executor';
 import type { Job } from '@leo/core/job';
 
 import { type CommitRange, createJobClones } from './git/jobClones';
@@ -32,9 +33,10 @@ export const openOwnLeo = async ({ home, hasDocker, keepFailedHours, complain }:
   mkdirSync(home, { recursive: true, mode: 0o700 });
   const { files, makeReady, leave } = jobPlace(home, hasDocker);
   const clones = createJobClones(home, files);
-  const executors = realExecutors({ clones, home, env: process.env });
   const leo = openLeo(databaseIn(home));
+  let executors: Executors;
   try {
+    executors = realExecutors({ clones, home, env: process.env, ...leo });
     // Keeps a second Leo out until this one is gone: both would run the same jobs.
     leo.db.exec('pragma locking_mode = exclusive; begin exclusive; commit');
     await makeReady(leo.log);

@@ -35,7 +35,7 @@ export type Registry = {
 };
 
 /** How long an outside service may take to answer. */
-const CALL_MS = 10_000;
+export const CALL_MS = 10_000;
 
 const namesOf = (all: readonly { readonly name: string }[]) => all.map(({ name }) => name);
 

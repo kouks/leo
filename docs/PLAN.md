@@ -41,8 +41,8 @@ interface Integration {
 ```
 
 - An `InputType` knows how to resolve a reference (for example `LIN-482`), search for what fits a few words, and snapshot what it found to a Markdown file. Something with nothing to read, such as a repository, has no snapshot.
-- An `AgentTool` is exposed to agents as an in-process SDK tool (`createSdkMcpServer`), so it executes in the engine and the agent only sees the result.
-- An `Action` is callable only from `action` steps.
+- An `AgentTool` is exposed to agents as an in-process SDK tool (`createSdkMcpServer`), so it executes in the engine and the agent only sees the result. It reaches it as `mcp__linear__search`. Claude Code puts a result of more than 50,000 characters in a file that the agent may not read, so Leo cuts it there.
+- An `Action` is called by `action` steps, and by Leo for an agent whose step has `read-write` access: it gets each action as a tool that asks for the write. There is one function for both. It puts the write in the job's log before it makes it, so there is none that the owner can't see.
 - Schemas are Zod's, and Leo makes JSON Schema of them where something else has to read them.
 - What the owner set for each integration is in the database, whose file only the owner can read. The config is handed to each call. The web learns which secrets are stored, and never what they are. An integration can only be switched on once its config fits its schema.
 

@@ -25,6 +25,9 @@ const needless = (tool: string, input: unknown, dir: string): string | null => {
 /** What Claude reads when Leo ends its turn to ask. */
 const STOPS = 'Leo asks the owner. The session stops here, and goes on once they have answered.';
 
+const allow = (input: Record<string, unknown>) =>
+  Promise.resolve({ behavior: 'allow' as const, updatedInput: input });
+
 const refuse = (message: string, interrupt: boolean) =>
   Promise.resolve({ behavior: 'deny' as const, message, interrupt });
 
@@ -36,13 +39,15 @@ export const createAsking = ({ answer }: Pick<Job, 'answer'>, { dir }: Pick<Work
   let grant = answer;
   let asked: Ask | null = null;
   const canUseTool: CanUseTool = (tool, input) => {
+    // The only servers in a session are those that its step gives it.
+    if (tool.startsWith('mcp__')) return allow(input);
     const reason = needless(tool, input, dir);
     if (reason !== null) return refuse(reason, false);
     const ask = tool === ASK_TOOL ? questionOf(input) : permissionOf(tool, input);
     if (ask === null) return refuse('Ask one question at a time.', false);
     if (grant !== null && isAllowed(ask, grant)) {
       grant = null;
-      return Promise.resolve({ behavior: 'allow', updatedInput: input });
+      return allow(input);
     }
     asked ??= ask;
     return refuse(STOPS, true);
