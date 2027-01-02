@@ -73,10 +73,12 @@ it('has a key for each write, which is the same once it is asked for again', asy
   await perform();
   await perform({ parameters: { ...PARAMETERS, body: 'Not done' } });
   await perform({ context: { ...context, round: 3 } });
+  // Of a Leo with another data folder, which counts from 1 as well.
+  await perform({ context: { ...context, job: { ...context.job, commit: 'f00' } } });
   const [first, again, ...others] = run.mock.calls.map(([, { key }]) => key);
   expect(first).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
   expect(again).toBe(first);
-  expect(new Set([first, ...others]).size).toBe(3);
+  expect(new Set([first, ...others]).size).toBe(4);
 });
 
 it('writes nothing that the owner can’t see', async () => {
