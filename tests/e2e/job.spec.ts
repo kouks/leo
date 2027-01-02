@@ -95,6 +95,44 @@ test('a job that was sent back says so at a glance', async ({ leo, ownersPage: p
   await expect(review.header).toHaveAttribute('aria-expanded', 'true');
 });
 
+/** Its ground, once that has faded in or out. */
+const backgroundOf = (part: Locator) =>
+  part.evaluate(async (element) => {
+    await Promise.allSettled(element.getAnimations().map(({ finished }) => finished));
+    return getComputedStyle(element).backgroundColor;
+  });
+
+test('the card of a step leads to its runs', async ({ leo, ownersPage: page }, { project }) => {
+  // Too low for the whole list, so that the oldest run is off the screen.
+  await page.setViewportSize({ width: project.use.viewport?.width ?? 1280, height: 480 });
+  await page.goto(new URL('/jobs/8', leo.link).href);
+  const spec = runOf(page, 'Spec Done');
+  const build = cardOf(page, 'Build').getByRole('button');
+  const builds = ['round 1 Done', 'round 2 Done'].map((how) => runOf(page, `Build ${how}`).header);
+  const plain = await backgroundOf(spec.header);
+  const expectLit = async () => {
+    for (const header of builds) await expect.poll(() => backgroundOf(header)).not.toBe(plain);
+    expect(await backgroundOf(spec.header)).toBe(plain);
+  };
+  await build.hover();
+  await expectLit();
+  await build.click();
+  for (const header of builds) await expect(header).toHaveAttribute('aria-expanded', 'true');
+  await expectLit();
+
+  // With the keyboard, which goes along.
+  await expect(spec.header).not.toBeInViewport();
+  await cardOf(page, 'Spec').getByRole('button').focus();
+  await page.keyboard.press('Enter');
+  const opened = activityOf(page).getByRole('button', { expanded: true });
+  await expect(opened).toHaveText([/^Spec Done/]);
+  await expect(spec.header).toBeFocused();
+  await expect(spec.run.getByText('Limit sign-in attempts to 5 per 15 minutes')).toBeInViewport();
+  await expectAccessible(page);
+  // This one has yet to run, so it has nothing to show.
+  await expect(cardOf(page, 'Evaluate').getByRole('button')).toHaveCount(0);
+});
+
 test('a job has its spec in the run that wrote it', async ({ leo, ownersPage: page }) => {
   await page.goto(new URL('/jobs/8', leo.link).href);
   const { run, header } = runOf(page, 'Spec Done');

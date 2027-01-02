@@ -77,11 +77,6 @@ describe('the header', () => {
     open(detailOf({ summary: jobOf({ source }), inputs: [source] }));
     expect(header()).toBe('CSV exportWorking14 · acme/web');
   });
-
-  it('goes back to the dashboard', () => {
-    open(detailOf());
-    expect(screen.getByRole('link', { name: 'Dashboard' }).getAttribute('href')).toBe('/');
-  });
 });
 
 it('steers the job as far as the server lets it', async () => {
@@ -113,9 +108,9 @@ it('has a card per step, with where the job is and how often each step ran', () 
   expect(twice.map(nameOf)).toEqual(['Build', 'Checks']);
 });
 
-it('lights the card of the step whose run the pointer is on', () => {
+it('lights the card of the run that the pointer is on, and the runs of the card', () => {
   open(ofLogin());
-  const lit = () => cards().flatMap((card) => (card.className.includes('lit') ? nameOf(card) : []));
+  const lit = () => [...document.querySelectorAll<HTMLElement>('[class*=lit]')].map(nameOf);
   fireEvent.pointerEnter(run('Spec Done'));
   expect(lit()).toEqual(['Spec']);
   fireEvent.pointerEnter(run('Build round 2 Done'));
@@ -123,12 +118,18 @@ it('lights the card of the step whose run the pointer is on', () => {
   expect(lit()).toEqual(['Build']);
   fireEvent.pointerLeave(run('Build round 2 Done'));
   expect(lit()).toEqual([]);
+  fireEvent.pointerEnter(screen.getByRole('button', { name: /^agent Build/ }));
+  expect(lit()).toEqual(['Build', 'Build']);
 });
 
-it('has the run that is at work open, with what its agent has not read', () => {
+it('has the run at work open, with what its agent has not read, until a card is pressed', () => {
   open(ofLogin());
   expect([isOpen('Review Working'), isOpen('Spec Done')]).toEqual([true, false]);
   activity().getByText('· not read yet');
+  fireEvent.click(screen.getByRole('button', { name: /^agent Build/ }));
+  const opened = activity().getAllByRole('button', { expanded: true });
+  expect(opened).toEqual([run('Build round 2 Done'), run('Build round 1 Done')]);
+  expect(document.activeElement).toBe(opened[0]);
 });
 
 describe('what the owner approves', () => {

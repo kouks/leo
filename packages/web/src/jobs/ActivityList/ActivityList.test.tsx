@@ -93,6 +93,15 @@ it('says that a message between the runs was not read', () => {
   expect(message?.textContent).toMatch(/You: One more round · not read yet$/);
 });
 
+it('points out every run of a step', () => {
+  show(LOGIN, { lit: 'build' });
+  const lit = screen.getAllByRole('button').filter(({ className }) => className.includes('lit'));
+  expect(lit.map(({ textContent }) => textContent)).toEqual([
+    expect.stringMatching(/^Build round 2/),
+    expect.stringMatching(/^Build round 1/),
+  ]);
+});
+
 it('tells which step the pointer is on', () => {
   const onLight = vi.fn();
   show(activityOf([SPEC_RUN, WORKING_RUN]), { onLight });

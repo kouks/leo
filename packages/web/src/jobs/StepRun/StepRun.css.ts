@@ -36,6 +36,8 @@ export const header = style({
   textAlign: 'left',
   cursor: 'pointer',
   transition: `background-color ${duration.press}`,
+  // Whoever comes to it from its step's card sees some of what it opened to.
+  scrollMargin: '24px 0 200px',
   selectors: { '&[data-hovered]': { background: colour.fill } },
   '@container': {
     [WIDE]: {
@@ -45,6 +47,11 @@ export const header = style({
     },
   },
 });
+
+export const litHeader = style([header, { background: colour.fill }]);
+
+/** The pointer is on it, or on its step's card. */
+const POINTED = `:is(${header}[data-hovered], ${litHeader})`;
 
 /** Above and below it, its ground hides the line that runs down the list. */
 export const badge = style({
@@ -56,8 +63,8 @@ export const badge = style({
 });
 
 /** The badge stands out from the ground that the header has now, and that hides the line. */
-globalStyle(`${header}[data-hovered] ${badge}`, { boxShadow: 'none' });
-globalStyle(`${header}[data-hovered] ${badge} > *`, {
+globalStyle(`${POINTED} ${badge}`, { boxShadow: 'none' });
+globalStyle(`${POINTED} ${badge} > *`, {
   background: colour.ground,
   boxShadow: `inset 0 0 0 1px ${colour.line}`,
 });

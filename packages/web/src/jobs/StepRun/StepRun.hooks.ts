@@ -1,4 +1,4 @@
-import { type FocusEvent, useId, useState } from 'react';
+import { useId, useState } from 'react';
 
 import type { Activity } from '@leo/core/activity';
 import type { StepSummary } from '@leo/core/api';
@@ -8,6 +8,7 @@ import type { Run } from '../activityParts';
 import { checksLine } from '../checkResult';
 import { clock } from '../clock';
 import { type StatusChip, statusOf } from '../jobStatus';
+import { lightingOf } from '../lighting';
 import type { StepRunProps } from './StepRun';
 
 const chipOf = (ending: Activity | null, job: StepRunProps['job']): StatusChip => {
@@ -47,13 +48,7 @@ const handlersOf = ({ run, isOpen, onOpenChange, onLight }: StepRunProps) => ({
   onPress: () => {
     onOpenChange(!isOpen);
   },
-  onHoverStart: () => onLight?.(run.step, true),
-  onHoverEnd: () => onLight?.(run.step, false),
-  onFocus: ({ target }: FocusEvent) => {
-    // A press leaves the focus on the run too, and then it goes by the pointer.
-    if (target.matches(':focus-visible')) onLight?.(run.step, true);
-  },
-  onBlur: () => onLight?.(run.step, false),
+  ...lightingOf(run.step, onLight),
 });
 
 /** What the run comes to in one line: how it ended, where that led, and what it changed or said. */

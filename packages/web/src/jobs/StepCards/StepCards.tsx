@@ -1,4 +1,4 @@
-import { VisuallyHidden } from 'react-aria-components';
+import { Button, VisuallyHidden } from 'react-aria-components';
 
 import type { StepSummary } from '@leo/core/api';
 import type { Job } from '@leo/core/job';
@@ -6,6 +6,7 @@ import type { Job } from '@leo/core/job';
 import { Icon } from '@/ui/Icon/Icon';
 import { KindBadge } from '@/ui/KindBadge/KindBadge';
 
+import type { OnLight } from '../lighting';
 import * as css from './StepCards.css';
 import { useStepCards } from './StepCards.hooks';
 
@@ -16,6 +17,9 @@ export type StepCardsProps = {
   readonly runs: Readonly<Record<string, number>>;
   /** The key of a step to point out, such as the one whose run the pointer is on. */
   readonly lit: string | null;
+  readonly onLight?: OnLight;
+  /** The owner wants to see what this step did. Only the card of a step that has run can be pressed. */
+  readonly onShow: (step: string) => void;
 };
 
 type Card = ReturnType<typeof useStepCards>['cards'][number];
@@ -30,9 +34,16 @@ const mark = ({ state, times }: Card) => (
 
 const words = ({ name, about, state }: Card) => (
   <span className={css.words}>
-    <span className={css.names[state]}>{name}</span>
+    <span className={css.names[state]}>{name}</span>{' '}
     {about !== undefined && <span className={css.about}>{about}</span>}
   </span>
+);
+
+const content = (step: Card) => (
+  <>
+    <KindBadge type={step.type} isFaint={step.state === 'ahead'} /> {words(step)} {mark(step)}
+    {step.words !== '' && <VisuallyHidden elementType="span">{step.words}</VisuallyHidden>}
+  </>
 );
 
 const card = (step: Card) => (
@@ -41,12 +52,13 @@ const card = (step: Card) => (
     className={step.isLit ? `${css.cards[step.state]} ${css.lit}` : css.cards[step.state]}
     aria-current={step.isCurrent ? 'step' : undefined}
   >
-    <div className={css.content}>
-      <KindBadge type={step.type} isFaint={step.state === 'ahead'} />
-      {words(step)}
-    </div>
-    {mark(step)}
-    {step.words !== '' && <VisuallyHidden>{step.words}</VisuallyHidden>}
+    {step.handlers === null ? (
+      <div className={css.content}>{content(step)}</div>
+    ) : (
+      <Button className={css.button} {...step.handlers}>
+        {content(step)}
+      </Button>
+    )}
   </li>
 );
 
