@@ -31,9 +31,13 @@ export const openAction = (
   throw new Refusal(404, `${integration.name} has no action "${actionId}"`);
 };
 
-/** A UUID that is the same for the same write of the same run. */
+/**
+ * A UUID that is the same for the same write of the same run. The inputs and the commit tell this
+ * job from one with its number in another data folder.
+ */
 const keyOf = ({ integration, action, parameters, context: { job, round } }: Wanted): string => {
-  const wanted = [job.id, job.currentStep, round, integration, action, parameters];
+  const { id, inputs, commit, currentStep } = job;
+  const wanted = [id, inputs, commit, currentStep, round, integration, action, parameters];
   const hash = createHash('sha256').update(JSON.stringify(wanted)).digest('hex');
   const parts = [
     [0, 8],

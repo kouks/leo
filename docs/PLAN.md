@@ -56,6 +56,8 @@ First three integrations:
 
 GitHub uses the owner's own `gh` login, unless they save a token. Every call goes through one function, which takes its arguments as a list and the token in the environment. A job works on a repository that `gh` finds: Leo's own git fetches it into the mirror, and asks `gh` for the credentials, so neither the mirror nor the job's clone holds any. A comment carries the key of its write, which GitHub doesn't show, and Leo looks for it before it comments again.
 
+Linear is asked over its GraphQL API, without its SDK. A ticket is found by its ID or address, and by its number alone once there is a default team, which is the key in its tickets' IDs. Linear lets Leo choose the ID of a comment, so it is the key of its write. Setting a status takes the name of one that the ticket's team has.
+
 Linear also hosts a read-only MCP endpoint (`https://mcp.linear.app/mcp/readonly`, accepts an API key as a bearer token). Treat it as an optional alternative for the Linear tools; verify against Linear's docs before using it.
 
 ### Step
@@ -314,7 +316,7 @@ Each one ends with something runnable.
 
 Checked by hand before writing this plan: the git worktree and hook behaviour, the arguments the SDK passes to `spawnClaudeCodeProcess`, and that an in-process SDK tool runs in the engine process (with a simulated agent). Since then, with Agent SDK 0.3.358: a real agent session on the subscription token, in a container too (`pnpm smoke:agent` runs one), and everything under "Running agents". Whole jobs ran too, on throwaway repositories with the built-in prompts: spec, build, checks and review up to a commit in the mirror, a failed lint that the build step fixed from its output, a review that sent the job back, and a Leo that was stopped in the middle of a step and carried on. The usage limit was played by a stand-in for the API on this computer, with the real Claude Code: a refused session went on at the reset and finished its step. The share used and the reset time also came from the real service.
 
-GitHub's reads, the private clone's credentials among them, ran on the real GitHub. Not yet run: the Linear and Notion calls, and a comment on GitHub. The Agent SDK and Claude Code change often, so read the current docs before relying on any option named here:
+GitHub's reads, the private clone's credentials among them, ran on the real GitHub. Linear's API took every query as valid, and turned down a made-up key. Not yet run: Linear with a real key, the Notion calls, and a comment on GitHub. The Agent SDK and Claude Code change often, so read the current docs before relying on any option named here:
 
 - https://code.claude.com/docs/en/agent-sdk/overview
 - https://code.claude.com/docs/en/agent-sdk/user-input
