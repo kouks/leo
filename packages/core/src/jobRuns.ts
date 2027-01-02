@@ -19,6 +19,8 @@ export type JobRuns = {
   /** Runs a job in the background, from where it is, once its last run is over. */
   readonly start: (jobId: string) => void;
   readonly has: (jobId: string) => boolean;
+  /** Resolves once nothing of the job runs. */
+  readonly ended: (jobId: string) => Promise<unknown>;
   /** Cuts a job's step short. Nothing more is recorded of it. */
   readonly abort: (jobId: string) => void;
   /** Writes an event to the log, until the runs are closed. */
@@ -79,14 +81,15 @@ const runAfter = async (
   }
 };
 
+const allEnded = async (runs: ReadonlyMap<string, Run>): Promise<void> => {
+  while (runs.size > 0) await Promise.all([...runs.values()].map(({ ended }) => ended));
+};
+
 export const createJobRuns = ({ log, executors, agentSlots = 3 }: JobRunsOptions): JobRuns => {
   const { jobOf, recordUntil } = createRecorder(log);
   const scheduler = createScheduler(agentSlots);
   const runs = new Map<string, Run>();
   const closing = new AbortController();
-  const idle = async (): Promise<void> => {
-    while (runs.size > 0) await Promise.all([...runs.values()].map(({ ended }) => ended));
-  };
 
   return {
     start: (jobId) => {
@@ -107,15 +110,16 @@ export const createJobRuns = ({ log, executors, agentSlots = 3 }: JobRunsOptions
       runs.set(jobId, { stopping, ended });
     },
     has: (jobId) => runs.has(jobId),
+    ended: (jobId) => Promise.resolve(runs.get(jobId)?.ended),
     abort: (jobId) => {
       runs.get(jobId)?.stopping.abort();
     },
     record: recordUntil(closing.signal),
     agents: scheduler,
-    idle,
+    idle: () => allEnded(runs),
     close: () => {
       closing.abort();
-      return idle();
+      return allEnded(runs);
     },
   };
 };

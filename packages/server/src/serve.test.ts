@@ -11,7 +11,7 @@ import { openLeo } from './leo';
 import { serve, startLeo } from './serve';
 
 /** These tests start no agent. */
-const ARGS = { isFake: false, hasDocker: false };
+const ARGS = { isFake: false, hasDocker: false, keepFailedHours: 24 };
 
 let folder = '';
 let home = '';
@@ -38,7 +38,7 @@ const complaintOf = async (port: number, hasDocker = false) => {
   const complaints: string[] = [];
   const print = () => undefined;
   const code = await serve(
-    { port, isFake: false, hasDocker },
+    { port, ...ARGS, hasDocker },
     { print, complain: (line) => complaints.push(line) },
   );
   return { code, complaints };

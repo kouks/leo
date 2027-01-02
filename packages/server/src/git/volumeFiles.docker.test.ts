@@ -3,8 +3,9 @@ import { rmSync } from 'node:fs';
 import { must } from '@leo/core/assert';
 import { docker, runInside } from '@leo/runner/docker/docker';
 import { AGENT_IMAGE } from '@leo/runner/docker/image';
-import { HOME_LABEL } from '@leo/runner/docker/labels';
+import { HOME_LABEL, JOB_LABEL } from '@leo/runner/docker/labels';
 import { closeNetwork, openNetwork } from '@leo/runner/docker/network';
+import type { Containers } from '@leo/runner/workspace';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { makeRepository } from './gitFixture';
@@ -12,8 +13,9 @@ import { createJobClones, type JobSource } from './jobClones';
 import { volumeFiles } from './volumeFiles';
 
 const acme = makeRepository();
-const made = () => createJobClones(acme.dataDir, volumeFiles({ dataDir, image: AGENT_IMAGE }));
 const { dataDir } = acme;
+const files = volumeFiles({ dataDir, image: AGENT_IMAGE });
+const made = () => createJobClones(dataDir, volumeFiles({ dataDir, image: AGENT_IMAGE }));
 const clones = made();
 const volumes = async () =>
   (await docker('volume', 'ls', '--quiet', '--filter', `label=${HOME_LABEL}=${dataDir}`))
@@ -117,5 +119,38 @@ describe('the commits in a volume', () => {
     expect(await spec()).toBeNull();
     await inJob('2', 'rm /work/inputs/SPEC.md; mkfifo /work/inputs/SPEC.md');
     expect(await spec()).toBeNull();
+  });
+});
+
+/** Runs a program that goes on until its container is removed. */
+const stillRunning = (containers: Containers | undefined) =>
+  runInside(must(containers, 'Not in Docker').agent, ['sleep', '300']).catch(() => 'ended');
+
+const running = (jobId: string) => {
+  const labels = [`label=${HOME_LABEL}=${dataDir}`, `label=${JOB_LABEL}=${jobId}`];
+  return docker('ps', '--quiet', ...labels.flatMap((label) => ['--filter', label]));
+};
+
+describe('removing a job', () => {
+  it("ends its containers, and leaves those of other jobs and the job's diff", async () => {
+    const source = sourceOf('4');
+    const { containers } = await clones.open(source);
+    await inJob('4', 'echo b > b.txt; git add b.txt; git commit --quiet --message More');
+    const { commit } = await clones.collect(source, null);
+    const other = (await clones.open(sourceOf('1'))).containers;
+    const still = [containers, other].map(stillRunning);
+    for (const jobId of ['1', '4']) await expect.poll(() => running(jobId)).not.toBe('');
+    expect(await files.kept()).toContain('4');
+
+    await files.remove('4');
+    expect(await still[0]).toBe('ended');
+    expect(await files.kept()).not.toContain('4');
+    expect(files.isMade('4')).toBe(false);
+    expect(await running('1')).not.toBe('');
+    expect(await files.kept()).toContain('1');
+    const diff = await clones.diff(source, { from: null, to: commit });
+    expect(diff.files.map((file) => file.path)).toEqual(['b.txt']);
+    await files.remove('1');
+    expect(await still[1]).toBe('ended');
   });
 });

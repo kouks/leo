@@ -1,7 +1,9 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { docker, lineInside, runInside } from '@leo/runner/docker/docker';
+import { HOME_LABEL, JOB_LABEL } from '@leo/runner/docker/labels';
+import { removeLeftContainers } from '@leo/runner/docker/leftContainers';
 
 import { MAX_BYTES } from './agentFile';
 import { folderOf, inDocker, type JobFiles } from './jobFiles';
@@ -79,5 +81,16 @@ export const volumeFiles = (options: JobVolumesOptions): JobFiles => {
       return text === '' ? null : text;
     },
     isElsewhere: (jobId) => existsSync(path.join(folderOf(dataDir, jobId), 'work')),
+    kept: async () => {
+      const ofLeo = ['--filter', `label=${HOME_LABEL}=${dataDir}`];
+      const format = ['--format', `{{.Label "${JOB_LABEL}"}}`];
+      const ids = await docker('volume', 'ls', ...ofLeo, ...format);
+      return [...new Set(ids.split('\n').filter(Boolean))];
+    },
+    remove: async (jobId) => {
+      await removeLeftContainers(dataDir, jobId);
+      await docker('volume', 'rm', '--force', ...of(jobId).names);
+      rmSync(inDocker(dataDir, jobId), { force: true });
+    },
   };
 };

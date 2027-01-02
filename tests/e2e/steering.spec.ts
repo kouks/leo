@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 import { activityOf, expectSpec, runOf } from './activity';
+import { volumesOf } from './docker';
 import { serveLeo } from './leoProcess';
 import { test } from './leoTest';
 import { getter, leoEnv, poster, startJobWith, startLongJob, status } from './realJob';
@@ -17,6 +18,7 @@ test('a job that is stopped ends its agent', async ({ home, ownersPage: page }) 
   await page.getByRole('button', { name: 'Stop job' }).click();
   await expect(status(page, 'Stopped')).toBeVisible();
   await expect.poll(isAtWork).toBe(false);
+  await expect.poll(() => volumesOf(home)).toEqual([]);
   const activity = activityOf(page);
   await expect(activity.getByRole('listitem').first()).toContainText('Stopped by you');
 });

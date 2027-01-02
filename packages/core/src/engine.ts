@@ -28,6 +28,8 @@ export type Engine = OwnerActions & {
   readonly inbox: () => readonly InboxItem[];
   /** The ids of the jobs that wait for an agent slot, first in line first. */
   readonly queue: () => readonly string[];
+  /** Resolves once nothing of the job runs. The step of a job that was stopped takes a moment. */
+  readonly ended: (jobId: string) => Promise<unknown>;
   /** Resolves once every job is over or halted. */
   readonly idle: () => Promise<void>;
   /** Ends the steps that run and resolves once they have. Their jobs carry on with `resume`. */
@@ -80,6 +82,7 @@ export const createEngine = (options: EngineOptions): Engine => {
     inbox: () => openItems(log),
     ...ownerActions({ log, steps, runs }),
     queue: runs.agents.queue,
+    ended: runs.ended,
     idle: runs.idle,
     close: () => {
       limit.close();

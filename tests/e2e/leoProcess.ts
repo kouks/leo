@@ -47,6 +47,8 @@ export type RunningLeo = {
   readonly link: string;
   /** Presses Ctrl+C, which reaches Leo and what it runs at the same moment. */
   readonly stop: () => Promise<void>;
+  /** Ends it on the spot, as when the computer runs out of memory. */
+  readonly kill: () => Promise<void>;
 };
 
 /** Starts `leo serve` and waits for its link. */
@@ -59,12 +61,10 @@ export const serveLeo = async (
   const complaints = text(leo.stderr);
   const link = await linkOf(leo);
   if (link === undefined) throw new Error(`leo serve did not start: ${await complaints}`);
-  return {
-    link,
-    stop: async () => {
-      if (leo.pid === undefined || leo.exitCode !== null || leo.signalCode !== null) return;
-      process.kill(-leo.pid, 'SIGINT');
-      await once(leo, 'exit');
-    },
+  const end = async (signal: NodeJS.Signals) => {
+    if (leo.pid === undefined || leo.exitCode !== null || leo.signalCode !== null) return;
+    process.kill(-leo.pid, signal);
+    await once(leo, 'exit');
   };
+  return { link, stop: () => end('SIGINT'), kill: () => end('SIGKILL') };
 };

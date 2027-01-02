@@ -7,6 +7,7 @@ import { checkDocker, dockerProblem } from '@leo/runner/docker/checkDocker';
 import { hostFiles, type JobFiles } from '../git/jobFiles';
 import { volumeFiles } from '../git/volumeFiles';
 
+/** The jobs that are not over, whose files nobody may remove. */
 const unfinishedIn = (log: EventLog): readonly string[] =>
   Array.from({ length: log.jobCount() }, (_, index) => String(index + 1)).filter(
     (id) => !isOver(jobState(log.eventsOf(id))),

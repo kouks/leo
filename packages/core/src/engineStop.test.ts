@@ -52,7 +52,8 @@ describe('stop', () => {
     await minutes(1);
     engine.stop('1');
     expect(leo.job().status).toBe('stopped');
-    await engine.idle();
+    expect(ended).toEqual([]);
+    await engine.ended('1');
     expect(ended).toEqual(['1']);
 
     const events = leo.log.eventsSince(0);
