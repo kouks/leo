@@ -2,6 +2,9 @@ import type { Job } from '@leo/core/job';
 
 import type { Container } from './docker/container';
 
+/** Only an agent's has the sessions of the job. */
+export type Containers = { readonly agent: Container; readonly script: Container };
+
 /** Where a job's steps work. */
 export type Workspace = {
   /** The job's clone of the repository. */
@@ -12,8 +15,8 @@ export type Workspace = {
   readonly inputs: string;
   /** The commit the job started from. */
   readonly base: string;
-  /** What its steps run in. Without one they run on this computer, with the rights of its owner. */
-  readonly container?: Container;
+  /** What its steps run in. Without them they run on this computer, with the rights of its owner. */
+  readonly containers?: Containers;
 };
 
 /** Makes the workspace if there is none yet. */

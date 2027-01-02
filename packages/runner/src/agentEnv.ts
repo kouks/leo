@@ -6,7 +6,7 @@ export type AgentEnvOptions = {
   readonly env: NodeJS.ProcessEnv;
   /** What `claude setup-token` printed. */
   readonly token: string;
-  readonly workspace: Pick<Workspace, 'home' | 'container'>;
+  readonly workspace: Pick<Workspace, 'home' | 'containers'>;
 };
 
 const API_KEY_PROBLEM =
@@ -25,10 +25,10 @@ export const refuseApiKey = (env: NodeJS.ProcessEnv): void => {
 export const agentEnv = ({
   env,
   token,
-  workspace: { home, container },
+  workspace: { home, containers },
 }: AgentEnvOptions): Record<string, string> => ({
   // A container has an environment of its own. Only the sessions have to outlast it.
-  ...(container === undefined ? stepEnv(env, home) : { CLAUDE_CONFIG_DIR: home }),
+  ...(containers === undefined ? stepEnv(env, home) : { CLAUDE_CONFIG_DIR: home }),
   CLAUDE_CODE_OAUTH_TOKEN: token,
   CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
   CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',

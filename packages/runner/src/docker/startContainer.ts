@@ -5,8 +5,9 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { type Container, type Program, runArgs } from './container';
 import { docker } from './docker';
 
-/** What the Docker client ends with when it could not start the container. */
+/** What the Docker client ends with when it could not start the container. A program may do so too. */
 const DOCKER_FAILED = 125;
+const DOCKERS_WORDS = /^docker: /m;
 
 const MAX_COMPLAINT = 2000;
 const RETRY_MS = 50;
@@ -33,7 +34,8 @@ export const startContainer = (
     complaint = (complaint + chunk).slice(-MAX_COMPLAINT);
   });
   client.on('exit', (code) => {
-    if (code === DOCKER_FAILED && !isKilled) client.emit('error', new Error(complaint.trim()));
+    const hasFailed = code === DOCKER_FAILED && DOCKERS_WORDS.test(complaint);
+    if (hasFailed && !isKilled) client.emit('error', new Error(complaint.trim()));
   });
   // Nobody may listen any more, and then an error would end Leo.
   client.on('error', () => undefined);

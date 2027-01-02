@@ -4,7 +4,7 @@ A personal tool that runs software development loops with Claude Code agents and
 
 `docs/PLAN.md` is the brief: the domain model, the engine, isolation, the screens and the milestones. Read the parts your task touches before starting. This file has the conventions every task needs. When a convention changes, update the nearest `CLAUDE.md` in the same commit.
 
-**State:** milestones 1 to 4 of the plan are done: `packages/core` runs a template with fake steps, `pnpm leo run` shows it, and `pnpm leo serve` serves the web UI with the Dashboard, Job and History screens. `--fake` fills it with made-up jobs. `pnpm leo start` starts a real job, whose agents run in Docker. Milestone 5 is under way: the script steps still run on the host with the owner's rights and the agents' network is open, so only on a throwaway repository until it is done. Gate and action steps are skipped with their first outcome. Agents and human steps ask the owner and wait, and the Job screen takes the answer, messages an agent, and pauses or stops a job. At the plan's usage limit jobs pause, and go on by themselves at the reset. The integrations are shells.
+**State:** milestones 1 to 4 of the plan are done: `packages/core` runs a template with fake steps, `pnpm leo run` shows it, and `pnpm leo serve` serves the web UI with the Dashboard, Job and History screens. `--fake` fills it with made-up jobs. `pnpm leo start` starts a real job, whose agents and scripts run in Docker. Milestone 5 is under way: their network is open, so only on a throwaway repository until it is done. Gate and action steps are skipped with their first outcome. Agents and human steps ask the owner and wait, and the Job screen takes the answer, messages an agent, and pauses or stops a job. At the plan's usage limit jobs pause, and go on by themselves at the reset. The integrations are shells.
 
 ## Where the rest is
 
@@ -44,7 +44,7 @@ Keep the list in step with `package.json`.
 pnpm install              # pnpm runs scripts on Node 24 (devEngines.runtime); `nvm use` for a bare shell
 pnpm leo serve            # Leo on port 5360 (`--port <n>`); open the link it prints. Needs `pnpm build` and `pnpm docker:build` once
 pnpm leo serve --fake     # the same with made-up jobs that move by themselves, kept nowhere
-pnpm leo serve --no-docker  # agents run on this computer with your own rights, not in containers
+pnpm leo serve --no-docker  # agents and scripts run on this computer with your own rights, not in containers
 pnpm leo token            # saves the Claude token that `claude setup-token` prints; real jobs need it
 pnpm leo start <template> --repo <folder> --task <file>  # a real job, on the Leo that runs
 pnpm dev                  # the web UI with live reload, on a running `leo serve`: open its link first

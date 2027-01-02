@@ -43,7 +43,13 @@ git('add', '.');
 git('commit', '--quiet', '--message', 'start');
 const mounts = Object.fromEntries([dir, home, inputs].map((made) => [made, made]));
 const container = { image: AGENT_IMAGE, labels: {}, mounts };
-const workspace = { dir, home, inputs, base: git('rev-parse', 'HEAD').trim(), container };
+const workspace = {
+  dir,
+  home,
+  inputs,
+  base: git('rev-parse', 'HEAD').trim(),
+  containers: { agent: container, script: container },
+};
 await checkDocker(AGENT_IMAGE);
 
 const leoHome = process.env['LEO_HOME'] ?? path.join(homedir(), '.leo');
