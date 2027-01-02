@@ -61,6 +61,7 @@ const foundOf = ({ identifier, title, url }: Pick<Ticket, 'identifier' | 'title'
 export const ticket: InputType = {
   id: 'ticket',
   name: 'Ticket',
+  isTyped: true,
   resolve: async (ref, context) => {
     const found = await findTicket(ref, context);
     return found && foundOf(found);

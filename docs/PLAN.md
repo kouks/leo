@@ -40,7 +40,7 @@ interface Integration {
 }
 ```
 
-- An `InputType` knows how to resolve a reference (for example `LIN-482`), search for what fits a few words, and snapshot what it found to a Markdown file. Something with nothing to read has no snapshot.
+- An `InputType` knows how to resolve a reference (for example `LIN-482`), search for what fits a few words, and snapshot what it found to a Markdown file. Something with nothing to read has no snapshot. It also says whether the owner knows one by its ID and types that, as with a ticket. The others they pick from what a search finds.
 - An `AgentTool` is exposed to agents as an in-process SDK tool (`createSdkMcpServer`), so it executes in the engine and the agent only sees the result. It reaches it as `mcp__linear__search`. Claude Code puts a result of more than 50,000 characters in a file that the agent may not read, so Leo cuts it there.
 - An `Action` is called by `action` steps, and by Leo for an agent whose step has `read-write` access: it gets each action as a tool that asks for the write. There is one function for both. It puts the write in the job's log before it makes it, so there is none that the owner can't see. Each write has a key, which is the same when the same run asks for the same write again: after a restart, an action finds what it already did by it.
 - Schemas are Zod's, and Leo makes JSON Schema of them where something else has to read them.
@@ -268,6 +268,8 @@ A row opens to what the run made, and then to what it did. The one that is at wo
 - **Spec:** as the step wrote it.
 - **Changes:** what this run changed, a row per file, which opens to its lines. It is a simple viewer of Leo's own, with no syntax highlighting, no side-by-side view and no comments, which GitHub has.
 - **Checks:** a row per command. One that failed shows the end of its output, and says how many tests failed if the output tells.
+
+The New job form follows the template. An ID is looked up while the owner types, and its title, or why there is none, shows under the field. A repository is picked from a search, and an input that takes many is a row of chips with "Add". An input whose integration is off says so. "Start job" waits for what the job can't do without and names it. What Leo refuses shows under its field, and a job that starts opens in the place of the form. Another template keeps what both share.
 
 The panel on the Job screen depends on what the job waits for:
 

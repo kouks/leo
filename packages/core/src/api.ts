@@ -18,9 +18,26 @@ export type StepSummary = {
   readonly about?: string;
 };
 
+/** Something that the jobs of a template are given. */
+export type TemplateInputSummary = {
+  /** Its name in the template: `docs`. */
+  readonly name: string;
+  /** `notion.page` */
+  readonly type: string;
+  /** "Notion pages" */
+  readonly label: string;
+  readonly isRequired: boolean;
+  readonly isMany: boolean;
+  /** Whether the owner types its ID. The others they pick from what a search finds. */
+  readonly isTyped: boolean;
+};
+
 export type TemplateSummary = Pick<JobTemplate, 'name' | 'title'> & {
   /** In order. */
   readonly steps: readonly StepSummary[];
+  readonly inputs: readonly TemplateInputSummary[];
+  /** How many times a job may enter the same step, unless its owner says otherwise. */
+  readonly maxRounds: number;
 };
 
 /** What a job wants from the owner: `ask` is the question in a line. */

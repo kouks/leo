@@ -11,7 +11,7 @@ const describedBy = () =>
   (input().getAttribute('aria-describedby') ?? '')
     .split(' ')
     .map((id) => document.getElementById(id)?.textContent)
-    .filter((text) => text !== undefined);
+    .filter(Boolean);
 
 describe('TextField', () => {
   it('passes on what is typed', () => {
@@ -32,6 +32,16 @@ describe('TextField', () => {
     );
     expect(input().getAttribute('aria-invalid')).toBe('true');
     expect(describedBy()).toEqual(['No such ticket']);
+  });
+
+  it('is described by a note that comes later', () => {
+    const field = (note: { readonly description?: string }) => (
+      <TextField label="Linear ticket" value="x" onChange={noop} {...note} />
+    );
+    const { rerender } = render(field({}));
+    expect(describedBy()).toEqual([]);
+    rerender(field({ description: 'CSV export' }));
+    expect(describedBy()).toEqual(['CSV export']);
   });
 
   it('says why it is disabled, in place of its description', () => {

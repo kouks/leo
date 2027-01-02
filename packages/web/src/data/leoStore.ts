@@ -9,6 +9,7 @@ import { type Cell, createCell } from './cell';
 import { type ChangeIntegration, createIntegrationChange } from './integrationChange';
 import { EMPTY, type LeoState } from './leoState';
 import { createLoader } from './loader';
+import { NEW_JOB_ACTIONS, type NewJobActions } from './newJobActions';
 import { createOpenedDiff } from './openedDiff';
 import { createViewActions, type ViewActions } from './viewActions';
 import { openStream, type Stream } from './stream';
@@ -30,6 +31,8 @@ export type LeoStore = Pick<Cell<LeoState>, 'get' | 'subscribe'> & {
   readonly control: (jobId: string, control: Control, body?: object) => Promise<string | null>;
   /** Switches an integration on or off, or sets it up. Returns why Leo refused, or null. */
   readonly changeIntegration: ChangeIntegration;
+  /** Starts a job, and finds what it can be given. */
+  readonly newJob: NewJobActions;
 };
 
 export type LiveStore = LeoStore & {
@@ -58,8 +61,7 @@ export const createLeoStore = (): LiveStore => {
   };
 
   return {
-    get: state.get,
-    subscribe: state.subscribe,
+    ...{ get: state.get, subscribe: state.subscribe },
     watchJob: watched.watchJob,
     openDiff: diff.openDiff,
     openRunDiff: diff.openRunDiff,
@@ -68,6 +70,7 @@ export const createLeoStore = (): LiveStore => {
     control: async (jobId, control, body = {}) =>
       (await attempt('POST', `/api/jobs/${jobId}/${control}`, body)).problem?.error ?? null,
     changeIntegration: createIntegrationChange(state),
+    newJob: NEW_JOB_ACTIONS,
     connect: () => {
       const onConnection = (connection: LeoState['connection']) => {
         state.set({ ...state.get(), connection });

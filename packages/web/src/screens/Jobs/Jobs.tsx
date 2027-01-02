@@ -4,6 +4,8 @@ import { JobList } from '@/jobs/JobList/JobList';
 import { StageMatrix } from '@/jobs/StageMatrix/StageMatrix';
 import { ViewTabs } from '@/jobs/ViewTabs/ViewTabs';
 import { Bar } from '@/layout/Bar/Bar';
+import { href } from '@/routes';
+import { LinkButton } from '@/ui/LinkButton/LinkButton';
 
 import * as css from './Jobs.css';
 import { useJobs } from './Jobs.hooks';
@@ -13,12 +15,18 @@ export type JobsProps = {
   readonly query: string;
 };
 
+const newJob = (
+  <LinkButton href={href('newJob')} icon="plus" variant="primary">
+    New job
+  </LinkButton>
+);
+
 /** Every job, active or finished, as the view in the address shows them. */
 export const Jobs = (props: JobsProps) => {
   const { screen } = useJobs(props);
   return (
     <>
-      <Bar title="Jobs" />
+      <Bar title="Jobs" end={newJob} />
       {screen !== null && (
         <>
           <ViewTabs {...screen.tabs} />

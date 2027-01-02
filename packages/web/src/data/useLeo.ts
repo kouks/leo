@@ -1,4 +1,4 @@
-import { createContext, use, useEffect, useSyncExternalStore } from 'react';
+import { createContext, use, useEffect, useState, useSyncExternalStore } from 'react';
 
 import type { JobSummary } from '@leo/core/api';
 import { must } from '@leo/core/assert';
@@ -74,6 +74,26 @@ export const useIntegrations = () => useLeo(({ integrations }) => integrations);
 
 /** Switches one on or off, or sets it up. */
 export const useIntegrationChange = () => useStore().changeIntegration;
+
+/** Starts a job, and finds what it can be given. */
+export const useNewJobActions = () => useStore().newJob;
+
+/** How many jobs one that starts now would wait behind. It asks again when a job moves. */
+export const useQueue = (): number => {
+  const { ahead } = useNewJobActions();
+  const jobs = useLeo((state) => state.jobs);
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    let isLast = true;
+    void ahead().then((next) => {
+      if (isLast && next !== null) setCount(next);
+    });
+    return () => {
+      isLast = false;
+    };
+  }, [ahead, jobs]);
+  return count;
+};
 
 /** Sends the owner's answer to an open item. */
 export const useAnswer = () => useStore().answer;

@@ -5,6 +5,7 @@ import type { PlanUsage } from '@leo/core/executor';
 import { href, type RouteName } from '@/routes';
 import { Chip } from '@/ui/Chip/Chip';
 import { Icon } from '@/ui/Icon/Icon';
+import { LinkButton } from '@/ui/LinkButton/LinkButton';
 
 import { Mark } from '../Mark/Mark';
 import { UsageMeter } from '../UsageMeter/UsageMeter';
@@ -27,6 +28,16 @@ const ITEMS = [
   { name: 'integrations', label: 'Integrations', icon: 'integrations' },
 ] as const;
 
+const brand = (
+  <div className={css.brand}>
+    <Mark />
+    Leo
+    <div className={css.add}>
+      <LinkButton href={href('newJob')} icon="plus" label="New job" variant="quiet" />
+    </div>
+  </div>
+);
+
 export const Nav = ({
   current,
   waitingCount = 0,
@@ -34,10 +45,7 @@ export const Nav = ({
   plan = null,
 }: NavProps) => (
   <nav className={css.root} aria-label="Main">
-    <div className={css.brand}>
-      <Mark />
-      Leo
-    </div>
+    {brand}
     {ITEMS.map(({ name, label, icon }) => (
       <Link
         key={name}

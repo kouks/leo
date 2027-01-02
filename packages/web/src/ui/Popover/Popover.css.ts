@@ -3,7 +3,10 @@ import { keyframes, style } from '@vanilla-extract/css';
 import { fadeIn, fadeOut } from '@/theme/Fade.css';
 import { REDUCED_MOTION } from '@/theme/motion';
 import { NARROW } from '@/theme/narrow';
+import { text } from '@/theme/text';
 import { theme } from '@/theme/Theme.css';
+
+import { input } from '../Field/Field.css';
 
 const { colour, duration, ease, shadow } = theme;
 
@@ -40,3 +43,18 @@ export const root = style({
     },
   },
 });
+
+/** The words to look for. It keeps the focus while the arrow keys move in the list. */
+export const find = style([
+  input,
+  {
+    borderColor: 'transparent',
+    background: colour.fill,
+    selectors: {
+      '&:focus': { outline: 'none', borderColor: colour.go },
+      '&::-webkit-search-cancel-button': { display: 'none' },
+    },
+  },
+]);
+/** In the place of a list that has nothing. */
+export const none = style({ ...text.meta, padding: '12px 8px' });

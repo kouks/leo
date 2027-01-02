@@ -4,6 +4,7 @@ import type { JobDetail } from '@leo/core/api';
 
 import { Pill } from '@/ui/Pill/Pill';
 
+import { referenceOf } from '../referenceOf';
 import * as css from './JobFacts.css';
 
 export type JobFactsProps = {
@@ -35,11 +36,11 @@ export const JobFacts = ({ template, started, usage, inputs }: JobFactsProps) =>
           Inputs
         </h2>
         <ul className={css.list}>
-          {inputs.map(({ type, ref, title, url }) => (
-            <li key={`${type} ${ref}`} className={css.input}>
+          {inputs.map(({ type, url, ...input }) => (
+            <li key={`${type} ${input.ref}`} className={css.input}>
               <Pill
-                label={title}
-                reference={ref === title ? undefined : ref}
+                label={input.title}
+                reference={referenceOf(input)}
                 // Without a page it is only on this computer, and in no integration.
                 integration={url === undefined ? undefined : type.split('.')[0]}
                 href={url}

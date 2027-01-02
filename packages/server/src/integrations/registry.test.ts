@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 import { FAKE_INTEGRATIONS } from '../fake/fakeIntegrations';
 import { openLeo, readTemplate } from '../leo';
+import { INTEGRATIONS } from './builtIn';
 import { createRegistry } from './registry';
 
 const open = (integrations: readonly Integration[] = FAKE_INTEGRATIONS) =>
@@ -170,4 +171,12 @@ it('tells the validation of templates which inputs there are', async () => {
   expect(problems()).toEqual(['inputs.ticket.type: Linear is switched off']);
   await leo.integrations.change('linear', { ...KEY, isEnabled: true });
   expect(problems()).toEqual([]);
+});
+
+it('has the owner type the ID of a ticket or a pull request, and pick the rest', () => {
+  const leo = open(INTEGRATIONS);
+  const typed = Object.entries(leo.integrations.inputTypes()).flatMap(([id, { isTyped }]) =>
+    isTyped === true ? [id] : [],
+  );
+  expect(typed.toSorted()).toEqual(['github.pull-request', 'linear.ticket']);
 });

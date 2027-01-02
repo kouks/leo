@@ -38,6 +38,8 @@ export type InputType = {
   readonly id: string;
   /** The name the UI shows: "Ticket". */
   readonly name: string;
+  /** Whether the owner knows one by its ID, and types that: a ticket. The others they pick. */
+  readonly isTyped?: boolean;
   /** Null when the service has nothing by that reference. */
   readonly resolve: (ref: string, context: IntegrationContext) => Promise<FoundInput | null>;
   /** What fits the owner's words best, best first. */

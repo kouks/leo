@@ -23,6 +23,8 @@ export const brand = style({
   font: `400 22px/28px ${font.serif}`,
 });
 
+export const add = style({ marginLeft: 'auto' });
+
 export const link = style({
   display: 'flex',
   alignItems: 'center',

@@ -1,4 +1,4 @@
-import type { JobDiff, TemplateSummary } from '@leo/core/api';
+import type { JobDiff } from '@leo/core/api';
 import type { Job } from '@leo/core/job';
 import { jobState } from '@leo/core/jobState';
 import type { StepLibrary } from '@leo/core/stepLibrary';
@@ -6,7 +6,6 @@ import type { StepLibrary } from '@leo/core/stepLibrary';
 import type { CommitRange } from '../git/jobClones';
 import type { Routes } from '../http/httpServer';
 import { sendJson } from '../http/reply';
-import { readTemplate, templateNames } from '../leo';
 import { type ControlOptions, controlRoutes } from './controlRoutes';
 import { rangeOf } from './diffRange';
 import { streamEvents } from './eventStream';
@@ -15,19 +14,9 @@ import { type IntegrationOptions, integrationRoutes } from './integrationRoutes'
 import { createJobBoard, type JobBoard } from './jobBoard';
 import { detailOf } from './jobDetail';
 import { eventsOf } from './jobEvents';
-import { stepOf } from './jobSummary';
 import { type StartOptions, startRoutes } from './startRoutes';
+import { templatesWith } from './templateSummary';
 import { type ViewOptions, viewRoutes } from './viewRoutes';
-
-const templatesWith = ({ resolveStep }: Pick<StepLibrary, 'resolveStep'>) =>
-  templateNames().map((file): TemplateSummary => {
-    const { name, title, steps } = readTemplate(file);
-    return {
-      name,
-      title,
-      steps: Object.entries(steps).map(([key, { use }]) => stepOf(key, resolveStep(use))),
-    };
-  });
 
 export type ApiOptions = InboxOptions &
   ControlOptions &
@@ -47,7 +36,7 @@ const leoRoutes = ({ steps, integrations }: ApiOptions, board: JobBoard): Routes
     streamEvents(exchange, { board, integrations });
   },
   '/api/templates': ({ response }) => {
-    sendJson(response, 200, templatesWith(steps));
+    sendJson(response, 200, templatesWith({ steps, integrations }));
   },
   '/api/usage': ({ response }) => {
     sendJson(response, 200, board.plan());

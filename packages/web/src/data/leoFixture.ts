@@ -11,6 +11,7 @@ import { activityOf, SPEC_RUN } from './activityFixture';
 import { CONTROLS } from './controlsFixture';
 import { EMPTY, type LeoState } from './leoState';
 import type { LeoStore } from './leoStore';
+import { NEW_JOB, PAGES_INPUT, REPOSITORY_INPUT, TICKET_INPUT } from './newJobFixture';
 
 /** What stories and tests share. */
 
@@ -27,6 +28,8 @@ export const TEMPLATE: TemplateSummary = {
     { key: 'open_pr', name: 'Open PR', type: 'action', about: 'github' },
     { key: 'watch_ci', name: 'Watch CI', type: 'action', about: 'github' },
   ],
+  inputs: [TICKET_INPUT, PAGES_INPUT, REPOSITORY_INPUT],
+  maxRounds: 3,
 };
 
 export const ticketOf = (ref: string, title = 'CSV export'): JobInput => ({
@@ -123,5 +126,6 @@ export const fixtureStore = (state: Partial<LeoState> = {}): LeoStore => {
     answer: () => Promise.resolve(null),
     control: () => Promise.resolve(null),
     changeIntegration: () => Promise.resolve(null),
+    newJob: NEW_JOB,
   };
 };
