@@ -64,4 +64,6 @@ export type Integration = {
   readonly actions: readonly Action[];
   /** Its tokens and settings: one text each. The SDK's `secret` marks those nobody may see. */
   readonly configSchema: z.ZodObject;
+  /** Proves with one cheap call that the config works. Throws if it does not, and says why. */
+  readonly check?: (context: IntegrationContext) => Promise<void>;
 };

@@ -4,6 +4,7 @@ import type {
   JobMessage,
   JobSummary,
   SavedView,
+  StreamMessage,
   TemplateSummary,
 } from '@leo/core/api';
 import type { PlanUsage } from '@leo/core/executor';
@@ -74,7 +75,8 @@ const withNews = (
       };
 
 /** The state after a message. What the message is not about stays the same object. */
-export const applyMessage = (state: LeoState, message: JobMessage): LeoState => {
+export const applyMessage = (state: LeoState, message: StreamMessage): LeoState => {
+  if (message.type !== 'job') return state;
   const { jobs, finished, details } = state;
   const detail = details[message.job.id];
   return {

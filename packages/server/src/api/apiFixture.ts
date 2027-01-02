@@ -4,6 +4,7 @@ import type { Executors, StepEvent } from '@leo/core/executor';
 import { type FakeScript, fakeExecutors } from '@leo/core/fakeExecutors';
 import type { Job } from '@leo/core/job';
 
+import { FAKE_INTEGRATIONS } from '../fake/fakeIntegrations';
 import type { CommitRange } from '../git/jobClones';
 import { startHttpServer } from '../http/httpServer';
 import { openLeo, readTemplate } from '../leo';
@@ -80,7 +81,7 @@ const complain = (line: string) => {
 
 /** An empty Leo that answers over HTTP, with a client that is signed in. */
 export const startApi = async () => {
-  const leo = openLeo(':memory:');
+  const leo = openLeo(':memory:', { integrations: FAKE_INTEGRATIONS });
   const jobs: NewJob[] = [];
   const startJob = (job: NewJob): string => {
     jobs.push(job);

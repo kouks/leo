@@ -86,6 +86,10 @@ export const FAKE_INTEGRATIONS: readonly Integration[] = [
     inputs: [inputOf('ticket', 'Ticket', TICKETS)],
     tools: [searchIn('Searches the tickets.', TICKETS)],
     actions: [comment],
+    check: ({ config: { apiKey } }) =>
+      apiKey === 'wrong'
+        ? Promise.reject(new Error(`Linear does not know the key "${apiKey}"`))
+        : Promise.resolve(),
   }),
   defineIntegration({
     id: 'notion',
