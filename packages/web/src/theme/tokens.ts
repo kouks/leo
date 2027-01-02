@@ -29,6 +29,8 @@ export const TOKENS = {
     waitLine: '#DB8600',
     waitSoft: '#FFEFD6',
     waitTint: '#FFFAF1',
+    /** What is under the pointer on the tint. Chips stand out from it, unlike from `waitSoft`. */
+    waitHover: '#FFF5E4',
     bad: '#B0271F',
     badSoft: '#FBE9E7',
   },

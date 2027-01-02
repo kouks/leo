@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { userEvent, within } from 'storybook/test';
 
 import { APPROVAL, itemOf, PERMISSION } from '@/data/askFixture';
 import { fixtureStore } from '@/data/leoFixture';
@@ -30,6 +31,12 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Question: Story = {};
+
+export const Hovered: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.hover(within(canvasElement).getByRole('button', { name: 'Include archived' }));
+  },
+};
 
 export const Hints: Story = {
   args: {

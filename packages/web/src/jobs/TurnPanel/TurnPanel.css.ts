@@ -2,6 +2,7 @@ import { style } from '@vanilla-extract/css';
 
 import { text } from '@/theme/text';
 import { theme } from '@/theme/Theme.css';
+import { hoverGround } from '@/ui/Button/Button.css';
 
 const { colour } = theme;
 
@@ -16,6 +17,7 @@ export const panel = style({
   padding: '20px 24px 22px',
   borderBottom: `1px solid ${colour.line}`,
   background: colour.waitTint,
+  vars: { [hoverGround]: colour.waitHover },
 });
 
 /** It gets the focus when the page opens, and is nothing to press. */
