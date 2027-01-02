@@ -24,6 +24,24 @@ type Fixtures = {
   readonly ownersPage: Page;
 };
 
+const DROPPED = 'net::ERR_NETWORK_CHANGED';
+
+/** Loads a page again if Chromium dropped it. */
+const loadAgain = (page: Page): Page['goto'] => {
+  const goto = page.goto.bind(page);
+  return async (...to) => {
+    for (;;) {
+      try {
+        return await goto(...to);
+      } catch (error) {
+        if (!String(error).includes(DROPPED)) throw error;
+        // The network may not be done changing, nor Chromium with its own page about it.
+        await page.waitForTimeout(500);
+      }
+    }
+  };
+};
+
 export const test = base.extend<Options & Fixtures>({
   leoArgs: [[], { option: true }],
   leoEnv: [{}, { option: true }],
@@ -41,13 +59,15 @@ export const test = base.extend<Options & Fixtures>({
   },
   page: async ({ page }, provide) => {
     // Chromium drops its requests when a test beside this one adds a Docker network or takes one
-    // away. The app asks Leo again for its data, but a lost stylesheet stays lost. Playwright's own
-    // requests are not dropped.
+    // away. The app asks Leo again for its data, but a lost page or stylesheet stays lost.
+    // Playwright's own requests are not dropped.
     await page.route('**/assets/**', async (route) => {
       // None once the test has stopped its Leo.
       const response = await route.fetch().catch(() => null);
       await (response === null ? route.abort() : route.fulfill({ response }));
     });
+    page.goto = loadAgain(page);
+    page.reload = (options) => page.goto(page.url(), options);
     await provide(page);
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   },
@@ -55,7 +75,7 @@ export const test = base.extend<Options & Fixtures>({
     const problems: string[] = [];
     page.on('console', (message) => {
       // See `page`: the app asks again.
-      if (message.text().includes('net::ERR_NETWORK_CHANGED')) return;
+      if (message.text().includes(DROPPED)) return;
       if (['error', 'warning'].includes(message.type())) problems.push(message.text());
     });
     page.on('pageerror', (error) => problems.push(error.message));
