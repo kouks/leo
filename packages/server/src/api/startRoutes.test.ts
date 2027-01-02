@@ -2,7 +2,7 @@ import { rmSync } from 'node:fs';
 
 import type { JobDetail } from '@leo/core/api';
 import type { Problem } from '@leo/core/problem';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { makeRepository } from '../git/gitFixture';
 import { startApi } from './apiFixture';
@@ -54,6 +54,45 @@ it('starts nothing with an input that is missing or can’t be used, and names i
     },
   ]);
   expect((await ask('/api/jobs/1'))[0]).toBe(404);
+});
+
+it('starts a job as the owner chose, and stops it after its spec', async () => {
+  const kept = { baseBranch: 'next', notes: 'Be quick', draftPr: true };
+  expect(await start({ ...NEW, ...kept, maxRounds: 5, approveSpec: true })).toEqual([
+    201,
+    { id: '1' },
+  ]);
+  await vi.waitFor(async () => {
+    const { summary, item } = await api.get<JobDetail>('/api/jobs/1');
+    expect(summary).toMatchObject({ status: 'waiting', currentStep: 'spec', maxRounds: 5 });
+    expect(item?.ask).toMatchObject({ kind: 'plan', prompt: 'Approve the spec?' });
+  });
+  const [started] = api.log.eventsOf('1');
+  expect(started).toMatchObject({ options: { ...kept, approve: ['spec'] } });
+});
+
+it('names each choice that it can’t take', async () => {
+  const wrong = { baseBranch: 'a b', maxRounds: 0, inputs: { ticket: [''], repo: ['acme/web'] } };
+  const [status, { fields }] = (await start({ ...NEW, ...wrong })) as [number, Problem];
+  expect(status).toBe(400);
+  expect(fields).toEqual({
+    baseBranch: 'That is no name for a branch',
+    maxRounds: 'Expected 1 to 10',
+    ticket: expect.stringContaining('Too small') as string,
+  });
+  expect(await start({ ...NEW, baseBranch: 'gone' })).toEqual([
+    400,
+    {
+      error: 'Check what the job is given',
+      fields: { baseBranch: 'acme/web has no branch "gone"' },
+    },
+  ]);
+  expect(await start({ ...NEW, baseBranch: 'down' })).toEqual([409, { error: 'git: down' }]);
+  expect((await ask('/api/jobs/1'))[0]).toBe(404);
+});
+
+it('tells how many jobs a new one would wait behind', async () => {
+  expect(await api.get('/api/queue')).toEqual({ ahead: 0 });
 });
 
 it('starts a job from a folder', async () => {

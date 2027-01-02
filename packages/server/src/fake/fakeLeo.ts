@@ -73,5 +73,6 @@ export const openFakeLeo = async (paceMs = PACE_MS) => {
     leo.db.close();
     return Promise.resolve();
   };
-  return { ...leo, executors, diffOf, tidy, leave };
+  const hasBranch = () => Promise.resolve(true);
+  return { ...leo, executors, diffOf, hasBranch, tidy, leave };
 };

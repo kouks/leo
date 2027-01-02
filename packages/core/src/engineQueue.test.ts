@@ -61,6 +61,20 @@ describe('agent slots', () => {
     expect(agents.started).toEqual(['1 spec', '2 spec', '3 spec', '4 spec', '2 build']);
   });
 
+  it('tell a new job how many it would wait behind', async () => {
+    const { agents, engine } = await startJobs(1, { agentSlots: 2 });
+    expect(engine.ahead()).toBe(0);
+    engine.startJob(TEMPLATE, INPUTS);
+    await settle();
+    expect(engine.ahead()).toBe(2);
+    engine.startJob(TEMPLATE, INPUTS);
+    await settle();
+    expect(engine.ahead()).toBe(3);
+    await agents.end('1 spec', new Error('boom'));
+    await agents.end('2 spec', new Error('boom'));
+    expect(engine.ahead()).toBe(0);
+  });
+
   it('are three unless told otherwise', async () => {
     const { agents, engine } = await startJobs(4);
     expect(agents.running()).toHaveLength(3);

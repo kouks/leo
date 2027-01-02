@@ -40,6 +40,13 @@ export const poster = (page: Page, link: string) => {
     page.request.post(origin + target, { headers: { origin }, ...(data && { data }) });
 };
 
+/** Changes what the API has as the web does. */
+export const patcher = (page: Page, link: string) => {
+  const { origin } = new URL(link);
+  return (target: string, data: object) =>
+    page.request.patch(origin + target, { headers: { origin }, data });
+};
+
 /** Asks the API as the web does. */
 export const getter = (page: Page, link: string) => {
   const { origin } = new URL(link);

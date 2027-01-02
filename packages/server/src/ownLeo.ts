@@ -48,6 +48,7 @@ export const openOwnLeo = async ({ home, hasDocker, keepFailedHours, complain }:
   return {
     ...leo,
     executors,
+    hasBranch: clones.hasBranch,
     diffOf: (job: Job, range: CommitRange) => clones.diff(sourceOf(job), range),
     /** Removes the files of jobs that are over, until the function it returns is called. */
     tidy: ({ ended }: Pick<Engine, 'ended'>) =>

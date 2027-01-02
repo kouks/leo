@@ -4,7 +4,7 @@
  * what its step should, except that the first thing it builds fails the repository's lint.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 
@@ -14,12 +14,13 @@ import {
   atHome,
   type Heard,
   inInputs,
-  inputs,
   interject,
   listen,
   mayUse,
   need,
+  needNoSecrets,
   needOwnersWord,
+  readGiven,
   resumed,
   say,
   session_id,
@@ -74,8 +75,7 @@ const runCommand = async (): Promise<boolean> => {
 };
 
 const spec = async (message: string): Promise<Answer | null> => {
-  need(readdirSync(inputs).join() === 'ticket.md', 'the task alone in the inputs folder');
-  const ticket = readFileSync(inInputs('ticket.md'), 'utf8');
+  const ticket = readGiven();
   say({ type: 'assistant', session_id, message: { content: [] } });
   spendPlan(ticket);
   const wish = wishIn(`${message}\n${await takeLong(ticket)}`);
@@ -104,8 +104,7 @@ const build = async (task: string, round: number): Promise<Answer | null> => {
 /** Does what the task says. Null when it asks the owner instead. */
 const work = async (task: string, message: string): Promise<Answer | null> => {
   const [, step, round] = /^Do the step "(\w+)", round (\d+)/.exec(task) ?? [];
-  need(process.env['CLAUDE_CODE_OAUTH_TOKEN'] === 'sk-ant-oat01-fake', 'its token');
-  need(process.env['OWNERS_SECRET'] === undefined, 'to be kept from the secrets of its owner');
+  needNoSecrets(task);
   if (step === 'Spec') return spec(message);
   needOwnersWord(task);
   if (step === 'Build') return build(task, Number(round));

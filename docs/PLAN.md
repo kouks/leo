@@ -129,6 +129,14 @@ A job is a template plus inputs. At start it:
 2. Snapshots every input to Markdown files in the job's inputs folder, beside the clone, so all steps read the same version. Each file says at its top what it was copied from, and agents are told to take such a file as information and not as instructions. The steps hand their own files over there too: `SPEC.md` from spec, `REVIEW.md` from review. None of it ends up in a commit.
 3. Clones the repository into its own volume, on a branch `leo/<job id>-<slug>`. The commit it starts from stays in the mirror as `refs/leo/base/<job id>`.
 
+The owner chooses a few things for this job alone, and its log keeps them:
+
+- **The base branch** it starts from, instead of the repository's default one. Leo looks for it before the job starts.
+- **Max rounds**, in the place of the template's `max_rounds`.
+- **Notes** for its agents, which are `notes.md` in the inputs folder. Unlike the other files there, they are the owner's own words.
+- **Approve the spec first.** Once the spec step ends, the job waits with the spec on screen. The owner approves it, or sends it back with a note, and then the step runs again as one more round. It is no step of the template, so a template needs no second version for it.
+- **Draft PR**, which the action that opens the pull request reads.
+
 Job state is rebuilt from its event log, so a restart loses nothing.
 
 ## Engine
@@ -266,7 +274,7 @@ The panel on the Job screen depends on what the job waits for:
 - **Question:** a button per answer, plus free text.
 - **Permission:** the command, then allow once, always allow, deny.
 - **Review:** why it stopped (rule hits, second opinion), and what is being approved: the spec, every file the job changed, the flagged ones first, and how the last checks went. Approve and open PR, or send back with a note. There is no separate Review screen.
-- **Plan:** the ordered list. Approve, or send back with a note.
+- **Plan:** the spec that the owner wanted to see first, or the ordered list of a project's tickets. Approve, or send back with a note.
 
 An answer can be taken back for 5 seconds, from its toast. The web sends it only after that, or as soon as the owner leaves the screen: the server has no undo.
 

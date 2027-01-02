@@ -6,8 +6,11 @@ import type { Template, TemplateStep } from './template';
 
 export type JobStatus = 'running' | 'waiting' | 'paused' | 'done' | 'failed' | 'stopped';
 
-/** `human`: the step needs the owner's answer. `round_limit`: the next step has no rounds left. */
-export type WaitReason = 'human' | 'round_limit';
+/**
+ * `human`: the step needs the owner's answer. `approval`: the owner has to approve what the step
+ * made. `round_limit`: the next step has no rounds left.
+ */
+export type WaitReason = 'human' | 'approval' | 'round_limit';
 
 /** The owner pauses a job, or interrupts its agent, and it stays so until they say. */
 export type PauseReason = 'owner' | 'interrupt' | 'usage_limit';
@@ -24,12 +27,25 @@ export type OwnerMessage = { readonly text: string; readonly isRead: boolean };
 
 export type StepResult = { readonly outcome: string; readonly note: string | null };
 
+/** What the owner chose for this one job. */
+export type JobOptions = {
+  /** Without it, the branch the repository is on. */
+  readonly baseBranch?: string;
+  /** What else they have to say to the agents, in Markdown. */
+  readonly notes?: string;
+  /** The steps whose results they approve before the job goes on, by key. */
+  readonly approve?: readonly string[];
+  /** Whether the pull request starts as a draft. */
+  readonly draftPr?: boolean;
+};
+
 /** A template plus inputs, and how far it has come. */
 export type Job = {
   readonly id: string;
   readonly template: JobTemplate;
   /** By input name. A list, because an input may take many. */
   readonly inputs: Readonly<Record<string, readonly ResolvedInput[]>>;
+  readonly options: JobOptions;
   readonly status: JobStatus;
   /** Why the job is waiting or paused, or why it failed. */
   readonly reason: string | null;
@@ -51,6 +67,8 @@ export type Job = {
   readonly session: string | null;
   /** What the current step ended with, or null while it has not ended. */
   readonly outcome: string | null;
+  /** What the owner chose about what the current step made. Null until they have. */
+  readonly approval: string | null;
   /** What the last step to end had to say to the next one. */
   readonly note: string | null;
   /** What each step ended with the last time, by key. */

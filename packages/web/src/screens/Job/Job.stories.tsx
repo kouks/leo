@@ -4,11 +4,18 @@ import type { Activity } from '@leo/core/activity';
 import type { JobDetail, JobSummary } from '@leo/core/api';
 import type { Ask } from '@leo/core/ask';
 
-import { itemOf, QUESTION } from '@/data/askFixture';
+import { activityOf } from '@/data/activityFixture';
+import { itemOf, PLAN, QUESTION } from '@/data/askFixture';
 import { CONTROLS } from '@/data/controlsFixture';
 import { detailOf, fixtureStore, jobOf, ticketOf } from '@/data/leoFixture';
 import type { LeoState } from '@/data/leoState';
-import { LOGIN, LOGIN_DIFFS, LOGIN_UNREAD, loginActivity } from '@/data/loginFixture';
+import {
+  LOGIN,
+  LOGIN_DIFFS,
+  LOGIN_SPEC_RUN,
+  LOGIN_UNREAD,
+  loginActivity,
+} from '@/data/loginFixture';
 import { THEME_ASK, THEME_DIFF, THEME_DONE, THEME_WAITING } from '@/data/themeFixture';
 import { LeoContext } from '@/data/useLeo';
 import { Toaster } from '@/ui/Toaster/Toaster';
@@ -83,6 +90,16 @@ export const Asking: Story = login(
   { status: 'waiting', waitingOn: { kind: 'question', ask: QUESTION.prompt } },
   LOGIN,
   { item: { ...itemOf(QUESTION), step: 'review' } },
+);
+
+/** The owner wanted to see the spec before anything is built. */
+export const Plan: Story = login(
+  {
+    ...{ status: 'waiting', currentStep: 'spec', round: 1 },
+    waitingOn: { kind: 'plan', ask: PLAN.prompt },
+  },
+  activityOf([LOGIN_SPEC_RUN, PLAN.prompt]),
+  { item: { ...itemOf(PLAN), step: 'spec' }, unread: [] },
 );
 
 /** With what is being approved. */

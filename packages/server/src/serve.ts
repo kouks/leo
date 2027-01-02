@@ -27,10 +27,10 @@ export const startLeo = async (options: LeoOptions): Promise<HttpServer> => {
   const routes = apiRoutes({
     ...leo,
     ...engine,
-    startJob: (template, inputs) => {
+    startJob: (...job) => {
       const problem = obstacle(options);
       if (problem !== null) throw new Refusal(409, problem);
-      return engine.startJob(template, inputs);
+      return engine.startJob(...job);
     },
   });
   try {

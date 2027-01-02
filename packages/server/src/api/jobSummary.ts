@@ -39,7 +39,9 @@ export const nameOf = ({ template }: Job, step: string): string =>
 export const inputsOf = ({
   template,
   inputs,
-}: Pick<Job, 'template' | 'inputs'>): readonly JobInput[] =>
+}: Omit<Given, 'template'> & {
+  readonly template: Pick<JobTemplate, 'inputs'>;
+}): readonly JobInput[] =>
   Object.entries(template.inputs).flatMap(([name, { type }]) =>
     (inputs[name] ?? []).map(({ ref, title, url }) => ({
       type,
@@ -49,7 +51,9 @@ export const inputsOf = ({
     })),
   );
 
-type Given = Pick<Job, 'template' | 'inputs'>;
+type Given = Pick<Job, 'inputs'> & {
+  readonly template: Pick<JobTemplate, 'title' | 'inputs'>;
+};
 
 /** What the job is about: the first thing it can't do without. */
 const sourceOf = (job: Given): JobInput | null => {

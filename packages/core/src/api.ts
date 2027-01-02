@@ -115,23 +115,6 @@ export type JobDiff = {
   readonly isCut: boolean;
 };
 
-/** What `POST /api/jobs` takes. It answers with the `id` of the job it started. */
-export type NewJob = {
-  /** The template's slug. */
-  readonly template: string;
-  /** What to give it, such as `LIN-482`, by the names of the template's inputs. */
-  readonly inputs: Readonly<Record<string, readonly string[]>>;
-};
-
-/** What `POST /api/jobs/local` takes: a job that needs no outside service. */
-export type NewLocalJob = Pick<NewJob, 'template'> & {
-  /** The folder of a git repository on this machine. */
-  readonly repository: string;
-  readonly name: string;
-  /** What to do, in Markdown. */
-  readonly task: string;
-};
-
 /** Something happened to a job: what it is now, and what the event adds to its screen. */
 export type JobMessage = {
   readonly type: 'job';

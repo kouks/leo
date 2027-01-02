@@ -8,6 +8,7 @@ instructions:
     Turn the job's task into a short spec for the agent that will build it.
     Read the files in the inputs folder, then the parts of the repository they concern.
     Write SPEC.md in the inputs folder: one paragraph on what changes and why, then a list of what has to be true when it is done, naming the files involved. Leave out what nobody asked for.
+    If SPEC.md is there already, the owner read it and sent it back: change what they ask for, and keep the rest.
     Where the task is unclear and the answer would change what gets built, ask the owner. For the rest, pick the simplest reading and say so in the spec.
     Do not change the repository.
     End with ok once SPEC.md is written.

@@ -171,7 +171,7 @@ Split long files by concern, extract helpers, and use early returns and lookup t
 - **A test must be able to fail.** Change what it checks and watch it go red before trusting it.
 - **End-to-end tests** (`tests/e2e/*.spec.ts`, Playwright) use Leo as the owner does: `leo serve` as its own process, the built web UI and a browser, on a desktop and a phone.
   - A ticket that adds something the owner relies on adds its end-to-end test, as complete as it can be: no mocks between the browser and the database. Only agents are fake, since a real one uses the owner's subscription. Their containers are real.
-  - A real job's agents are played by `tests/e2e/fakeClaude.ts`, in an image of its own that `LEO_AGENT_IMAGE` names, or on the host by `LEO_CLAUDE_PATH`. The containers, the Agent SDK, the clone, git and the checks are real. `tests/e2e/bin/gh` stands in for the GitHub CLI.
+  - A real job's agents are played by `tests/e2e/fakeClaude.ts`, in an image of its own that `LEO_AGENT_IMAGE` names, or on the host by `LEO_CLAUDE_PATH`. The containers, the Agent SDK, the clone, git and the checks are real. `tests/e2e/bin/gh` stands in for the GitHub CLI, and `fakeServices.ts` for Linear and Notion.
   - `leoTest.ts` has the fixtures. `leo` is a Leo with an empty data folder of its own, and `ownersPage` a page signed in to it, which fails the test on any error in the browser's console. Each screen gets `expectAccessible`.
 - **Component tests** (`Foo.test.tsx`): query by role and name, as a user finds things.
 

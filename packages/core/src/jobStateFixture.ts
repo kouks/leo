@@ -1,5 +1,5 @@
 import { ASK } from './engineFixture';
-import type { JobTemplate } from './job';
+import type { JobTemplate, WaitReason } from './job';
 import type { JobEvent } from './jobEvent';
 
 /** What the tests of a job's state share. */
@@ -28,7 +28,7 @@ export const TEMPLATE: JobTemplate = {
 export const started = (template = TEMPLATE) => on({ type: 'started', template, inputs: {} });
 export const enter = (step: string) => on({ type: 'step_started', step });
 export const end = (step: string, outcome: string) => on({ type: 'step_ended', step, outcome });
-export const waits = (step: string, reason: 'human' | 'round_limit') =>
+export const waits = (step: string, reason: WaitReason) =>
   on({ type: 'waiting', step, reason, ask: ASK });
 
 export const FRESH = [started()];

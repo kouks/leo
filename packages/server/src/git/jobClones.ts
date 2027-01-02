@@ -26,6 +26,8 @@ export type JobSource = {
 export type CommitRange = { readonly from: string | null; readonly to: string };
 
 export type JobClones = {
+  /** Whether a repository has a branch of this name. */
+  readonly hasBranch: (repository: string, branch: string) => Promise<boolean>;
   /** The job's workspace, with a clone on a branch of its own. Makes it if there is none. */
   readonly open: (source: JobSource) => Promise<Workspace>;
   /** Copies the job's commits into Leo's mirror. Returns the last one, and what changed since `from`. */
@@ -78,6 +80,8 @@ export const createJobClones = (
   files: JobFiles,
   locate: Locate = (folder) => Promise.resolve(folder),
 ): JobClones => ({
+  hasBranch: async (repository, branch) =>
+    mirrorOf(dataDir, repository).hasBranch(await locate(repository), branch),
   open: async (source) => {
     const mirror = mirrorOf(dataDir, source.repository);
     if (!files.isMade(source.jobId)) await make(source, { files, mirror, locate });

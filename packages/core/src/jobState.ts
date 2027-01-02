@@ -42,7 +42,7 @@ const TAKES: Readonly<Record<Place, readonly (Exclude<EventType, 'waiting'> | Wa
     'stopped',
     'failed',
   ],
-  between_steps: ['step_started', 'round_limit', 'paused', 'stopped', 'failed', 'done'],
+  between_steps: ['step_started', 'approval', 'round_limit', 'paused', 'stopped', 'failed', 'done'],
   waiting: ['answered', 'stopped'],
   paused: ['message', 'resumed', 'stopped'],
   stopped: [],
@@ -87,6 +87,7 @@ const stepAfter = (job: Job, event: JobEvent): Partial<Job> => {
   return {
     currentStep: step,
     outcome: null,
+    approval: null,
     ...NOTHING_ASKED,
     answers: job.answers.filter(({ ask }) => ask.kind !== 'permission'),
     session: null,
@@ -107,7 +108,11 @@ const askAfter = (job: Job, event: JobEvent): Partial<Job> => {
   if (event.type === 'waiting') return { ask: event.ask };
   if (event.type !== 'answered') return { ask: null };
   const answer = { ask: must(ask, 'A job that waits has an ask'), answer: event.answer };
-  return { ask: null, answer, answers: [...answers, answer], allowed: allowedAfter(job, answer) };
+  const isApproval = job.reason === 'approval' && 'choice' in event.answer;
+  return {
+    ...{ ask: null, answer, answers: [...answers, answer], allowed: allowedAfter(job, answer) },
+    ...(isApproval && { approval: event.answer.choice }),
+  };
 };
 
 /** The job after an event. Throws if the event cannot happen to the job as it is. */
@@ -115,11 +120,11 @@ export const applyEvent = (job: Job | undefined, event: JobEvent): Job => {
   if (job === undefined) {
     const { jobId: id, type } = event;
     invariant(type === 'started', `Job ${id} has not started, so it cannot take ${type}`);
-    const { template, inputs } = event;
+    const { template, inputs, options = {} } = event;
     const position = { currentStep: null, queued: false, session: null, outcome: null, rounds: {} };
-    const handover = { note: null, results: {}, checks: [], commit: null };
+    const handover = { approval: null, note: null, results: {}, checks: [], commit: null };
     const halt = { reason: null, ...NOTHING_ASKED, answers: [], messages: [], allowed: {} };
-    return { id, template, inputs, status: 'running', ...halt, ...position, ...handover };
+    return { id, template, inputs, options, status: 'running', ...halt, ...position, ...handover };
   }
   invariant(
     event.jobId === job.id && fits(job, event),
