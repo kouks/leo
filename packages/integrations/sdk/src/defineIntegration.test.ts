@@ -4,7 +4,12 @@ import { z } from 'zod';
 import { secret } from './configFields';
 import { defineAction, defineIntegration, defineTool } from './defineIntegration';
 
-const CONTEXT = { config: {}, signal: new AbortController().signal };
+const CONTEXT = {
+  config: {},
+  signal: new AbortController().signal,
+  key: 'key',
+  say: () => Promise.resolve(),
+};
 
 it('names the inputs after their integration', () => {
   const { inputs } = defineIntegration({

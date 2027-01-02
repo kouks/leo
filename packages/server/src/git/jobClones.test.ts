@@ -213,5 +213,5 @@ it.each([
   ['a'.repeat(39) + ' bcd', `leo/7-${'a'.repeat(39)}`],
   ['../../etc/passwd; rm -rf', 'leo/7-etc-passwd-rm-rf'],
 ])('names the branch of "%s"', (name, branch) => {
-  expect(branchOf({ jobId: '7', name, repository: '' })).toBe(branch);
+  expect(branchOf({ jobId: '7', name })).toBe(branch);
 });

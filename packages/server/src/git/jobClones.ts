@@ -41,7 +41,7 @@ export type JobClones = {
 const MAX_SLUG = 40;
 
 /** `leo/14-csv-export` */
-export const branchOf = ({ jobId, name }: JobSource): string => {
+export const branchOf = ({ jobId, name }: Pick<JobSource, 'jobId' | 'name'>): string => {
   const words = name.toLowerCase().match(/[a-z0-9]+/g) ?? [];
   const slug = words.join('-').slice(0, MAX_SLUG).replace(/-$/, '');
   return `leo/${[jobId, slug].filter(Boolean).join('-')}`;

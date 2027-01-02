@@ -11,14 +11,14 @@ type About = {
   readonly integrations: Registry;
   /** The integration's id. */
   readonly server: string;
-  readonly signal: AbortSignal;
+  readonly context: StepContext;
 };
 
-const inTime = (signal: AbortSignal) => AbortSignal.any([signal, AbortSignal.timeout(CALL_MS)]);
+const inTime = ({ signal }: StepContext) => AbortSignal.any([signal, AbortSignal.timeout(CALL_MS)]);
 
 /** Something to look up. */
 const readTool = (
-  { integrations, server, signal }: About,
+  { integrations, server, context }: About,
   { id, name, description, inputSchema, run }: AgentTool,
 ): LeoTool => ({
   ...{ server, id, description, inputSchema },
@@ -26,18 +26,19 @@ const readTool = (
     // Each time anew: the owner may have switched it off in the meantime.
     const { integration, call } = integrations.open(server);
     await report({ type: 'output', ...callLine(integration.name, name, input) });
-    return call((context) => run(input, context), inTime(signal));
+    return call((given) => run(input, given), inTime(context));
   },
 });
 
 /** Something that the agent asks for, and Leo does. */
 const writeTool = (
-  { integrations, server, signal }: About,
+  { integrations, server, context }: About,
   { id, description, inputSchema }: Action,
 ): LeoTool => ({
   ...{ server, id, description, inputSchema },
   run: async (parameters, report: Report) => {
-    const wanted = { integration: server, action: id, parameters, signal: inTime(signal), report };
+    const signal = inTime(context);
+    const wanted = { integration: server, action: id, parameters, context, signal, report };
     try {
       return await performAction(integrations, wanted);
     } catch (error) {
@@ -50,7 +51,8 @@ const writeTool = (
 /** What the integrations that are on give the agent of a step, as far as the step lets it. */
 export const integrationTools =
   (integrations: Registry): ToolsOf =>
-  ({ step: { definition }, signal }: StepContext) => {
+  (context) => {
+    const { definition } = context.step;
     if (definition.type !== 'agent') return [];
     const { integrations: access } = definition.access;
     return integrations
@@ -58,7 +60,7 @@ export const integrationTools =
       .filter(({ id, isEnabled }) => isEnabled && (access[id] ?? 'off') !== 'off')
       .flatMap(({ id }) => {
         const { integration } = integrations.open(id);
-        const about = { integrations, server: id, signal };
+        const about = { integrations, server: id, context };
         const actions = access[id] === 'read-write' ? integration.actions : [];
         return [
           ...integration.tools.map((tool) => readTool(about, tool)),

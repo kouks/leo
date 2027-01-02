@@ -1,9 +1,16 @@
-import type { Action, AgentTool, Integration, IntegrationContext } from '@leo/core/integration';
+import type {
+  Action,
+  ActionContext,
+  AgentTool,
+  Integration,
+  IntegrationContext,
+} from '@leo/core/integration';
 import { prettifyError, type z } from 'zod';
 
 /** All that an integration needs of Leo: it does not import core. */
 export type {
   Action,
+  ActionContext,
   AgentTool,
   FoundInput,
   InputType,
@@ -23,9 +30,12 @@ export const defineIntegration = ({
   inputs: inputs.map((input) => ({ ...input, id: `${integration.id}.${input.id}` })),
 });
 
-type Typed<Kind, Schema extends z.ZodObject, Result> = Omit<Kind, 'inputSchema' | 'run'> & {
+type Typed<Kind, Schema extends z.ZodObject, Result, Context = IntegrationContext> = Omit<
+  Kind,
+  'inputSchema' | 'run'
+> & {
   readonly inputSchema: Schema;
-  readonly run: (input: z.output<Schema>, context: IntegrationContext) => Promise<Result>;
+  readonly run: (input: z.output<Schema>, context: Context) => Promise<Result>;
 };
 
 /** An input that does not fit is explained to whoever sent it: an agent can try again. */
@@ -45,7 +55,7 @@ export const defineTool = <Schema extends z.ZodObject>(
 
 /** The same for an action, which ends with one of its own outcomes. */
 export const defineAction = <Schema extends z.ZodObject, const Outcomes extends readonly string[]>(
-  action: Typed<Omit<Action, 'outcomes'>, Schema, NoInfer<Outcomes>[number]> & {
+  action: Typed<Omit<Action, 'outcomes'>, Schema, NoInfer<Outcomes>[number], ActionContext> & {
     readonly outcomes: Outcomes;
   },
 ): Action => ({

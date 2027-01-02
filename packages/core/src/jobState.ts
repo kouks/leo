@@ -75,7 +75,8 @@ const NOTHING_ASKED = { ask: null, answer: null };
 const stepAfter = (job: Job, event: JobEvent): Partial<Job> => {
   if (event.type === 'step_ended') {
     const { outcome, note = null, checks = [], commit = job.commit } = event;
-    return { outcome, note, checks, commit, ...NOTHING_ASKED };
+    const results = { ...job.results, [event.step]: { outcome, note } };
+    return { outcome, note, results, checks, commit, ...NOTHING_ASKED };
   }
   if (event.type === 'step_event' && event.event.type === 'session') {
     return { session: event.event.id, answer: null };
@@ -116,7 +117,7 @@ export const applyEvent = (job: Job | undefined, event: JobEvent): Job => {
     invariant(type === 'started', `Job ${id} has not started, so it cannot take ${type}`);
     const { template, inputs } = event;
     const position = { currentStep: null, queued: false, session: null, outcome: null, rounds: {} };
-    const handover = { note: null, checks: [], commit: null };
+    const handover = { note: null, results: {}, checks: [], commit: null };
     const halt = { reason: null, ...NOTHING_ASKED, answers: [], messages: [], allowed: {} };
     return { id, template, inputs, status: 'running', ...halt, ...position, ...handover };
   }
