@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { userEvent } from 'storybook/test';
+import { fn, userEvent } from 'storybook/test';
 
 import { ticketOf } from '@/data/leoFixture';
 
@@ -45,17 +45,31 @@ const meta = {
       job('waiting', 'your_review', { number: 11, name: 'Dark mode', statusLabel: 'Review' }),
       job('running', 'watch_ci', { number: 9, name: 'Invoice footer', statusLabel: 'Working' }),
       job('paused', 'checks', { number: 8, name: 'Search bug', statusLabel: 'Paused' }),
-      job('failed', 'review', { number: 7, name: 'Password reset', statusLabel: 'Failed' }),
-      job('done', 'watch_ci', { number: 6, name: 'Team invites', statusLabel: 'Done' }),
     ],
   },
+  parameters: { layout: 'fullscreen' },
 } satisfies Meta<typeof StageMatrix>;
 
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const EveryState: Story = {};
+export const Active: Story = {};
+
+export const WithFinished: Story = {
+  args: {
+    count: 25,
+    jobs: [
+      ...meta.args.jobs,
+      job('done', 'watch_ci', { number: 7, name: 'Password reset', statusLabel: 'Done' }),
+      job('failed', 'checks', { number: 6, name: 'Webhook retries', statusLabel: 'Failed' }),
+      job('stopped', 'build', { number: 5, name: 'Avatar upload', statusLabel: 'Stopped' }),
+    ],
+    more: { count: 17, onPress: fn() },
+  },
+};
+
+export const Phone: Story = { ...WithFinished, globals: { viewport: { value: 'mobile1' } } };
 
 export const RowFocused: Story = {
   play: async () => {
@@ -67,14 +81,3 @@ export const RowFocused: Story = {
 };
 
 export const NoJobs: Story = { args: { jobs: [] } };
-
-/** The table scrolls in its own box. */
-export const Narrow: Story = {
-  decorators: [
-    (StoryView) => (
-      <div style={{ width: 480 }}>
-        <StoryView />
-      </div>
-    ),
-  ],
-};

@@ -66,3 +66,37 @@ it('opens the job from its link', () => {
   fireEvent.click(link);
   expect(handleClick).toHaveBeenCalledOnce();
 });
+
+it('says how a job ended, and keeps quiet about one that goes on', () => {
+  render(
+    <StageMatrix
+      {...TEMPLATE}
+      steps={STEPS}
+      jobs={[
+        { ...JOB, status: 'running', currentStep: 'build', statusLabel: 'Working' },
+        { ...JOB, id: 'b', status: 'failed', currentStep: 'build', statusLabel: 'Failed' },
+      ]}
+    />,
+  );
+  const ends = screen.getAllByRole('row').map((row) => row.lastElementChild?.textContent);
+  expect(ends).toEqual(['', '2 min', 'Failed 2 min']);
+  screen.getByRole('rowheader', { name: /CSV export ?, Build, Failed$/ });
+});
+
+it('counts its jobs, and offers those that it does not show', () => {
+  const handleMore = vi.fn();
+  render(
+    <StageMatrix
+      {...TEMPLATE}
+      steps={STEPS}
+      jobs={[]}
+      count={17}
+      more={{ count: 17, onPress: handleMore }}
+    />,
+  );
+  within(screen.getByRole('table', { name: 'Implement a feature' })).getByRole('columnheader', {
+    name: 'Implement a feature 17',
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Show 17 more' }));
+  expect(handleMore).toHaveBeenCalledOnce();
+});
