@@ -1,5 +1,4 @@
-import { must } from '@leo/core/assert';
-import type { Integration, ResolvedInput } from '@leo/core/integration';
+import type { FoundInput, Integration } from '@leo/core/integration';
 import { secret, text } from '@leo/integrations-sdk/configFields';
 import {
   defineAction,
@@ -11,47 +10,49 @@ import { z } from 'zod';
 
 import { CAST } from './cast';
 
-const TICKETS: readonly ResolvedInput[] = CAST.map(({ source, name }) => ({
+const TICKETS: readonly FoundInput[] = CAST.map(({ source, name }) => ({
   ref: source,
   title: name,
   url: `https://linear.app/acme/issue/${source}`,
 }));
 
-const PAGES: readonly ResolvedInput[] = ['Export guidelines', 'Data model'].map((title, index) => ({
+const PAGES: readonly FoundInput[] = ['Export guidelines', 'Data model'].map((title, index) => ({
   ref: `page-${index + 1}`,
   title,
   url: `https://www.notion.so/page-${index + 1}`,
 }));
 
-const REPOSITORIES: readonly ResolvedInput[] = ['acme/web', 'acme/api'].map((name) => ({
+const REPOSITORIES: readonly FoundInput[] = ['acme/web', 'acme/api'].map((name) => ({
   ref: name,
   title: name,
   url: `https://github.com/${name}`,
 }));
 
-const inputOf = (id: string, name: string, all: readonly ResolvedInput[]): InputType => ({
+const matching = (query: string, all: readonly FoundInput[]) =>
+  all.filter(({ title }) => title.toLowerCase().includes(query.toLowerCase()));
+
+const inputOf = (id: string, name: string, all: readonly FoundInput[]): InputType => ({
   id,
   name,
-  resolve: async (ref) =>
-    Promise.resolve(
-      must(
-        all.find((each) => each.ref === ref),
-        `No ${name.toLowerCase()} "${ref}"`,
-      ),
-    ),
-  snapshot: async ({ title }) => Promise.resolve(`What ${title} says.`),
+  resolve: (ref) => Promise.resolve(all.find((each) => each.ref === ref) ?? null),
+  search: (query) => Promise.resolve(matching(query, all)),
 });
 
-const searchIn = (description: string, all: readonly ResolvedInput[]) =>
+/** One that has something to read. */
+const textOf = (...about: Parameters<typeof inputOf>): InputType => ({
+  ...inputOf(...about),
+  snapshot: ({ title }) => Promise.resolve(`What ${title} says.`),
+});
+
+const searchIn = (description: string, all: readonly FoundInput[]) =>
   defineTool({
     id: 'search',
     name: 'Search',
     description,
     inputSchema: z.strictObject({ query: z.string() }),
-    run: async ({ query }) =>
+    run: ({ query }) =>
       Promise.resolve(
-        all
-          .filter(({ title }) => title.toLowerCase().includes(query.toLowerCase()))
+        matching(query, all)
           .map(({ ref, title }) => `${ref} ${title}`)
           .join('\n'),
       ),
@@ -83,7 +84,7 @@ export const FAKE_INTEGRATIONS: readonly Integration[] = [
       apiKey: secret('API key'),
       team: text('Default team').exactOptional(),
     }),
-    inputs: [inputOf('ticket', 'Ticket', TICKETS)],
+    inputs: [textOf('ticket', 'Ticket', TICKETS)],
     tools: [searchIn('Searches the tickets.', TICKETS)],
     actions: [comment],
     check: ({ config: { apiKey } }) =>
@@ -95,7 +96,7 @@ export const FAKE_INTEGRATIONS: readonly Integration[] = [
     id: 'notion',
     name: 'Notion',
     configSchema: z.strictObject({ token: secret('API token') }),
-    inputs: [inputOf('page', 'Page', PAGES)],
+    inputs: [textOf('page', 'Page', PAGES)],
     tools: [searchIn('Searches the pages.', PAGES)],
     actions: [],
   }),

@@ -2,7 +2,7 @@ import type { Activity } from './activity';
 import type { AskKind, InboxItem } from './ask';
 import type { ControlProblems } from './controls';
 import type { PlanUsage } from './executor';
-import type { ResolvedInput } from './integration';
+import type { FoundInput } from './integration';
 import type { IntegrationsMessage } from './integrationApi';
 import type { Job, JobTemplate } from './job';
 import type { Step } from './step';
@@ -27,7 +27,7 @@ export type TemplateSummary = Pick<JobTemplate, 'name' | 'title'> & {
 export type AskSummary = { readonly kind: AskKind; readonly ask: string };
 
 /** Something a job was given, such as a ticket. */
-export type JobInput = Omit<ResolvedInput, 'markdown'> & {
+export type JobInput = FoundInput & {
   /** `github.repository` */
   readonly type: string;
 };
@@ -119,6 +119,12 @@ export type JobDiff = {
 export type NewJob = {
   /** The template's slug. */
   readonly template: string;
+  /** What to give it, such as `LIN-482`, by the names of the template's inputs. */
+  readonly inputs: Readonly<Record<string, readonly string[]>>;
+};
+
+/** What `POST /api/jobs/local` takes: a job that needs no outside service. */
+export type NewLocalJob = Pick<NewJob, 'template'> & {
   /** The folder of a git repository on this machine. */
   readonly repository: string;
   readonly name: string;

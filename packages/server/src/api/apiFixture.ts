@@ -1,4 +1,4 @@
-import type { JobDiff, NewJob } from '@leo/core/api';
+import type { JobDiff } from '@leo/core/api';
 import { createEngine } from '@leo/core/engine';
 import type { Executors, StepEvent } from '@leo/core/executor';
 import { type FakeScript, fakeExecutors } from '@leo/core/fakeExecutors';
@@ -82,13 +82,8 @@ const complain = (line: string) => {
 /** An empty Leo that answers over HTTP, with a client that is signed in. */
 export const startApi = async () => {
   const leo = openLeo(':memory:', { integrations: FAKE_INTEGRATIONS });
-  const jobs: NewJob[] = [];
-  const startJob = (job: NewJob): string => {
-    jobs.push(job);
-    return '1';
-  };
   const engine = createEngine({ ...leo, executors: fakeExecutors() });
-  const routes = apiRoutes({ ...leo, ...engine, startJob, diffOf });
+  const routes = apiRoutes({ ...leo, ...engine, diffOf });
   const server = await startHttpServer({ port: 0, webDir: '', routes, complain });
   /** Runs a job until it is over or needs the owner. Returns its id. */
   const run = async (outcomes: FakeScript, { inputs = INPUTS, ...told }: RunOptions = {}) => {
@@ -103,8 +98,6 @@ export const startApi = async () => {
     ...(await signIn(server.link)),
     log: leo.log,
     link: server.link,
-    /** The jobs it was asked to start. */
-    jobs,
     run,
     close: async () => {
       await server.close();

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-import type { NewJob } from '@leo/core/api';
+import type { NewLocalJob } from '@leo/core/api';
 
 import { leoHome } from './leo';
 import type { Output } from './output';
@@ -14,10 +14,10 @@ const nameOf = (task: string): string =>
   (task.trim().split('\n')[0] ?? '').replace(/^#+\s*/, '').slice(0, 200);
 
 /** Asks the running Leo, as its own page would. Returns the new job's address. */
-const post = async (link: string, job: NewJob): Promise<string> => {
+const post = async (link: string, job: NewLocalJob): Promise<string> => {
   const { origin } = new URL(link);
   const { headers } = await fetch(link, { redirect: 'manual' });
-  const response = await fetch(`${origin}/api/jobs`, {
+  const response = await fetch(`${origin}/api/jobs/local`, {
     method: 'POST',
     headers: {
       origin,

@@ -1,14 +1,24 @@
 import { isDeepStrictEqual } from 'node:util';
 
 import type { Problem } from '@leo/core/problem';
-import { must } from '@leo/core/assert';
-import type { Integration } from '@leo/core/integration';
+import type { Integration, IntegrationContext } from '@leo/core/integration';
 import type { IntegrationChange, IntegrationSummary } from '@leo/core/integrationApi';
 import type { IntegrationSetting, IntegrationSettings } from '@leo/core/integrationSettings';
 import type { KnownInputTypes } from '@leo/core/validateTemplate';
 
+import { Refusal } from '../http/request';
 import { callIntegration } from './callIntegration';
 import { fieldsOf, readConfig } from './configFields';
+
+/** An integration that is on, and the way to call it. */
+export type OpenIntegration = {
+  readonly integration: Integration;
+  /** Throws a `Refusal` with what went wrong, and no secrets. */
+  readonly call: <T>(
+    work: (context: IntegrationContext) => Promise<T>,
+    signal?: AbortSignal,
+  ) => Promise<T>;
+};
 
 /** The integrations that Leo comes with, and what the owner set for each. */
 export type Registry = {
@@ -16,13 +26,16 @@ export type Registry = {
   readonly list: () => readonly IntegrationSummary[];
   /** For the validation of templates. */
   readonly inputTypes: () => KnownInputTypes;
+  /** Throws a `Refusal` if there is none by that id, or if it is off. */
+  readonly open: (id: string) => OpenIntegration;
   /** Returns what is wrong with the change, or null once it is kept. */
   readonly change: (id: string, change: IntegrationChange) => Promise<Problem | null>;
   /** Calls back after each change, and returns the way to stop. */
   readonly subscribe: (listener: () => void) => () => void;
 };
 
-const CHECK_MS = 10_000;
+/** How long an outside service may take to answer. */
+const CALL_MS = 10_000;
 
 const namesOf = (all: readonly { readonly name: string }[]) => all.map(({ name }) => name);
 
@@ -79,13 +92,22 @@ const checkProblem = async (
   const isNew = !isDeepStrictEqual(before.config, after.config);
   const isTurnedOn = after.isEnabled && !before.isEnabled;
   if (check === undefined || !(isNew || isTurnedOn)) return null;
-  const context = { config: after.config, signal: AbortSignal.timeout(CHECK_MS) };
+  const context = { config: after.config, signal: AbortSignal.timeout(CALL_MS) };
   try {
     await callIntegration({ integration, context, work: check });
     return null;
   } catch (error) {
     return (error as Error).message;
   }
+};
+
+const openKnown = ({ integration, setting }: Known): OpenIntegration => {
+  if (!isOn(integration, setting)) throw new Refusal(409, `${integration.name} is switched off`);
+  return {
+    integration,
+    call: (work, signal = AbortSignal.timeout(CALL_MS)) =>
+      callIntegration({ integration, context: { config: setting.config, signal }, work }),
+  };
 };
 
 export const createRegistry = (
@@ -95,15 +117,16 @@ export const createRegistry = (
   const listeners = new Set<() => void>();
   const all = (): readonly Known[] =>
     integrations.map((integration) => ({ integration, setting: settings.get(integration.id) }));
-  const find = (id: string): Known =>
-    must(
-      all().find(({ integration }) => integration.id === id),
-      `There is no integration "${id}"`,
-    );
+  const find = (id: string): Known => {
+    const known = all().find(({ integration }) => integration.id === id);
+    if (known === undefined) throw new Refusal(404, `There is no integration "${id}"`);
+    return known;
+  };
 
   return {
     list: () => all().map(({ integration, setting }) => summaryOf(integration, setting)),
     inputTypes: () => inputTypesOf(all()),
+    open: (id) => openKnown(find(id)),
     change: async (id, change) => {
       const { integration, setting } = find(id);
       const next = nextSetting(integration, setting, change);

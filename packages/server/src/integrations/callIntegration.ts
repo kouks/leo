@@ -1,5 +1,6 @@
 import type { Integration, IntegrationContext } from '@leo/core/integration';
 
+import { Refusal } from '../http/request';
 import { fieldsOf } from './configFields';
 
 type Call<T> = {
@@ -17,12 +18,16 @@ const secretsIn = ({ integration, context: { config } }: About): readonly string
     .filter((value) => typeof value === 'string');
 
 /** An error's words without the integration's secrets. What else it holds is left behind. */
-const cleaned = (error: unknown, about: About): Error => {
+const cleaned = (error: unknown, about: About): Refusal => {
   const message = error instanceof Error ? error.message : String(error);
-  return new Error(secretsIn(about).reduce((text, each) => text.replaceAll(each, '•••'), message));
+  const secrets = secretsIn(about);
+  return new Refusal(
+    409,
+    secrets.reduce((text, each) => text.replaceAll(each, '•••'), message),
+  );
 };
 
-/** Every call into an integration goes through here. What it throws has no secrets in it. */
+/** Every call into an integration goes through here. It throws a `Refusal` without secrets. */
 export const callIntegration = async <T>({ work, ...about }: Call<T>): Promise<T> => {
   try {
     return await work(about.context);

@@ -5,10 +5,10 @@ import type { z } from 'zod';
 export type {
   Action,
   AgentTool,
+  FoundInput,
   InputType,
   Integration,
   IntegrationContext,
-  ResolvedInput,
 } from '@leo/core/integration';
 
 /** One text per token or setting. `configFields.ts` has the kinds. */

@@ -11,7 +11,7 @@ it('names the inputs after their integration', () => {
     id: 'linear',
     name: 'Linear',
     configSchema: z.strictObject({ apiKey: secret('API key') }),
-    inputs: [{ id: 'ticket', name: 'Ticket', resolve: vi.fn(), snapshot: vi.fn() }],
+    inputs: [{ id: 'ticket', name: 'Ticket', resolve: vi.fn(), search: vi.fn() }],
     tools: [],
     actions: [],
   });
