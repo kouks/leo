@@ -19,6 +19,10 @@ const secretsIn = ({ integration, context: { config } }: About): readonly string
 
 /** An error's words without the integration's secrets. What else it holds is left behind. */
 const cleaned = (error: unknown, about: About): Refusal => {
+  const { reason } = about.context.signal as { readonly reason: unknown };
+  if (reason instanceof Error && reason.name === 'TimeoutError') {
+    return new Refusal(409, `${about.integration.name} took too long to answer`);
+  }
   const message = error instanceof Error ? error.message : String(error);
   const secrets = secretsIn(about);
   return new Refusal(

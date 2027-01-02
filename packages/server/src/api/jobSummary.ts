@@ -61,9 +61,12 @@ const sourceOf = (job: Given): JobInput | null => {
 /** What the owner calls it. */
 export const jobNameOf = (job: Given): string => sourceOf(job)?.title ?? job.template.title;
 
+/** The type of the input that a job works in. */
+export const REPOSITORY = 'github.repository';
+
 /** Where it works. */
 export const repositoryOf = (job: Given): JobInput | undefined =>
-  inputsOf(job).find(({ type }) => type === 'github.repository');
+  inputsOf(job).find(({ type }) => type === REPOSITORY);
 
 export const summaryOf = ({ job, startedAt, tokens, last }: Progress): JobSummary => {
   const { id, status, currentStep, commit, template, rounds } = job;

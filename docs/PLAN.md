@@ -40,7 +40,7 @@ interface Integration {
 }
 ```
 
-- An `InputType` knows how to resolve a reference (for example `LIN-482`), search for what fits a few words, and snapshot what it found to a Markdown file. Something with nothing to read, such as a repository, has no snapshot.
+- An `InputType` knows how to resolve a reference (for example `LIN-482`), search for what fits a few words, and snapshot what it found to a Markdown file. Something with nothing to read has no snapshot.
 - An `AgentTool` is exposed to agents as an in-process SDK tool (`createSdkMcpServer`), so it executes in the engine and the agent only sees the result. It reaches it as `mcp__linear__search`. Claude Code puts a result of more than 50,000 characters in a file that the agent may not read, so Leo cuts it there.
 - An `Action` is called by `action` steps, and by Leo for an agent whose step has `read-write` access: it gets each action as a tool that asks for the write. There is one function for both. It puts the write in the job's log before it makes it, so there is none that the owner can't see. Each write has a key, which is the same when the same run asks for the same write again: after a restart, an action finds what it already did by it.
 - Schemas are Zod's, and Leo makes JSON Schema of them where something else has to read them.
@@ -53,6 +53,8 @@ First three integrations:
 | GitHub      | repository, pull request | read file           | open PR, watch CI, comment | `gh` CLI                          |
 | Linear      | ticket, project          | search, read ticket | comment, set status        | Linear API with an API key        |
 | Notion      | page                     | search, read page   | none yet                   | `ntn` CLI with `NOTION_API_TOKEN` |
+
+GitHub uses the owner's own `gh` login, unless they save a token. Every call goes through one function, which takes its arguments as a list and the token in the environment. A job works on a repository that `gh` finds: Leo's own git fetches it into the mirror, and asks `gh` for the credentials, so neither the mirror nor the job's clone holds any. A comment carries the key of its write, which GitHub doesn't show, and Leo looks for it before it comments again.
 
 Linear also hosts a read-only MCP endpoint (`https://mcp.linear.app/mcp/readonly`, accepts an API key as a bearer token). Treat it as an optional alternative for the Linear tools; verify against Linear's docs before using it.
 
@@ -312,7 +314,7 @@ Each one ends with something runnable.
 
 Checked by hand before writing this plan: the git worktree and hook behaviour, the arguments the SDK passes to `spawnClaudeCodeProcess`, and that an in-process SDK tool runs in the engine process (with a simulated agent). Since then, with Agent SDK 0.3.358: a real agent session on the subscription token, in a container too (`pnpm smoke:agent` runs one), and everything under "Running agents". Whole jobs ran too, on throwaway repositories with the built-in prompts: spec, build, checks and review up to a commit in the mirror, a failed lint that the build step fixed from its output, a review that sent the job back, and a Leo that was stopped in the middle of a step and carried on. The usage limit was played by a stand-in for the API on this computer, with the real Claude Code: a refused session went on at the reset and finished its step. The share used and the reset time also came from the real service.
 
-Not yet run: the Linear and Notion calls. The Agent SDK and Claude Code change often, so read the current docs before relying on any option named here:
+GitHub's reads, the private clone's credentials among them, ran on the real GitHub. Not yet run: the Linear and Notion calls, and a comment on GitHub. The Agent SDK and Claude Code change often, so read the current docs before relying on any option named here:
 
 - https://code.claude.com/docs/en/agent-sdk/overview
 - https://code.claude.com/docs/en/agent-sdk/user-input

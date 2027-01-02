@@ -22,6 +22,16 @@ export type ResolvedInput = FoundInput & {
   readonly markdown?: string;
 };
 
+/** How Leo's own git gets a repository from its service. None of it reaches an agent. */
+export type GitSource = {
+  /** `https://github.com/acme/web`, without a name or a password. */
+  readonly url: string;
+  /** What git asks for credentials, as its `credential.helper` setting has it. */
+  readonly credentialHelper: string;
+  /** What that helper needs in its environment besides Leo's own. */
+  readonly env?: Readonly<Record<string, string>>;
+};
+
 /** Something a job can take as input, such as a ticket. */
 export type InputType = {
   /** The name templates use: `linear.ticket`. */
@@ -34,6 +44,8 @@ export type InputType = {
   readonly search: (query: string, context: IntegrationContext) => Promise<readonly FoundInput[]>;
   /** Its content as Markdown. Something without any, such as a repository, leaves this out. */
   readonly snapshot?: (input: FoundInput, context: IntegrationContext) => Promise<string>;
+  /** For a repository that a job can work in. */
+  readonly gitSource?: (ref: string, context: IntegrationContext) => Promise<GitSource>;
 };
 
 /** A read-only helper for agents. It runs in the engine, and the agent sees only the result. */

@@ -6,7 +6,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { openLeo } from '../leo';
-import { searchInputs, takeInputs } from './jobInputs';
+import { locateWith, searchInputs, takeInputs } from './jobInputs';
 
 const resolve = vi.fn<(ref: string, context: IntegrationContext) => Promise<FoundInput | null>>();
 const snapshot = vi.fn<(input: FoundInput) => Promise<string>>();
@@ -89,4 +89,20 @@ it('finds no more than a list can show', async () => {
   const many = Array.from({ length: 30 }, (_, index) => ({ ref: `P-${index}`, title: 'Page' }));
   search.mockResolvedValue(many);
   expect(await searchInputs(await openWiki(), 'wiki.page', 'page')).toEqual(many.slice(0, 20));
+});
+
+it("finds a repository on this computer by its path, and others through GitHub's integration", async () => {
+  const source = { url: 'https://github.com/acme/web', credentialHelper: '!true' };
+  const gitSource = vi.fn(() => Promise.resolve(source));
+  const github = defineIntegration({
+    ...{ id: 'github', name: 'GitHub', configSchema: z.strictObject({}), tools: [], actions: [] },
+    inputs: [{ id: 'repository', name: 'Repository', resolve, search, gitSource }],
+  });
+  const { integrations } = openLeo(':memory:', { integrations: [github] });
+  const locate = locateWith(integrations);
+  expect(await locate('/home/ada/web')).toBe('/home/ada/web');
+  await expect(locate('acme/web')).rejects.toThrow('GitHub is');
+  await integrations.change('github', { isEnabled: true });
+  expect(await locate('acme/web')).toEqual(source);
+  expect(gitSource).toHaveBeenCalledExactlyOnceWith('acme/web', expect.anything());
 });
