@@ -1,6 +1,7 @@
 import type { SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
 import { invariant } from '@leo/core/assert';
 import type { StepContext, StepEvent, StepExecutor } from '@leo/core/executor';
+import { createReports } from '@leo/core/reports';
 
 import { createActivity } from './agentActivity';
 import { refuseApiKey } from './agentEnv';
@@ -28,9 +29,15 @@ const turn = {
     const talk = createTalk(context, workspace);
     const activity = createActivity(workspace);
     const plan = createPlanWatch();
+    const reports = createReports();
     let end: SDKResultMessage | undefined;
-    const opening = { context, workspace, prompt: talk.says, canUseTool };
-    for await (const message of openSession(options, opening)) {
+    const opening = { context, workspace, prompt: talk.says, canUseTool, ...reports };
+    for await (const next of reports.among(openSession(options, opening))) {
+      if ('report' in next) {
+        yield next.report;
+        continue;
+      }
+      const { item: message } = next;
       yield* plan.heard(message);
       yield* talk.heard(message);
       yield* activity.take(message);
@@ -43,9 +50,12 @@ const turn = {
     invariant(end, 'The agent stopped without an answer');
     if (job.session !== null && isGone(end)) return false;
     yield { type: 'usage', session: end.session_id, tokens: tokensOf(end) };
-    const ask = asking.asked();
-    const ending = (): StepEvent => plan.limitAt(end) ?? endOf(end, step.definition.outcomes);
-    yield ask === null ? ending() : { type: 'waiting', ask };
+    const last = (): StepEvent => {
+      const ask = asking.asked();
+      if (ask !== null) return { type: 'waiting', ask };
+      return plan.limitAt(end) ?? endOf(end, step.definition.outcomes);
+    };
+    yield last();
     return true;
   },
 };

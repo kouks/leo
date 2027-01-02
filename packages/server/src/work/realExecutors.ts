@@ -7,7 +7,9 @@ import { createScriptExecutor } from '@leo/runner/scriptExecutor';
 
 import type { JobClones } from '../git/jobClones';
 import { withResults } from '../git/withResults';
+import type { Registry } from '../integrations/registry';
 import { readToken } from './claudeToken';
+import { integrationTools } from './integrationTools';
 import { sourceOf } from './newJob';
 
 /** shortcut: a step Leo can't do yet ends with its first outcome. M6 and M8 replace these. */
@@ -23,10 +25,16 @@ export type RealExecutorsOptions = {
   readonly home: string;
   /** Leo's own environment. */
   readonly env: NodeJS.ProcessEnv;
+  readonly integrations: Registry;
 };
 
 /** Runs steps for real, each job in its own clone. Throws if `env` has an API key. */
-export const realExecutors = ({ clones, home, env }: RealExecutorsOptions): Executors => {
+export const realExecutors = ({
+  clones,
+  home,
+  env,
+  integrations,
+}: RealExecutorsOptions): Executors => {
   const options = { env, workspaceOf: (job: Job) => clones.open(sourceOf(job)) };
   const collect = async ({ job, step }: StepContext) => {
     const source = sourceOf(job);
@@ -38,6 +46,7 @@ export const realExecutors = ({ clones, home, env }: RealExecutorsOptions): Exec
   const agent = createAgentExecutor({
     ...options,
     readToken: () => readToken(home),
+    toolsOf: integrationTools(integrations),
     // The end-to-end tests have a stand-in for Claude.
     claudePath: env['LEO_CLAUDE_PATH'],
   });

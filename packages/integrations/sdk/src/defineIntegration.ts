@@ -1,5 +1,5 @@
 import type { Action, AgentTool, Integration, IntegrationContext } from '@leo/core/integration';
-import type { z } from 'zod';
+import { prettifyError, type z } from 'zod';
 
 /** All that an integration needs of Leo: it does not import core. */
 export type {
@@ -28,12 +28,19 @@ type Typed<Kind, Schema extends z.ZodObject, Result> = Omit<Kind, 'inputSchema' 
   readonly run: (input: z.output<Schema>, context: IntegrationContext) => Promise<Result>;
 };
 
+/** An input that does not fit is explained to whoever sent it: an agent can try again. */
+const readInput = <Schema extends z.ZodObject>(schema: Schema, input: unknown) => {
+  const { success, data, error } = schema.safeParse(input);
+  if (!success) throw new Error(prettifyError(error));
+  return data;
+};
+
 /** A tool that gets its input as `inputSchema` reads it. An input that doesn't fit is an error. */
 export const defineTool = <Schema extends z.ZodObject>(
   tool: Typed<AgentTool, Schema, string>,
 ): AgentTool => ({
   ...tool,
-  run: async (input, context) => tool.run(tool.inputSchema.parse(input), context),
+  run: async (input, context) => tool.run(readInput(tool.inputSchema, input), context),
 });
 
 /** The same for an action, which ends with one of its own outcomes. */
@@ -43,5 +50,6 @@ export const defineAction = <Schema extends z.ZodObject, const Outcomes extends 
   },
 ): Action => ({
   ...action,
-  run: async (parameters, context) => action.run(action.inputSchema.parse(parameters), context),
+  run: async (parameters, context) =>
+    action.run(readInput(action.inputSchema, parameters), context),
 });
