@@ -26,12 +26,14 @@ const noteOf = (failed: readonly CheckResult[]): string =>
 export const createScriptExecutor = (options: ScriptExecutorOptions): StepExecutor => ({
   async *run({ job, step: { definition: step }, signal }) {
     invariant(step.type === 'script', `"${step.id}" is not a script step`);
-    const { dir, home } = await options.workspaceOf(job);
-    const env = { ...stepEnv(options.env, home), CI: '1' };
+    const { dir, home, containers } = await options.workspaceOf(job);
+    // A container has an environment of its own.
+    const env = { ...(containers === undefined && stepEnv(options.env, home)), CI: '1' };
+    const place = { cwd: dir, env, container: containers?.script };
     const checks: CheckResult[] = [];
     for (const command of step.commands) {
       yield { type: 'output', text: 'Running', code: command.run };
-      checks.push(await runCommand(command, { cwd: dir, env, signal }));
+      checks.push(await runCommand(command, { ...place, signal }));
     }
     const failed = checks.filter(({ exitCode }) => exitCode !== 0);
     const note = failed.length === 0 ? {} : { note: noteOf(failed) };

@@ -46,13 +46,13 @@ type Opening = {
 
 /** Which Claude Code to start, and where. An agent image has its own. */
 const placeOf = (
-  { container }: Workspace,
+  { containers }: Workspace,
   claudePath: string | undefined,
 ): Pick<Options, 'pathToClaudeCodeExecutable' | 'spawnClaudeCodeProcess'> => {
-  if (container !== undefined) {
+  if (containers !== undefined) {
     return {
       pathToClaudeCodeExecutable: 'claude',
-      spawnClaudeCodeProcess: (program) => startContainer(container, program),
+      spawnClaudeCodeProcess: (program) => startContainer(containers.agent, program),
     };
   }
   return claudePath === undefined ? {} : { pathToClaudeCodeExecutable: claudePath };

@@ -6,6 +6,8 @@ import { reviewContext, WORKSPACE } from './agentFixture';
 import { openSession } from './agentSession';
 import { LEO_ENV } from './stepFixture';
 
+const CONTAINER = { image: 'leo-agent', mounts: {}, labels: {} };
+
 /** A session where nobody says anything. */
 const silence = { [Symbol.asyncIterator]: () => [][Symbol.iterator]() as never };
 
@@ -26,7 +28,7 @@ it('runs the Claude Code of a container in it, with none of the environment of L
       workspace: {
         ...WORKSPACE,
         inputs: '/jobs/1/inputs',
-        container: { image: 'leo-agent', mounts: {}, labels: {} },
+        containers: { agent: CONTAINER, script: CONTAINER },
       },
       prompt: silence,
       canUseTool: () => Promise.reject(new Error('Nobody asked')),

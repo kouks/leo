@@ -186,11 +186,11 @@ docker run -i --rm --init --name leo-<uuid> --pull never --user <uid>:<gid> \
 
 - The environment goes on by name only, and the Docker client has the values: every user of the computer can read the arguments of a process. None of Leo's own variables go on, not even `PATH`.
 - Killing the Docker client leaves the container running. What Leo hands to the SDK has a `kill` that removes the container, and keeps trying for as long as the client may still be about to make it. Seen in a test: a client killed at that moment leaves a container behind.
-- Docker is how `leo serve` runs agents, and it does not start without Docker, or with an agent image that is missing or older than `docker/agent`. `--no-docker` runs them on the host, with the owner's rights.
+- Docker is how `leo serve` runs agents and scripts, and it does not start without Docker, or with an agent image that is missing or older than `docker/agent`. `--no-docker` runs them on the host, with the owner's rights.
 - At its start, Leo removes the containers that the last one left, before any job goes on: a Leo that was killed outright (`kill -9`, out of memory) leaves them to work in the clone beside the agent that goes on. They are known by the label with the data folder, so the containers of another Leo stay.
 - The network of an agent will reach only a proxy that allowlists Anthropic and package registries.
 - Never mount the Docker socket, `~/.ssh` or cloud credentials into an agent.
-- Script steps run in a separate container that has the clone but no Claude token.
+- Each command of a script step runs in a container of its own, started like an agent's. It has the clone, but not the sessions of the job's agents, and no Claude token: its environment is `CI=1`. What a command leaves outside the clone is gone for the next one. When Docker cannot run a command, the job fails with Docker's own words: it is not a failed check, which would go back to Build.
 - Run the engine directly on the host at first. Putting it in Docker means giving it the Docker socket, which is control of the machine; use rootless Docker when that time comes.
 - Starting point per agent: 1 GB RAM, 5 GB disk, 1 CPU, plus whatever the project's build needs.
 
