@@ -173,6 +173,7 @@ Use the Agent SDK's `query()` with streaming input, one session per step.
 - The spec on the Job screen is `SPEC.md` as the spec step left it, kept in the log. Leo reads a file that an agent wrote without following a link, and only up to a size.
 - What a job changed is read in the mirror, from the commit it started at to the last one fetched. Binary files and files over 100,000 characters of patch come without their lines, and the whole diff stops at a million characters and 1,000 files, and says so. Settings in the repository, such as `.gitattributes`, cannot hide a change. One run of a step has a diff too, between the commits before and after it. The web asks for it by the event that ended the run, never by a commit. The web loads a run's diff when the run is first opened, and the whole job's when the owner has to approve it, and again when the job has another commit.
 - Git in the engine reads none of the owner's git settings. Agents commit as "Leo", and a clone cannot push.
+- The agent image (`docker/agent`) has Node, git, ripgrep and the Claude Code that the pinned Agent SDK expects. A project's own toolchain is not in it.
 - Agents launch through the SDK's `spawnClaudeCodeProcess` option, which hands over `command`, `args`, `cwd`, `env` and an abort signal. Replace the command with `claude` inside the image and wrap it in `docker run -i`. All traffic with the agent goes over stdin and stdout, so the container needs no ports.
 
 ```
