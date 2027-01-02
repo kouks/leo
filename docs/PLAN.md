@@ -199,6 +199,10 @@ docker run -i --rm --init --name leo-<uuid> --pull never \
 - `leo serve` makes the network and the proxy when it starts, and removes both when it stops.
 - Never mount the Docker socket, `~/.ssh`, cloud credentials or any folder of the host into an agent.
 - Each command of a script step runs in a container of its own, started like an agent's. It has the volume with the clone, but not the one with the sessions, and no Claude token: its environment is `CI=1`. What a command leaves outside the clone is gone for the next one. When Docker cannot run a command, the job fails with Docker's own words: it is not a failed check, which would go back to Build.
+- **Tests that need a database or another service** are not supported yet. They will be: a step names its services, and Leo starts them beside it on a closed network of the job, with the limits of an agent, and removes them after it (LEO-91). Tried by hand with Postgres 17: ready in a second without any capability, and a test in `leo-agent` wrote to it and read from it. A project that needs other tools than the agent image has will name an image of its own for a step (LEO-92).
+- **Tests that start containers themselves,** such as with Testcontainers, stay unsupported, because that takes Docker:
+  - The host's Docker socket is control of the machine. A filter in front of it has to understand every option of every request, and one that it misses is a way out.
+  - Docker inside the job's container starts only with more rights than an agent may have. Tried with Docker 28, rootless: `operation not permitted`, with our limits and with Docker's usual ones. It would also need the registries of all images on the allowlist.
 - Run the engine directly on the host at first. Putting it in Docker means giving it the Docker socket, which is control of the machine; use rootless Docker when that time comes.
 - Starting point per agent: 1 GB RAM, 5 GB disk, 1 CPU, plus whatever the project's build needs.
 
@@ -293,7 +297,6 @@ Each one ends with something runnable.
 
 ## Open questions
 
-- Tests that start their own containers need a design, because agents and scripts get no Docker socket.
 - Notion's hosted MCP server offers token sign-in only on Business and Enterprise plans. Until the owner's plan is known, use the CLI.
 
 ## Checked and unchecked
