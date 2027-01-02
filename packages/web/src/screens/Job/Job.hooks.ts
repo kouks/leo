@@ -31,15 +31,20 @@ const metaOf = ({ summary, inputs }: JobDetail): readonly MetaPart[] => {
   ];
 };
 
+/** What the newest run that has it made. */
+const newest = <K extends 'spec' | 'checks'>(activity: readonly Activity[], key: K) =>
+  activity.find(({ end }) => end?.[key] !== undefined)?.end?.[key];
+
 /** What the owner approves, when that is what the job waits for: what its runs made so far. */
 const workOf = ({ summary, steps, item, activity }: JobDetail): TurnPanelProps['work'] => {
-  const asking = steps.find(({ key }) => key === item?.step);
-  if (asking?.type !== 'human') return undefined;
-  const ends = activity.flatMap(({ end }) => end ?? []);
+  const isPlan = item?.ask.kind === 'plan';
+  const isHuman = steps.some(({ key, type }) => key === item?.step && type === 'human');
+  if (!isPlan && !isHuman) return undefined;
   return {
-    job: summary,
-    spec: ends.find(({ spec }) => spec !== undefined)?.spec ?? null,
-    checks: ends.find(({ checks }) => checks !== undefined)?.checks ?? [],
+    // Nothing is built yet when they approve a plan.
+    job: isPlan ? { ...summary, commit: null } : summary,
+    spec: newest(activity, 'spec') ?? null,
+    checks: newest(activity, 'checks') ?? [],
   };
 };
 

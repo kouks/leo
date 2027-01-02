@@ -90,7 +90,9 @@ describe('an answer', () => {
     const [item] = await inbox();
     const refused = await resolve(item, answer);
     expect(refused.status).toBe(400);
-    expect(await refused.json()).toEqual({ error: expect.stringContaining(problem) as string });
+    expect(await refused.json()).toMatchObject({
+      error: expect.stringContaining(problem) as string,
+    });
     expect(await inbox()).toEqual([item]);
   });
 

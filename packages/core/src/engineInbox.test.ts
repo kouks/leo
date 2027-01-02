@@ -24,6 +24,46 @@ const play = async (script: FakeScript) => {
 /** The id of the oldest open item. */
 const first = ({ engine }: Awaited<ReturnType<typeof play>>) => engine.inbox()[0]?.id ?? '';
 
+describe('a spec that the owner approves', () => {
+  it('waits for them, comes back with what they say, and then lets the job go on', async () => {
+    const leo = setup();
+    const contexts: StepContext[] = [];
+    const engine = leo.engine(
+      all((context) => {
+        contexts.push(context);
+        return fakeExecutors().agent.run(context);
+      }),
+    );
+    engine.startJob(TEMPLATE, INPUTS, { approve: ['spec'], notes: 'Be quick' });
+    await engine.idle();
+    const [item] = engine.inbox();
+    expect(item).toMatchObject({
+      step: 'spec',
+      ask: { kind: 'plan', prompt: 'Approve the spec?' },
+    });
+    expect(leo.job()).toMatchObject({ status: 'waiting', currentStep: 'spec' });
+    expect(() => {
+      engine.resolve(item?.id ?? '', { choice: 'changes' });
+    }).toThrow('needs a note');
+
+    engine.resolve(item?.id ?? '', { choice: 'changes', note: 'Also PDF' });
+    await engine.idle();
+    const { job, round } = contexts.at(-1) ?? {};
+    expect([job?.currentStep, round]).toEqual(['spec', 2]);
+    expect(job?.answers.map(({ answer }) => answer)).toEqual([
+      { choice: 'changes', note: 'Also PDF' },
+    ]);
+
+    // A Leo that starts while it waits has it in its inbox too.
+    const next = leo.engine(fakeExecutors());
+    next.carryOn();
+    next.resolve(next.inbox()[0]?.id ?? '', { choice: 'approve' });
+    await next.idle();
+    expect(leo.path().slice(0, 3)).toEqual(['spec', 'spec', 'build']);
+    expect(leo.job()).toMatchObject({ status: 'done', options: { notes: 'Be quick' } });
+  });
+});
+
 describe('a human step', () => {
   const ITEM = {
     jobId: '1',

@@ -75,6 +75,10 @@ const diffOf = (job: Job, { from, to }: CommitRange): Promise<JobDiff> => {
   return Promise.resolve({ files: [file], isCut: false });
 };
 
+/** Every repository has this one branch, and nobody answers for `down`. */
+const hasBranch = (_: string, branch: string): Promise<boolean> =>
+  branch === 'down' ? Promise.reject(new Error('git: down')) : Promise.resolve(branch === 'next');
+
 const complain = (line: string) => {
   throw new Error(line);
 };
@@ -83,7 +87,7 @@ const complain = (line: string) => {
 export const startApi = async () => {
   const leo = openLeo(':memory:', { integrations: FAKE_INTEGRATIONS });
   const engine = createEngine({ ...leo, executors: fakeExecutors() });
-  const routes = apiRoutes({ ...leo, ...engine, diffOf });
+  const routes = apiRoutes({ ...leo, ...engine, diffOf, hasBranch });
   const server = await startHttpServer({ port: 0, webDir: '', routes, complain });
   /** Runs a job until it is over or needs the owner. Returns its id. */
   const run = async (outcomes: FakeScript, { inputs = INPUTS, ...told }: RunOptions = {}) => {

@@ -11,6 +11,8 @@ export type Scheduler = {
   readonly letGo: () => void;
   /** The ids of the jobs that wait for a slot, first in line first. */
   readonly queue: () => readonly string[];
+  /** How many jobs have a slot or wait for one, if the next one to come has to wait. Otherwise 0. */
+  readonly ahead: () => number;
 };
 
 type Place = { readonly jobId: string; readonly start: () => void };
@@ -62,5 +64,6 @@ export const createScheduler = (slots: number): Scheduler => {
       handOut();
     },
     queue: () => waiting.map(({ jobId }) => jobId),
+    ahead: () => (isHeld || free === 0 ? slots - free + waiting.length : 0),
   };
 };

@@ -23,16 +23,17 @@ export type Remote = {
   readonly receivePack: string;
 };
 
+type Source = string | Remote | GitSource;
+
 /**
  * Leo's own copy of a repository. An agent can change anything in a job's clone, such as its hooks
  * and its git config, so Leo takes the clone's commits from outside and reads them here.
  */
 export type Mirror = {
+  /** Whether another repository has a branch of this name. */
+  readonly hasBranch: (repository: Source, branch: string) => Promise<boolean>;
   /** Copies commits from another repository. `refs` has what to name them here, and their name there. */
-  readonly fetch: (
-    repository: string | Remote | GitSource,
-    refs: Readonly<Record<string, string>>,
-  ) => Promise<void>;
+  readonly fetch: (repository: Source, refs: Readonly<Record<string, string>>) => Promise<void>;
   /** Makes a clone with this one branch, checked out. */
   readonly clone: (branch: string, dir: string) => Promise<void>;
   /** Copies this one branch to another repository. */
@@ -76,24 +77,32 @@ const gitOn =
     }
   };
 
+/** Git as it can reach a repository, and what to tell it for that. */
+const wayTo = (mirror: string, repository: Source) => {
+  const git = gitOn(mirror);
+  if (typeof repository === 'string') return { git, through: [], from: repository };
+  if ('url' in repository) {
+    return { git: gitOn(mirror, serverEnv(repository)), through: [], from: repository.url };
+  }
+  return { git, through: [`--upload-pack=${repository.uploadPack}`], from: repository.dir };
+};
+
 /** The commands that take commits from one repository to another. */
 const copying = (
   mirror: string,
   git: (...args: readonly string[]) => Promise<string>,
-): Pick<Mirror, 'fetch' | 'clone' | 'send'> => ({
+): Pick<Mirror, 'hasBranch' | 'fetch' | 'clone' | 'send'> => ({
+  hasBranch: async (repository, branch) => {
+    const { git, through, from } = wayTo(mirror, repository);
+    const { text } = await git('ls-remote', ...through, '--', from, `refs/heads/${branch}`);
+    return text !== '';
+  },
   fetch: async (repository, refs) => {
     const names = Object.entries(refs).map(([here, there]) => `+${there}:${here}`);
     // shortcut: a job's clone has no tags. Fetch the repository's once a build needs them.
     const only = ['--no-tags', '--no-write-fetch-head'];
-    if (typeof repository === 'string') {
-      await git('fetch', '--quiet', ...only, '--', repository, ...names);
-    } else if ('url' in repository) {
-      const reach = gitOn(mirror, serverEnv(repository));
-      await reach('fetch', '--quiet', ...only, '--', repository.url, ...names);
-    } else {
-      const through = `--upload-pack=${repository.uploadPack}`;
-      await git('fetch', '--quiet', ...only, through, '--', repository.dir, ...names);
-    }
+    const { git, through, from } = wayTo(mirror, repository);
+    await git('fetch', '--quiet', ...only, ...through, '--', from, ...names);
   },
   clone: async (branch, target) => {
     // As from a server. A local clone links the mirror's files, those of other jobs included.

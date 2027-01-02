@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import type { NewJob } from '@leo/core/api';
+import type { NewJob } from '@leo/core/newJob';
 import { must } from '@leo/core/assert';
 import type { FoundInput, ResolvedInput } from '@leo/core/integration';
 import type { Job } from '@leo/core/job';
@@ -12,6 +12,9 @@ import { Refusal } from '../http/request';
 import type { Registry } from '../integrations/registry';
 
 type Integrations = Pick<Registry, 'open'>;
+
+/** Its fields say what is wrong. */
+export const PROBLEM = 'Check what the job is given';
 
 const MAX_FOUND = 20;
 
@@ -118,5 +121,5 @@ export const takeInputs = async (
     }),
   );
   if (problems.size === 0) return taken;
-  throw new Refusal(400, 'Check what the job is given', Object.fromEntries(problems));
+  throw new Refusal(400, PROBLEM, Object.fromEntries(problems));
 };

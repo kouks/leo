@@ -65,6 +65,18 @@ describe("a job's clone", () => {
     expect(await clones.readInput(source, 'SPEC.md')).toBeNull();
   });
 
+  it('can be asked for a branch that is there', async () => {
+    git(acme.repository, 'branch', 'feat/next');
+    const has = (branch: string) => clones.hasBranch(acme.repository, branch);
+    expect(await Promise.all(['main', 'feat/next', 'next', 'gone'].map(has))).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+    await expect(clones.hasBranch(path.join(acme.folder, 'no'), 'main')).rejects.toThrow('git');
+  });
+
   it('starts from another branch when asked', async () => {
     git(acme.repository, 'switch', '--quiet', '--create', 'next');
     const next = commit(acme.repository, { 'next.txt': 'next' });

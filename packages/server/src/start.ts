@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-import type { NewLocalJob } from '@leo/core/api';
+import type { NewLocalJob } from '@leo/core/newJob';
 
 import { leoHome } from './leo';
 import type { Output } from './output';
