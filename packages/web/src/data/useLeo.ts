@@ -1,5 +1,6 @@
 import { createContext, use, useEffect, useSyncExternalStore } from 'react';
 
+import type { JobSummary } from '@leo/core/api';
 import { must } from '@leo/core/assert';
 
 import type { LeoState } from './leoState';
@@ -19,9 +20,6 @@ export const useConnection = () => useLeo(({ connection }) => connection);
 
 /** Null until they are loaded. */
 export const useTemplates = () => useLeo(({ templates }) => templates);
-
-/** The jobs that are not finished, newest first. Null until they are loaded. */
-export const useActiveJobs = () => useLeo(({ jobs }) => jobs);
 
 /** How many jobs wait for the owner. */
 export const useWaitingCount = () =>
@@ -56,12 +54,20 @@ export const useRunDiff = (jobId: string, seq: number | null) => {
   return diff;
 };
 
-/** The finished jobs, newest first. Null until they are loaded. */
-export const useFinishedJobs = () => {
-  const { openHistory, loadOlder } = useStore();
-  useEffect(openHistory, [openHistory]);
-  return { finished: useLeo(({ finished }) => finished), loadOlder };
+/** Every job, those that are not finished first. Null until they are loaded. */
+export const useAllJobs = (): readonly JobSummary[] | null => {
+  const jobs = useLeo((state) => state.jobs);
+  const finished = useLeo((state) => state.finished);
+  if (jobs === null || finished === null) return null;
+  // The two are loaded apart, so a job that finishes meanwhile can be in both for a moment.
+  return [...jobs.filter(({ id }) => !finished.some((job) => job.id === id)), ...finished];
 };
+
+/** The views that the owner saved. Null until they are loaded. */
+export const useSavedViews = () => useLeo(({ views }) => views);
+
+/** Saves, changes and deletes them. */
+export const useViewActions = () => useStore().views;
 
 /** Sends the owner's answer to an open item. */
 export const useAnswer = () => useStore().answer;

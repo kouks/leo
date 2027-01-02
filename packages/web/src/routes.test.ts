@@ -4,14 +4,14 @@ import { href, routeAt } from './routes';
 
 describe('href', () => {
   it('writes the address of a page', () => {
-    expect(href('dashboard')).toBe('/');
+    expect(href('jobs')).toBe('/');
     expect(href('job', 'a1')).toBe('/jobs/a1');
   });
 });
 
 describe('routeAt', () => {
   it('finds the page at a path', () => {
-    expect(routeAt('/')).toEqual({ name: 'dashboard', id: null });
+    expect(routeAt('/')).toEqual({ name: 'jobs', id: null });
     expect(routeAt('/jobs/a1')).toEqual({ name: 'job', id: 'a1' });
   });
 

@@ -22,11 +22,19 @@ export type DisplayMenuProps = {
   readonly onSetting: (id: string, value: string) => void;
   readonly isWaitingOnTop: boolean;
   readonly onWaitingOnTop: (isWaitingOnTop: boolean) => void;
+  /** None where the jobs have the same columns whatever the view says. */
   readonly columns: readonly Option[];
   /** The ids of the columns that show. */
   readonly shownColumns: readonly string[];
   readonly onColumns: (shown: readonly string[]) => void;
 };
+
+const columns = ({ columns: options, shownColumns, onColumns }: DisplayMenuProps) => (
+  <div className={css.columns}>
+    <h3 className={css.heading}>Columns</h3>
+    <Toggles label="Columns" options={options} value={shownColumns} onChange={onColumns} />
+  </div>
+);
 
 /** How a view shows its jobs. Nothing here decides which jobs. */
 export const DisplayMenu = (props: DisplayMenuProps) => (
@@ -56,15 +64,7 @@ export const DisplayMenu = (props: DisplayMenuProps) => (
             onChange={props.onWaitingOnTop}
           />
         </div>
-        <div className={css.columns}>
-          <h3 className={css.heading}>Columns</h3>
-          <Toggles
-            label="Columns"
-            options={props.columns}
-            value={props.shownColumns}
-            onChange={props.onColumns}
-          />
-        </div>
+        {props.columns.length > 0 && columns(props)}
       </Dialog>
     </Popover>
   </DialogTrigger>

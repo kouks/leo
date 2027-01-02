@@ -9,6 +9,8 @@ type WithoutId<Event> = Event extends JobEvent ? Omit<Event, 'jobId'> : never;
 export type FakeJob = {
   readonly source: string;
   readonly name: string;
+  /** `acme/web` by default. */
+  readonly repository?: string;
   /** How long ago it started. */
   readonly minutesAgo: number;
   readonly script?: FakeScript;
@@ -56,6 +58,7 @@ export const CAST: readonly FakeJob[] = [
   {
     source: 'LIN-444',
     name: 'Date filter',
+    repository: 'acme/api',
     minutesAgo: 5 * HOUR,
     script: { review: ['changes'] },
     files: ['src/table/dateFilter.ts'],
@@ -111,6 +114,7 @@ export const CAST: readonly FakeJob[] = [
   {
     source: 'LIN-490',
     name: 'Search bug',
+    repository: 'acme/api',
     minutesAgo: 22,
     files: ['src/search/tokenize.ts', 'test/tokenize.test.ts'],
     notes: {

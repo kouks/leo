@@ -7,7 +7,7 @@ import { Bar } from './Bar';
 const meta = {
   title: 'Layout/Bar',
   component: Bar,
-  args: { title: 'Dashboard' },
+  args: { title: 'Jobs' },
   parameters: { layout: 'fullscreen' },
 } satisfies Meta<typeof Bar>;
 
@@ -20,7 +20,7 @@ export const TitleOnly: Story = {};
 export const WithBackAndActions: Story = {
   args: {
     title: 'Login rate limit',
-    back: { href: '#dashboard', label: 'Dashboard' },
+    back: { href: '#jobs', label: 'Jobs' },
     end: (
       <>
         <Button>Pause</Button>

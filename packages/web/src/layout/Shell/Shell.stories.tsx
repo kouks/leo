@@ -7,8 +7,8 @@ const meta = {
   title: 'Layout/Shell',
   component: Shell,
   args: {
-    current: 'dashboard',
-    children: <Bar title="Dashboard" />,
+    current: 'jobs',
+    children: <Bar title="Jobs" />,
   },
   parameters: { layout: 'fullscreen' },
 } satisfies Meta<typeof Shell>;

@@ -11,8 +11,8 @@ test('fake jobs move by themselves and leave nothing behind', async ({ home, pag
   const statuses = await page.evaluate(async () => {
     type Job = { readonly status: string };
     const active = (await (await fetch('/api/jobs')).json()) as Job[];
-    const { jobs } = (await (await fetch('/api/jobs?finished=true')).json()) as { jobs: Job[] };
-    return [...active, ...jobs].map(({ status }) => status);
+    const finished = (await (await fetch('/api/jobs?finished=true')).json()) as Job[];
+    return [...active, ...finished].map(({ status }) => status);
   });
   const all = ['done', 'failed', 'paused', 'running', 'stopped', 'waiting'];
   expect([...new Set(statuses)].sort()).toEqual(all);

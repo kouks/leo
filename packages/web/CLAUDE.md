@@ -1,6 +1,6 @@
 # The web UI
 
-The React app in `packages/web`. The root `CLAUDE.md` has what every task needs, and the UI section of `docs/PLAN.md` the seven screens.
+The React app in `packages/web`. The root `CLAUDE.md` has what every task needs, and the UI section of `docs/PLAN.md` the six screens.
 
 - **Components:** each in its own PascalCase folder, holding only:
 

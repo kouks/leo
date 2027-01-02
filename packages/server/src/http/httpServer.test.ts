@@ -53,7 +53,7 @@ const ask = (target: string, headers: Record<string, string> = { cookie }, metho
   fetch(origin + target, { method, headers, redirect: 'manual' });
 
 describe('signing in', () => {
-  it('trades the link’s token for a cookie and opens the dashboard', async () => {
+  it('trades the link’s token for a cookie and opens the web', async () => {
     const response = await fetch(server.link, { redirect: 'manual' });
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toBe('/');

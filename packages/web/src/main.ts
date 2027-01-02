@@ -10,6 +10,9 @@ import '@/theme/global';
 
 const root = must(document.getElementById('root'), 'index.html has no #root element');
 
+// Where the finished jobs were before they became a view.
+if (location.pathname === '/history') history.replaceState(null, '', '/?view=finished');
+
 const store = createLeoStore();
 store.connect();
 

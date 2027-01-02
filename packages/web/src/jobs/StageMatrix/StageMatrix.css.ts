@@ -4,9 +4,11 @@ import { cell } from '@/jobs/StageRow/StageRow.css';
 import { text } from '@/theme/text';
 import { theme } from '@/theme/Theme.css';
 
-export const scroller = style({ overflowX: 'auto' });
 /** A table among others, with a line under it. */
-export const group = style([scroller, { borderBottom: `1px solid ${theme.colour.line}` }]);
+export const group = style({
+  overflowX: 'auto',
+  borderBottom: `1px solid ${theme.colour.line}`,
+});
 
 export const table = style({
   width: '100%',

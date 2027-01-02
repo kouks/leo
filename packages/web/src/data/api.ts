@@ -24,8 +24,8 @@ const request = async <T>(path: string, init?: RequestInit): Promise<Answer<T>> 
 /** Asks Leo for something. A failure comes back as a value. The browser adds the cookie. */
 export const get = <T>(path: string): Promise<Answer<T>> => request(path);
 
-const posted = (body: unknown): RequestInit => ({
-  method: 'POST',
+const sent = (method: string, body: unknown): RequestInit => ({
+  method,
   keepalive: true,
   headers: { 'content-type': 'application/json' },
   body: JSON.stringify(body),
@@ -33,12 +33,19 @@ const posted = (body: unknown): RequestInit => ({
 
 /** Tells Leo to do something, even if the page closes right after. */
 export const post = <T>(path: string, body: unknown): Promise<Answer<T>> =>
-  request(path, posted(body));
+  request(path, sent('POST', body));
+
+/** Changes something that Leo keeps. */
+export const patch = <T>(path: string, body: unknown): Promise<Answer<T>> =>
+  request(path, sent('PATCH', body));
+
+/** Deletes it. */
+export const remove = (path: string): Promise<Answer<null>> => request(path, { method: 'DELETE' });
 
 /** The same, for what Leo may refuse. Returns its reason, in words for the owner, or null. */
 export const command = async (path: string, body: unknown): Promise<string | null> => {
   try {
-    const response = await fetch(path, posted(body));
+    const response = await fetch(path, sent('POST', body));
     if (response.ok) return null;
     const { error } = (await response.json()) as { readonly error: string };
     return error;

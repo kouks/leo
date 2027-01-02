@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { command, get, post } from './api';
+import { command, get, patch, post, remove } from './api';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -49,6 +49,16 @@ it('posts JSON', async () => {
     headers: { 'content-type': 'application/json' },
     body: '{"now":true}',
   });
+});
+
+it('changes and deletes what Leo keeps', async () => {
+  const fetch = answerWith(() => Promise.resolve(Response.json(null)));
+  await patch('/api/views/1', { name: 'Mine' });
+  await remove('/api/views/1');
+  expect(fetch.mock.calls).toEqual([
+    ['/api/views/1', expect.objectContaining({ method: 'PATCH', body: '{"name":"Mine"}' })],
+    ['/api/views/1', { method: 'DELETE' }],
+  ]);
 });
 
 describe('a command', () => {

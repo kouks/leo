@@ -66,9 +66,9 @@ test('a job is stopped for good, once its owner is sure', async ({ leo, ownersPa
   await expect(box(page)).toHaveCount(0);
   await expectAccessible(page);
 
-  await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  await page.getByRole('link', { name: 'Jobs', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Jobs', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: /CSV export/ })).toHaveCount(0);
-  await page.getByRole('link', { name: 'History' }).click();
+  await page.getByRole('link', { name: 'Finished' }).click();
   await expect(page.getByRole('row', { name: /CSV export/ })).toContainText('Stopped');
 });

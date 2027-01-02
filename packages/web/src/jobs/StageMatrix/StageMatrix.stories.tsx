@@ -39,6 +39,7 @@ const meta = {
       step('watch_ci', 'Watch CI'),
     ],
     end: <a href="#edit">Edit</a>,
+    count: 5,
     jobs: [
       job('waiting', 'spec', { number: 14, name: 'CSV export', statusLabel: 'Question' }),
       job('running', 'build', { number: 12, name: 'Login rate limit', statusLabel: 'Working' }),
@@ -79,5 +80,3 @@ export const RowFocused: Story = {
     await userEvent.tab();
   },
 };
-
-export const NoJobs: Story = { args: { jobs: [] } };

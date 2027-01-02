@@ -37,7 +37,7 @@ test('a permission is given by keyboard, and can be taken back', async ({ owners
   await expect(status(page, 'Working')).toBeVisible({ timeout: 10_000 });
   await expectShut(page);
   await expect(activityOf(page)).toContainText('You: Always allow Build to run npm install');
-  await expect(page.getByRole('link', { name: 'Dashboard 1 waiting for you' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Jobs 1 waiting for you' })).toBeVisible();
 });
 
 test('an answer is on its way as soon as its owner leaves', async ({ leo, ownersPage: page }) => {
@@ -46,7 +46,7 @@ test('an answer is on its way as soon as its owner leaves', async ({ leo, owners
   await expect(sendBack).toBeDisabled();
   await panel(page).getByRole('textbox', { name: 'What should change' }).fill('Keep the cookie');
   await sendBack.click();
-  await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
+  await page.getByRole('link', { name: 'Jobs', exact: true }).click();
   await expect(
     page.getByRole('link', { name: /Dark mode settings ?, Build, Working$/ }),
   ).toBeVisible();
